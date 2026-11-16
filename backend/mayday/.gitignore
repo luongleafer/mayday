@@ -43,6 +43,8 @@ docker-compose.yml
 ### docs ###
 BACKEND.md
 
+/src/main/resources/mayday.key
+/src/main/resources/mayday.pub
 ### keys ###
 /src/main/resources/mayday.key
 /src/main/resources/mayday.pub
