@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'mayday'
-version = '0.0.2-prod'
+version = '0.0.3-prod'
 
 java {
     toolchain {
