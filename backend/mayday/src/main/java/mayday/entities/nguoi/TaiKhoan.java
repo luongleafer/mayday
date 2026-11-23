@@ -1,22 +1,10 @@
 package mayday.entities.nguoi;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.CurrentTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.OffsetDateTime;
 
@@ -27,12 +15,21 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 public class TaiKhoan {
 
+
+    public TaiKhoan(Nguoi owner, String username, String passwordDigest, Boolean isActive, VaiTro role) {
+        tenDangNhap = username;
+        matKhauMaHoa = passwordDigest;
+        trangThaiHoatDong = isActive;
+        nguoi = owner;
+        vaiTro = role;
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ma_tai_khoan", nullable = false)
     private Long maTaiKhoan;
 
-    @OneToOne(fetch = FetchType.EAGER, optional = false)
+    @OneToOne(fetch = FetchType.EAGER)
     @JoinColumn(
             name = "ma_nguoi",
             nullable = false,
@@ -43,11 +40,14 @@ public class TaiKhoan {
 
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(
-            name = "ma_vai_tro",
+            name = "maVaiTro",
             nullable = false,
             foreignKey = @ForeignKey(name = "fk_tai_khoan_vai_tro")
     )
     private VaiTro vaiTro;
+
+    @Column(insertable = false, updatable = false)
+    private Long maVaiTro;
 
     @Column(name = "ten_dang_nhap", nullable = false, length = 100)
     private String tenDangNhap;

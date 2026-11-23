@@ -4,17 +4,18 @@ import jakarta.validation.Valid;
 import jakarta.validation.ValidationException;
 import mayday.dto.requests.ChangePasswordRequest;
 import mayday.dto.requests.SignUpRequest;
+import mayday.dto.requests.StaffCreationRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.SignUpResponseData;
+import mayday.dto.responses.StaffCreationResponse;
 import mayday.entities.nguoi.TaiKhoan;
+import mayday.entities.nguoi.VaiTro;
 import mayday.exceptions.PasswordMismatchException;
 import mayday.exceptions.UserExistsException;
-import mayday.security.AccountDetails;
 import mayday.services.AccountService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -28,14 +29,15 @@ public class AccountController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<ApiResponse<SignUpResponseData>> signUp(@RequestBody @Valid SignUpRequest signUpRequest) throws Exception {
-        return ResponseEntity.ok(ApiResponse.ok(accountService.signUp(signUpRequest)));
+    public ResponseEntity<ApiResponse<SignUpResponseData>> signUp(@RequestBody @Valid SignUpRequest signUpRequest) {
+        TaiKhoan newAccount = accountService.signUp(signUpRequest, (VaiTro) null);
+        return ResponseEntity.ok(ApiResponse.ok(new SignUpResponseData(newAccount.getNguoi(), newAccount)));
     }
 
     @PutMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@RequestBody @Valid ChangePasswordRequest changePasswordRequest, Authentication authentication) {
         if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmPassword())) {
-            return ResponseEntity.badRequest().body(new ApiResponse<>("2003", "Invalid parameter value", null));
+            return ResponseEntity.badRequest().body(new ApiResponse<>("1004", "Parameter value is invalid", null));
         } else {
 //            TaiKhoan account = accountDetails.getTaiKhoan();
             Long accountId = Long.parseLong(authentication.getName());
@@ -44,24 +46,30 @@ public class AccountController {
         }
     }
 
+    @PostMapping("/admin/create-staff")
+    public ResponseEntity<ApiResponse<StaffCreationResponse>> createStaff(@Valid @RequestBody StaffCreationRequest staffCreationRequest) {
+        TaiKhoan newAccount = accountService.createStaff(staffCreationRequest);
+        return ResponseEntity.ok(ApiResponse.ok(new StaffCreationResponse(newAccount.getMaTaiKhoan(), staffCreationRequest)));
+    }
+
 
     @ExceptionHandler(exception = ValidationException.class)
-    public ResponseEntity<ApiResponse<Void>> invalidArguments() {
-        return ResponseEntity.badRequest().body(new ApiResponse<>("2001", "Missing required parameter", null));
+    public ResponseEntity<ApiResponse<Void>> insufficientArguments() {
+        return ResponseEntity.badRequest().body(new ApiResponse<>("1002", "Parameter is not enough", null));
     }
 
     @ExceptionHandler(exception = UserExistsException.class)
     @ResponseStatus(code = HttpStatus.BAD_REQUEST)
     @ResponseBody
     public ApiResponse<Void> userExists() {
-        return new ApiResponse<>("3006", "User already exists", null);
+        return new ApiResponse<>("9996", "User existed", null);
     }
 
     @ExceptionHandler(exception = PasswordMismatchException.class)
     @ResponseStatus(code = HttpStatus.BAD_REQUEST)
     @ResponseBody
     public ApiResponse<Void> passwordMismatch() {
-        return new ApiResponse<>("3009", "Old password incorrect", null);
+        return new ApiResponse<>("9995", "User is not validated", null);
     }
 
 
