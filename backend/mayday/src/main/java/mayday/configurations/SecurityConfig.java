@@ -7,10 +7,8 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
-import mayday.security.AccountManager;
-import mayday.security.CustomAuthenticationFilter;
+import mayday.security.*;
 import mayday.services.JwtService;
-import mayday.security.LoginSuccessHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -53,7 +51,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
-        http.httpBasic(Customizer.withDefaults()).csrf(AbstractHttpConfigurer::disable)
+        http.csrf(AbstractHttpConfigurer::disable)
                 .addFilterBefore(new CustomAuthenticationFilter(authenticationManager(), loginSuccessHandler()), UsernamePasswordAuthenticationFilter.class)
                 .oauth2ResourceServer(
                         oauth2 -> oauth2.jwt(
@@ -66,8 +64,8 @@ public class SecurityConfig {
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(
-                        exceptions -> exceptions.authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint())
-                                .accessDeniedHandler(new BearerTokenAccessDeniedHandler())
+                        exceptions -> exceptions.authenticationEntryPoint(new EntryPointHandler())
+                                .accessDeniedHandler(new UnauthorizedAccessHandler())
                 );
         return http.build();
     }
