@@ -179,12 +179,12 @@ public class BenhNhanService {
 
     //    @Transactional
     public PatientProfileResponse getPatientProfile(Long patientId) {
-        TaiKhoan account = taiKhoanRepository.findById(patientId)
-                .orElseThrow(() ->
-                                     new NotFoundException("account", patientId)
-                );
-        BenhNhan patient = benhNhanRepository.loadPatient(account.getNguoi().getMaNguoi()).orElseThrow(
-                () -> new NotFoundException("patient", account.getNguoi().getMaNguoi())
+//        TaiKhoan account = taiKhoanRepository.findById(patientId)
+//                .orElseThrow(() ->
+//                                     new NotFoundException("account", patientId)
+//                );
+        BenhNhan patient = benhNhanRepository.loadPatient(patientId).orElseThrow(
+                () -> new NotFoundException("patient", patientId)
         );
         PatientProfileResponse profile = new PatientProfileResponse(patient);
         profile.setFirstVisit(hoSoBenhAnRepository.firstRecordById(patientId).map(OffsetDateTime::toString).orElse(null));

@@ -31,12 +31,15 @@ public class TaiKhoan {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(
-            name = "ma_nguoi",
+            name = "maNguoi",
             nullable = false,
             unique = true,
             foreignKey = @ForeignKey(name = "fk_tai_khoan_nguoi")
     )
     private Nguoi nguoi;
+
+    @Column(updatable = false, insertable = false)
+    private Long maNguoi;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
