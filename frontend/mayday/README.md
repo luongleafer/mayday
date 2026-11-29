@@ -9,7 +9,7 @@ Trong Git Bash, chuyển tới frontend/mayday rồi chạy:
     npm ci --cache .npm-cache
     npm run dev
 
-Mở http://localhost:5173/. Trong môi trường phát triển, Vite chuyển các yêu cầu /api/... tới https://mayday.leafer.dev. Đổi VITE_API_PROXY_TARGET trong .env.local khi dùng backend khác. Token đăng nhập được giữ trong bộ nhớ của trang.
+Mở http://localhost:5173/. Trong môi trường phát triển, Vite chuyển các yêu cầu /api/... tới https://mayday.leafer.dev. Đổi VITE_API_PROXY_TARGET trong .env.local khi dùng backend khác. Phiên đăng nhập được lưu trong localStorage và khôi phục khi tải lại trang nếu token còn hạn. Đăng xuất hoặc API trả 401 sẽ xóa phiên đã lưu.
 
 Kiểm tra code bằng npm run lint và npm run build.
 
