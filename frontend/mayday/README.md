@@ -1,16 +1,37 @@
-# React + Vite
+# DrMayDay frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Ứng dụng React và Vite cho các màn hình Chi nhánh, Khoa và Phòng. Các màn hình danh sách, chi tiết, thêm, sửa, xóa và trạng thái lỗi được dựng theo Figma Mayday. Màn đăng nhập dùng số điện thoại và mật khẩu.
 
-Currently, two official plugins are available:
+## Chạy trên máy
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Trong Git Bash, chuyển tới frontend/mayday rồi chạy:
 
-## React Compiler
+    npm ci --cache .npm-cache
+    npm run dev
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Mở http://localhost:5173/. Trong môi trường phát triển, Vite chuyển các yêu cầu /api/... tới https://mayday.leafer.dev. Đổi VITE_API_PROXY_TARGET trong .env.local khi dùng backend khác. Token đăng nhập được giữ trong bộ nhớ của trang.
 
-## Expanding the ESLint configuration
+Kiểm tra code bằng npm run lint và npm run build.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Mã nguồn
+
+    src/app/                     Điều hướng và thanh đầu trang
+    src/features/auth/           Form đăng nhập và lời gọi API xác thực
+    src/features/facilities/api/ Lời gọi API Chi nhánh, Khoa, Phòng
+    src/features/facilities/components/ Danh sách, chi tiết, form, xác nhận xóa
+    src/features/facilities/hooks/ Trạng thái tải dữ liệu, hủy request khi rời trang
+    src/features/facilities/model/ Cấu hình trang, ánh xạ quan hệ, lọc, validation
+    src/shared/api/              HTTP client và ApiError
+    src/shared/ui/               Icon và modal dùng lại
+
+Các component hiển thị nhận dữ liệu qua props. Trạng thái điều hướng nằm trên URL, trạng thái đăng nhập nằm trong App, trạng thái tải dữ liệu nằm trong hook, còn form giữ giá trị của lần nhập hiện tại. useEffect xử lý request và vòng đời thông báo. Các hàm ánh xạ trong model/ tạo dữ liệu mới từ response.
+
+## Hợp đồng API
+
+- Đăng nhập dùng POST /api/v1/auth/login với phone và password.
+- Danh sách và CRUD dùng /api/branches, /api/departments, /api/rooms. Khoa nhận branch_id, Phòng nhận department_id.
+- API trả { code, message, data }. HTTP client trả data, còn lỗi có status, code và details.
+- Tìm kiếm gợi ý lọc trên danh sách đã tải. Backend hiện chưa có endpoint gợi ý chung hoặc phân trang.
+- Khi xóa Khoa, Phòng liên quan được giữ lại với department_id bằng null. Form sửa Phòng gửi department_id mới khi chọn Khoa khác. Bỏ trống trường khi sửa giữ nguyên giá trị theo API hiện tại.
+
+Giao diện Figma có vài mã định danh và số liệu vận hành để minh họa. Frontend hiển thị ID và các trường được API trả về.
