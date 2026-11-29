@@ -11,12 +11,14 @@ import mayday.exceptions.NotFoundException;
 import mayday.repositories.NguoiRepository;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.utils.TextUtils;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@PreAuthorize("hasRole('admin')")
 public class UserService {
 
     private final TaiKhoanRepository accountsRepository;

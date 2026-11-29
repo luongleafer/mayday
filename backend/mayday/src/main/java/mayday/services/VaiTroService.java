@@ -7,11 +7,13 @@ import mayday.entities.nguoi.VaiTro;
 import mayday.exceptions.NotFoundException;
 import mayday.exceptions.UserExistsException;
 import mayday.repositories.VaiTroRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
+@PreAuthorize("hasRole('admin')")
 public class VaiTroService {
     private final VaiTroRepository vaiTroRepository;
 

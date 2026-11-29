@@ -16,6 +16,8 @@ import org.aspectj.weaver.ast.Not;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.repository.query.Param;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('admin', 'doctor')")
 public class BenhNhanService {
     private final NguoiRepository nguoiRepository;
     private final BenhNhanRepository benhNhanRepository;
@@ -178,6 +181,7 @@ public class BenhNhanService {
     }
 
     //    @Transactional
+    @PreAuthorize("hasAnyRole('admin', 'doctor', 'patient') ")
     public PatientProfileResponse getPatientProfile(Long patientId) {
 //        TaiKhoan account = taiKhoanRepository.findById(patientId)
 //                .orElseThrow(() ->
@@ -192,6 +196,7 @@ public class BenhNhanService {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('admin', 'doctor') || (hasRole('patient') && authentication.name == patientId.toString())")
     public PatientProfileResponse editPatientProfile(Long patientId, EditProfileRequest editProfileRequest) {
         BenhNhan patient = benhNhanRepository.findById(patientId).orElseThrow(
                 () -> new NotFoundException("patient", patientId)

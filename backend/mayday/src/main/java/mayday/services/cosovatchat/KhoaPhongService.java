@@ -1,6 +1,7 @@
 package mayday.services.cosovatchat;
 
 import java.util.List;
+
 import mayday.dto.requests.SetDepartmentRequest;
 import mayday.dto.requests.EditDepartmentRequest;
 import mayday.dto.responses.DepartmentResponse;
@@ -17,12 +18,16 @@ import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Quan ly khoa thuoc chi nhanh; kiem tra khoa cha va trung ten truoc khi luu. */
+/**
+ * Quan ly khoa thuoc chi nhanh; kiem tra khoa cha va trung ten truoc khi luu.
+ */
 @Service
 @Transactional(readOnly = true)
+@PreAuthorize("hasRole('admin')")
 public class KhoaPhongService {
     private static final String DEFAULT_DEPARTMENT_TYPE = "CHUYEN_KHOA";
 
@@ -85,9 +90,9 @@ public class KhoaPhongService {
             throw ConflictException.duplicate("Department name already exists in this branch");
         }
         department.updateDetails(name,
-                department.getLoaiKhoa(),
-                request.description() == null ? department.getMoTa()
-                        : TextUtils.normalizeWhitespace(request.description()), branch);
+                                 department.getLoaiKhoa(),
+                                 request.description() == null ? department.getMoTa()
+                                         : TextUtils.normalizeWhitespace(request.description()), branch);
         return mapper.toResponse(save(department));
     }
 

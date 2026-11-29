@@ -4,12 +4,14 @@ import mayday.entities.nguoi.QuyenHan;
 import mayday.exceptions.NotFoundException;
 import mayday.exceptions.UserExistsException;
 import mayday.repositories.QuyenHanRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@PreAuthorize("hasRole('admin')")
 public class QuyenHanService {
     private final QuyenHanRepository quyenHanRepository;
 
