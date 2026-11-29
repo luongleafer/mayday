@@ -16,20 +16,6 @@ public class JwtService {
         this.encoder = encoder;
     }
 
-    public String generateTestJwt() {
-        Instant now = Instant.now();
-        Instant expiry = now.plusSeconds(10);
-
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("mayday")
-                .issuedAt(Instant.now())
-                .expiresAt(expiry)
-                .claim("alg", "RS256")
-                .claim("test", "test")
-                .build();
-        return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
-    }
-
     public String generateJwtForAccount(AccountDetails accountDetails) {
         Instant now = Instant.now();
         Instant expiry = now.plusSeconds(3600);
@@ -42,6 +28,8 @@ public class JwtService {
                 .expiresAt(expiry)
                 .subject(taiKhoan.getMaNguoi().toString())
                 .claim("role", taiKhoan.getVaiTro().getTenVaiTro())
+                .claim("scope", taiKhoan.getVaiTro().getTenVaiTro())
+                // Compatibility cho frontend tách scope
                 .build();
         return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
     }
