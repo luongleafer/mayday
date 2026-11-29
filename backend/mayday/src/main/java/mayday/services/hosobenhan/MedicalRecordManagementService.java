@@ -8,10 +8,15 @@ import mayday.entities.hosobenhan.*;
 import mayday.entities.phienkham.*;
 import mayday.entities.qa.Answer;
 import mayday.entities.qa.QuestionPrefix;
+import mayday.exceptions.ActionDoneException;
 import mayday.exceptions.InvalidAnswerException;
+import mayday.exceptions.InvalidParameterValueException;
+import mayday.exceptions.NotFoundException;
 import mayday.mappers.AnswerListMapper;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.PhienKhamRepository;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +29,8 @@ public class MedicalRecordManagementService {
     private final HoSoBenhAnRepository medicalRecordRepository;
     private final PhienKhamRepository clinicSessionRepository;
 
-    public MedicalRecordManagementService(HoSoBenhAnRepository medicalRecordRepository, PhienKhamRepository clinicSessionRepository) {
+    public MedicalRecordManagementService(HoSoBenhAnRepository medicalRecordRepository,
+                                          PhienKhamRepository clinicSessionRepository) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.clinicSessionRepository = clinicSessionRepository;
     }
@@ -38,50 +44,66 @@ public class MedicalRecordManagementService {
 
 
     @Transactional
-    public ApiResponse<SetAcceptMedicalRecordsResponse> setAcceptMedicalRecords(Long sessionId) {
-        PhienKham session = clinicSessionRepository.findById(sessionId).orElse(null);
-        if (session == null) return new ApiResponse<>("4001", "Medical record not found", null);
+    @PreAuthorize("hasRole('doctor')")
+    public SetAcceptMedicalRecordsResponse setAcceptMedicalRecords(Long sessionId, Long doctorId) {
+        PhienKham session = clinicSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("medical session", sessionId));
+        if (!session.getMaBacSi().equals(doctorId)) throw new AccessDeniedException("");
         HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
         if (medicalRecord.getTrangThai().equals("in_progress"))
-            return new ApiResponse<>("4005", "Already accepted by another doctor", null);
+            throw new ActionDoneException();
         if (!medicalRecord.getTrangThai().equals("pending"))
-            return new ApiResponse<>("4004", "Medical record not in pending status", null);
+            throw new InvalidParameterValueException();
         medicalRecord.setTrangThai("in_progress");
         medicalRecordRepository.save(medicalRecord);
         // TODO: cập nhật mã bác sĩ trong phiên khám tùy theo người dùng gọi API
-        return ApiResponse.ok(new SetAcceptMedicalRecordsResponse(medicalRecord));
+        return new SetAcceptMedicalRecordsResponse(medicalRecord);
     }
 
     @Transactional
-    public ApiResponse<CreditMedicalRecordsResponse> creditMedicalRecords(Long sessionId, String status, String instruction) {
-        PhienKham session = clinicSessionRepository.findById(sessionId).orElse(null);
-        if (session == null) return new ApiResponse<>("4001", "Medical record not found", null);
+    @PreAuthorize("hasRole('doctor')")
+    public CreditMedicalRecordsResponse creditMedicalRecords(
+            Long sessionId,
+            String status,
+            String instruction,
+            Long doctorId
+    ) {
+        PhienKham session = clinicSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("medical session", sessionId));
+        if (!session.getMaBacSi().equals(doctorId)) throw new AccessDeniedException("");
         HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
         medicalRecord.setTrangThai(status);
         medicalRecordRepository.save(medicalRecord);
         session.setDanDo(instruction);
         clinicSessionRepository.save(session);
-        return ApiResponse.ok(new CreditMedicalRecordsResponse(session));
+        return new CreditMedicalRecordsResponse(session);
     }
 
+    @PreAuthorize("hasAnyRole('doctor', 'admin')")
     public ApiResponse<Void> deleteMedicalRecord(Long recordId) {
         medicalRecordRepository.deleteById(recordId);
         return ApiResponse.ok(null);
     }
 
     @Transactional
-    public ApiResponse<MedicalRecordsAnswersResponse> getMedicalRecordsAnswers(Long recordId) {
+    public MedicalRecordsAnswersResponse getMedicalRecordsAnswers(Long recordId, Long viewerId) {
+        PhienKham session = clinicSessionRepository.findById(recordId)
+                .orElseThrow(() -> new NotFoundException("medical session", recordId));
+        if (!session.getMaBacSi().equals(viewerId)) throw new AccessDeniedException("");
+        if (!session.getHoSoBenhAn().getMaBenhNhan().equals(viewerId)) throw new AccessDeniedException("");
 //        HoSoBenhAn medicalRecord = medicalRecordRepository.findById(recordId).orElse(null);
-        PhienKham session = clinicSessionRepository.findById(recordId).orElse(null);
-        if (session == null) return new ApiResponse<>("4001", "Medical record not found", null);
-        return ApiResponse.ok(new MedicalRecordsAnswersResponse(session));
+        return new MedicalRecordsAnswersResponse(session);
     }
 
     @Transactional
-    public ApiResponse<Integer> updateMedicalRecordsAnswers(Long recordId, List<Answer> answers) {
-        PhienKham session = clinicSessionRepository.findById(recordId).orElse(null);
-        if (session == null || session.getHoSoBenhAn() == null)
-            return new ApiResponse<>("4001", "Medical record not found", null);
+    public int updateMedicalRecordsAnswers(Long recordId, List<Answer> answers, Long viewerId) {
+
+        PhienKham session = clinicSessionRepository.findById(recordId)
+                .orElseThrow(() -> new NotFoundException("medical session", recordId));
+        if (!session.getMaBacSi().equals(viewerId)) throw new AccessDeniedException("");
+        if (!session.getHoSoBenhAn().getMaBenhNhan().equals(viewerId)) throw new AccessDeniedException("");
+
+
         HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
 //        medicalRecord.getGenericRecordInformation().updateFromListOfAnswers(answers);
         int updated = 0;
@@ -100,6 +122,6 @@ public class MedicalRecordManagementService {
             updated += AnswerListMapper.updateFromAnswers(PersonalMedicalHistory.class, chronicRecord.getPersonalMedicalHistory(), QuestionPrefix.TIEN_SU_BAN_THAN.toString(), answers);
             updated += AnswerListMapper.updateFromAnswers(ChronicSessionInformation.class, chronicSession.getThongTinKhamMan(), QuestionPrefix.BENH_AN_MAN.toString(), answers);
         }
-        return ApiResponse.ok(updated);
+        return updated;
     }
 }
