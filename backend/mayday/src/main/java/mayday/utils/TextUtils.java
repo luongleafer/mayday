@@ -18,7 +18,7 @@ public final class TextUtils {
     // So dien thoai chuan Viet Nam (dau so 03, 05, 07, 08, 09, gom 10 chu so) theo tab 3. response code (2004).
     private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[35789][0-9]{8}$");
     private static final List<String> VALID_MALE_GENDER_NAMES = List.of("nam", "male");
-    private static final List<String> VALID_FEMALE_GENDER_NAMES = List.of("nam", "male");
+    private static final List<String> VALID_FEMALE_GENDER_NAMES = List.of("nu", "female");
     private static final List<String> VALID_OTHER_GENDER_NAMES = List.of("other", "khac");
 
     private TextUtils() {

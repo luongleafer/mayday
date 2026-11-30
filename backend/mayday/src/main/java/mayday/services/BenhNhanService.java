@@ -196,8 +196,8 @@ public class BenhNhanService {
     }
 
     @Transactional
-    @PreAuthorize("hasAnyRole('admin', 'doctor') || (hasRole('patient') && authentication.name == patientId.toString())")
-    public PatientProfileResponse editPatientProfile(Long patientId, EditProfileRequest editProfileRequest) {
+    @PreAuthorize("hasAnyRole('admin', 'doctor') or (hasRole('patient') and authentication.name == #pId.toString())")
+    public PatientProfileResponse editPatientProfile(@Param("pId") Long patientId, EditProfileRequest editProfileRequest) {
         BenhNhan patient = benhNhanRepository.findById(patientId).orElseThrow(
                 () -> new NotFoundException("patient", patientId)
         );
