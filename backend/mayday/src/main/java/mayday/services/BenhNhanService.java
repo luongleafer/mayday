@@ -16,16 +16,20 @@ import org.aspectj.weaver.ast.Not;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.repository.query.Param;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('admin', 'doctor')")
 public class BenhNhanService {
     private final NguoiRepository nguoiRepository;
     private final BenhNhanRepository benhNhanRepository;
@@ -176,22 +180,24 @@ public class BenhNhanService {
                 .build();
     }
 
-    @Transactional
+    //    @Transactional
+    @PreAuthorize("hasAnyRole('admin', 'doctor', 'patient') ")
     public PatientProfileResponse getPatientProfile(Long patientId) {
-        TaiKhoan account = taiKhoanRepository.findById(patientId)
-                .orElseThrow(() ->
-                                     new NotFoundException("account", patientId)
-                );
-        BenhNhan patient = benhNhanRepository.findById(account.getNguoi().getMaNguoi()).orElseThrow(
-                () -> new NotFoundException("patient", account.getNguoi().getMaNguoi())
+//        TaiKhoan account = taiKhoanRepository.findById(patientId)
+//                .orElseThrow(() ->
+//                                     new NotFoundException("account", patientId)
+//                );
+        BenhNhan patient = benhNhanRepository.loadPatient(patientId).orElseThrow(
+                () -> new NotFoundException("patient", patientId)
         );
         PatientProfileResponse profile = new PatientProfileResponse(patient);
-        profile.setFirstVisit(String.valueOf(hoSoBenhAnRepository.firstRecordById(patientId).orElse(null)));
+        profile.setFirstVisit(hoSoBenhAnRepository.firstRecordById(patientId).map(OffsetDateTime::toString).orElse(null));
         return profile;
     }
 
     @Transactional
-    public PatientProfileResponse editPatientProfile(Long patientId, EditProfileRequest editProfileRequest) {
+    @PreAuthorize("hasAnyRole('admin', 'doctor') or (hasRole('patient') and authentication.name == #pId.toString())")
+    public PatientProfileResponse editPatientProfile(@Param("pId") Long patientId, EditProfileRequest editProfileRequest) {
         BenhNhan patient = benhNhanRepository.findById(patientId).orElseThrow(
                 () -> new NotFoundException("patient", patientId)
         );

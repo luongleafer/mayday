@@ -7,6 +7,7 @@ import mayday.dto.responses.CreditMedicalRecordsResponse;
 import mayday.dto.responses.SetAcceptMedicalRecordsResponse;
 import mayday.entities.qa.Answer;
 import mayday.services.hosobenhan.MedicalRecordManagementService;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.List;
 @RequestMapping("/api/v1/medical_records")
 public class MedicalRecordManagementController {
 
-    private MedicalRecordManagementService medicalRecordManagementService;
+    private final MedicalRecordManagementService medicalRecordManagementService;
 
     public MedicalRecordManagementController(MedicalRecordManagementService service) {
         medicalRecordManagementService = service;
@@ -24,14 +25,16 @@ public class MedicalRecordManagementController {
 
     // medrec07
     @PostMapping("/{id}/accept")
-    ApiResponse<SetAcceptMedicalRecordsResponse> setAcceptMedicalRecords(@PathVariable Long id) {
-        return medicalRecordManagementService.setAcceptMedicalRecords(id);
+    ApiResponse<SetAcceptMedicalRecordsResponse> setAcceptMedicalRecords(@PathVariable Long id, Authentication authentication) {
+        Long doctorId = Long.parseLong(authentication.getName());
+        return ApiResponse.ok(medicalRecordManagementService.setAcceptMedicalRecords(id, doctorId));
     }
 
     //medrec11
     @PutMapping("/{id}")
-    ApiResponse<CreditMedicalRecordsResponse> creditMedicalRecords(@PathVariable Long id, @RequestBody CreditMedicalRecordsRequestBody body) {
-        return medicalRecordManagementService.creditMedicalRecords(id, body.trangThai(), body.danDo());
+    ApiResponse<CreditMedicalRecordsResponse> creditMedicalRecords(@PathVariable Long id, @RequestBody CreditMedicalRecordsRequestBody body, Authentication authentication) {
+        Long doctorId = Long.parseLong(authentication.getName());
+        return ApiResponse.ok(medicalRecordManagementService.creditMedicalRecords(id, body.trangThai(), body.danDo(), doctorId));
     }
 
     //medrec14
@@ -42,12 +45,14 @@ public class MedicalRecordManagementController {
 
     //medrec08
     @GetMapping("/{id}/answers")
-    ApiResponse<MedicalRecordsAnswersResponse> getMedicalRecordsAnswers(@PathVariable Long id) {
-        return medicalRecordManagementService.getMedicalRecordsAnswers(id);
+    ApiResponse<MedicalRecordsAnswersResponse> getMedicalRecordsAnswers(@PathVariable Long id, Authentication authentication) {
+        Long viewerId = Long.parseLong(authentication.getName());
+        return ApiResponse.ok(medicalRecordManagementService.getMedicalRecordsAnswers(id, viewerId));
     }
 
     @PutMapping("/{id}/answers")
-    ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody List<Answer> answers) {
-        return medicalRecordManagementService.updateMedicalRecordsAnswers(id, answers);
+    ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody List<Answer> answers, Authentication authentication) {
+        Long viewerId = Long.parseLong(authentication.getName());
+        return ApiResponse.ok(medicalRecordManagementService.updateMedicalRecordsAnswers(id, answers, viewerId));
     }
 }

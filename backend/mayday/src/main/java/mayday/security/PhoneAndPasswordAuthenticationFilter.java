@@ -1,9 +1,10 @@
 package mayday.security;
 
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import mayday.dto.requests.LoginRequestBody;
+import mayday.utils.TextUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,16 +21,18 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
-public class CustomAuthenticationFilter extends AbstractAuthenticationProcessingFilter {
+public class PhoneAndPasswordAuthenticationFilter extends AbstractAuthenticationProcessingFilter {
     private static final RequestMatcher DEFAULT_PATH_REQUEST_MATCHER = PathPatternRequestMatcher.withDefaults()
-            .matcher(HttpMethod.POST, "/api/v1/auth/login");
+            .matcher(HttpMethod.POST, "/api/auth/login");
 
 
-    public CustomAuthenticationFilter() {
+    public PhoneAndPasswordAuthenticationFilter() {
         super(DEFAULT_PATH_REQUEST_MATCHER);
     }
 
-    public CustomAuthenticationFilter(AuthenticationManager authenticationManager, AuthenticationSuccessHandler successHandler) {
+    public PhoneAndPasswordAuthenticationFilter(
+            AuthenticationManager authenticationManager,
+            AuthenticationSuccessHandler successHandler) {
         super(DEFAULT_PATH_REQUEST_MATCHER, authenticationManager);
         this.setAuthenticationSuccessHandler(successHandler);
         this.setAuthenticationFailureHandler(new LoginFailureHandler());
@@ -37,19 +40,26 @@ public class CustomAuthenticationFilter extends AbstractAuthenticationProcessing
     }
 
     @Override
-    public @Nullable Authentication attemptAuthentication(HttpServletRequest request, HttpServletResponse response) throws AuthenticationException, IOException, ServletException {
+    public @Nullable Authentication attemptAuthentication(
+            HttpServletRequest request,
+            @NonNull HttpServletResponse response)
+            throws AuthenticationException, IOException {
         if (!request.getMethod().equals("POST")) throw new AuthenticationServiceException("Method unsupported");
         try {
             var reader = request.getReader();
             ObjectMapper objectMapper = new ObjectMapper();
             LoginRequestBody loginRequest = objectMapper.readValue(reader, LoginRequestBody.class);
+            if (loginRequest.getPhone() == null || loginRequest.getPassword() == null)
+                throw new MissingAuthParamException("");
+            if (!TextUtils.validPhoneNumber(loginRequest.getPhone())) throw new InvalidAuthParamValueException("");
             UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.unauthenticated(
                     loginRequest.getPhone(),
                     loginRequest.getPassword()
             );
             return this.getAuthenticationManager().authenticate(token);
         } catch (JacksonException e) {
-            throw new AuthenticationServiceException("Error parsing login request: " + e.getMessage());
+//            throw new AuthenticationServiceException("Error parsing login request: " + e.getMessage());
+            throw new InvalidAuthParamTypeException();
         }
 //        return super.attemptAuthentication(request, response);
     }

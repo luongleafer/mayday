@@ -29,16 +29,19 @@ public class TaiKhoan {
     @Column(name = "ma_tai_khoan", nullable = false)
     private Long maTaiKhoan;
 
-    @OneToOne(fetch = FetchType.EAGER)
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(
-            name = "ma_nguoi",
+            name = "maNguoi",
             nullable = false,
             unique = true,
             foreignKey = @ForeignKey(name = "fk_tai_khoan_nguoi")
     )
     private Nguoi nguoi;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @Column(updatable = false, insertable = false)
+    private Long maNguoi;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
             name = "maVaiTro",
             nullable = false,

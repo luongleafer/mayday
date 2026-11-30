@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/uas7-scores")
+@RequestMapping({"/api/v1/uas7-scores", "/api/uas7-scores"})
 @RequiredArgsConstructor
 public class UAS7Controller {
 

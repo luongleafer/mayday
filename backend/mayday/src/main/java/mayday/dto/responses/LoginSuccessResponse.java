@@ -19,6 +19,8 @@ public class LoginSuccessResponse {
 
         @JsonProperty("full_name")
         String fullName;
+
+        @JsonProperty("phone")
         String phone;
 
         @JsonProperty("role_id")

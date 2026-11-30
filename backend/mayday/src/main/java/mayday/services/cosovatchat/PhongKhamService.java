@@ -1,6 +1,7 @@
 package mayday.services.cosovatchat;
 
 import java.util.List;
+
 import mayday.dto.requests.SetRoomRequest;
 import mayday.dto.requests.EditRoomRequest;
 import mayday.dto.responses.RoomResponse;
@@ -15,12 +16,16 @@ import mayday.repositories.PhongKhamRepository;
 import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Quan ly phong thuoc khoa; kiem tra khoa ton tai va ten phong trong cung khoa. */
+/**
+ * Quan ly phong thuoc khoa; kiem tra khoa ton tai va ten phong trong cung khoa.
+ */
 @Service
 @Transactional(readOnly = true)
+@PreAuthorize("hasRole('admin')")
 public class PhongKhamService {
     private final PhongKhamRepository repository;
     private final KhoaPhongRepository departmentRepository;
@@ -82,7 +87,7 @@ public class PhongKhamService {
         }
         if (department != null && department.getChiNhanh() != null && department.getChiNhanh().getMaChiNhanh() != null
                 && repository.existsByKhoaPhong_ChiNhanh_MaChiNhanhAndTenPhongKhamIgnoreCaseAndMaPhongKhamNot(
-                        department.getChiNhanh().getMaChiNhanh(), name, id)) {
+                department.getChiNhanh().getMaChiNhanh(), name, id)) {
             throw ConflictException.duplicate("Room name already exists in this branch");
         }
         room.updateDetails(name, description, department);

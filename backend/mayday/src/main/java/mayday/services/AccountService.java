@@ -10,12 +10,16 @@ import mayday.entities.cosovatchat.PhongKham;
 import mayday.entities.nguoi.*;
 import mayday.exceptions.*;
 import mayday.repositories.*;
+import mayday.utils.TextUtils;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccountService {
+
+    private final String DEFAUL_ROLE_NAME = "patient";
 
     private final PasswordEncoder passwordEncoder;
     private final TaiKhoanRepository taiKhoanRepository;
@@ -51,7 +55,7 @@ public class AccountService {
 
     private VaiTro getDefaultRole() {
         VaiTro benhNhan;
-        benhNhan = vaiTroRepository.findByTenVaiTro("benh_nhan").orElse(null);
+        benhNhan = vaiTroRepository.findByTenVaiTro(DEFAUL_ROLE_NAME).orElse(null);
         if (benhNhan != null) return benhNhan;
         else throw new RuntimeException("Default role not found");
     }
@@ -65,6 +69,9 @@ public class AccountService {
     public TaiKhoan signUp(SignUpRequest signUpRequest, VaiTro vaiTro) {
         if (taiKhoanRepository.existsByTenDangNhap(signUpRequest.getPhone()))
             throw new UserExistsException("User with username '" + signUpRequest.getPhone() + "' already exists.");
+        if (!TextUtils.validPhoneNumber(signUpRequest.getPhone()) ||
+                !TextUtils.validPassword(signUpRequest.getPassword())
+        ) throw new InvalidParameterValueException();
         if (vaiTro == null) vaiTro = getDefaultRole();
         Nguoi person = new Nguoi(signUpRequest);
         Nguoi newPerson = nguoiRepository.save(person);
@@ -91,6 +98,7 @@ public class AccountService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('admin')")
     public TaiKhoan createStaff(StaffCreationRequest request) {
         ChiNhanh chiNhanh = chiNhanhRepository
                 .findById(request.getBranchId())
@@ -137,6 +145,7 @@ public class AccountService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('admin')")
     public UserAssignmentResponse assignStaff(Long staffUserId, UserAssignmentRequest request) {
         TaiKhoan account = taiKhoanRepository.findById(staffUserId)
                 .orElseThrow(

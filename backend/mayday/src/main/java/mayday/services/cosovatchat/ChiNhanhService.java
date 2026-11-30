@@ -1,6 +1,7 @@
 package mayday.services.cosovatchat;
 
 import java.util.List;
+
 import mayday.dto.requests.SetBranchRequest;
 import mayday.dto.requests.EditBranchRequest;
 import mayday.dto.responses.BranchResponse;
@@ -13,12 +14,16 @@ import mayday.repositories.ChiNhanhRepository;
 import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Dieu phoi nghiep vu chi nhanh trong transaction; chi cac thao tac ghi moi thay doi du lieu. */
+/**
+ * Dieu phoi nghiep vu chi nhanh trong transaction; chi cac thao tac ghi moi thay doi du lieu.
+ */
 @Service
 @Transactional(readOnly = true)
+@PreAuthorize("hasRole('admin')")
 public class ChiNhanhService {
     private final ChiNhanhRepository repository;
     private final TopologyMapper mapper;
