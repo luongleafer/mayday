@@ -7,6 +7,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import mayday.repositories.TokenHetHanRepository;
 import mayday.security.*;
 import mayday.services.JwtService;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -51,9 +53,11 @@ public class SecurityConfig {
     private RSAPrivateKey privateKey;
 
     private final AccountManager accountManager;
+    private final TokenHetHanRepository tokenHetHanRepository;
 
-    public SecurityConfig(AccountManager accountManager) {
+    public SecurityConfig(AccountManager accountManager, TokenHetHanRepository tokenHetHanRepository) {
         this.accountManager = accountManager;
+        this.tokenHetHanRepository = tokenHetHanRepository;
     }
 
 
@@ -63,6 +67,9 @@ public class SecurityConfig {
                 .addFilterBefore(new PhoneAndPasswordAuthenticationFilter(authenticationManager(),
                                                                           loginSuccessHandler()),
                                  UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new BlacklistedTokenFilter(tokenHetHanRepository),
+                                BearerTokenAuthenticationFilter.class
+                )
                 .oauth2ResourceServer(
                         oauth2 ->
                                 oauth2.jwt(Customizer.withDefaults()))
@@ -113,7 +120,9 @@ public class SecurityConfig {
 
     @Bean
     public JwtService jwtService() {
-        return new JwtService(jwtEncoder());
+        var service = new JwtService(jwtEncoder());
+        service.setBlacklistToken(tokenHetHanRepository);
+        return service;
     }
 
     @Bean

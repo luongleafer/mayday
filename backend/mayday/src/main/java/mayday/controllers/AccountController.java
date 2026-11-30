@@ -13,25 +13,38 @@ import mayday.entities.nguoi.VaiTro;
 import mayday.exceptions.PasswordMismatchException;
 import mayday.exceptions.UserExistsException;
 import mayday.services.AccountService;
+import mayday.services.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("api/v1/auth")
+@RequestMapping({"api/v1/auth", "api/auth/"})
 public class AccountController {
 
     private final AccountService accountService;
+    private final JwtService jwtService;
 
-    public AccountController(AccountService accountService) {
+    public AccountController(AccountService accountService, JwtService jwtService) {
         this.accountService = accountService;
+        this.jwtService = jwtService;
     }
 
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<SignUpResponseData>> signUp(@RequestBody @Valid SignUpRequest signUpRequest) {
         TaiKhoan newAccount = accountService.signUp(signUpRequest, (VaiTro) null);
         return ResponseEntity.ok(ApiResponse.ok(new SignUpResponseData(newAccount.getNguoi(), newAccount)));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logOut(Authentication authentication) {
+        Jwt token = (Jwt) authentication.getCredentials();
+        if (token == null)
+            return ResponseEntity.badRequest().body(new ApiResponse<>("9998", "Token is invalid", null));
+        jwtService.addTokenToBlacklist(token.getTokenValue());
+        return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
     @PutMapping("/change-password")

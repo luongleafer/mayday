@@ -1,16 +1,24 @@
 package mayday.services;
 
+import lombok.Setter;
+import mayday.entities.TokenHetHan;
 import mayday.entities.nguoi.TaiKhoan;
+import mayday.repositories.TokenHetHanRepository;
 import mayday.security.AccountDetails;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
+@Service
 public class JwtService {
 
     private final JwtEncoder encoder;
+
+    @Setter
+    private TokenHetHanRepository blacklistToken;
 
     public JwtService(JwtEncoder encoder) {
         this.encoder = encoder;
@@ -32,6 +40,12 @@ public class JwtService {
                 // Compatibility cho frontend tách scope
                 .build();
         return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+    }
+
+    public void addTokenToBlacklist(String token) {
+        if (!blacklistToken.existsById(token)) {
+            blacklistToken.save(new TokenHetHan(token));
+        }
     }
 
 }
