@@ -1,14 +1,25 @@
 package mayday.utils;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
+
+import mayday.entities.nguoi.Gender;
 import mayday.exceptions.ApiException;
+import mayday.exceptions.InvalidParameterValueException;
 import mayday.exceptions.InvalidRequestException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.parameters.P;
 
-/** Chuan hoa chuoi dau vao dung chung de cac service khong phu thuoc cheo nhau. */
+/**
+ * Chuan hoa chuoi dau vao dung chung de cac service khong phu thuoc cheo nhau.
+ */
 public final class TextUtils {
     // So dien thoai chuan Viet Nam (dau so 03, 05, 07, 08, 09, gom 10 chu so) theo tab 3. response code (2004).
     private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[35789][0-9]{8}$");
+    private static final List<String> VALID_MALE_GENDER_NAMES = List.of("nam", "male");
+    private static final List<String> VALID_FEMALE_GENDER_NAMES = List.of("nu", "female");
+    private static final List<String> VALID_OTHER_GENDER_NAMES = List.of("other", "khac");
 
     private TextUtils() {
     }
@@ -57,5 +68,37 @@ public final class TextUtils {
             throw new InvalidRequestException(field + " must be a positive number");
         }
         return id;
+    }
+
+    public static boolean validString(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    public static boolean validInsuranceNumber(String value) {
+        return value.matches("^\\d{10}$");
+    }
+
+    public static boolean validPhoneNumber(String value) {
+        return value.matches("((0)|(\\+84))[34789]\\d{8}");
+    }
+
+    public static boolean validPassword(String value) {
+        return value.length() >= 6;
+    }
+
+    public static Gender parseGender(String gender) {
+        if (gender == null || gender.isEmpty()) return null;
+        Gender gioiTinh;
+        gender = gender.toLowerCase(Locale.ROOT);
+        if (VALID_FEMALE_GENDER_NAMES.contains(gender)) {
+            gioiTinh = Gender.Nu;
+        } else if (VALID_MALE_GENDER_NAMES.contains(gender)) {
+            gioiTinh = Gender.Nam;
+        } else if (VALID_OTHER_GENDER_NAMES.contains(gender)) {
+            gioiTinh = null;
+        } else {
+            throw new InvalidParameterValueException();
+        }
+        return gioiTinh;
     }
 }
