@@ -52,84 +52,83 @@
 
 ---
 
-### PHẦN 2: MIGRATION V1.2 – ĐƠN THUỐC & CẬN LÂM SÀNG (SLIDE 7)
+### PHẦN 2: MIGRATION V1.2 – ĐƠN THUỐC & CẬN LÂM SÀNG (SLIDE 7 - CHUẨN HÓA TIẾNG VIỆT)
 
 * **Lý do kỹ thuật & Nghiệp vụ:**
-  * Trong bản dump gốc, các bảng `donthuoc`, `chitietdonthuoc` và `ketquacanlamsang` được thiết kế theo cấu trúc cũ, phụ thuộc cứng vào `phienkham` (`ma_phien_kham, loai_benh_an`) và chưa hỗ trợ mô hình yêu cầu xét nghiệm 2 tầng theo chuẩn RESTful mới của Slide 7 (`POST /api/v1/prescriptions`, `POST /api/v1/lab-requests`, `GET /api/v1/lab-results/{record_id}`).
-  * Vì vậy, hệ thống bổ sung 5 bảng chuẩn hóa mô hình Header - Items độc lập, liên kết lỏng (Loose-Coupling) qua khóa ngoại `medical_record_id` (`hosobenhan.ma_ho_so`) và `created_by` / `requested_by` (`nguoi.ma_nguoi` / `nhanvien.ma_nhan_vien`).
+  * Bổ sung 5 bảng chuẩn hóa mô hình Header - Items độc lập, liên kết lỏng qua khóa ngoại `ma_ho_so` (`hosobenhan.ma_ho_so`) và `ma_bac_si` (`nguoi.ma_nguoi` / `nhanvien.ma_nhan_vien`).
+  * Tuân thủ 100% quy ước đặt tên Tiếng Việt không dấu (snake_case) của CSDL hệ thống: `donthuoc`, `chitietdonthuoc`, `phieuyeucauxetnghiem`, `chitietphieuxetnghiem`, `ketquaxetnghiem`.
 
-#### 1. Bảng `public.prescriptions` (Header Đơn thuốc)
+#### 1. Bảng `public.donthuoc` (Header Đơn thuốc)
 ```sql
-CREATE TABLE public.prescriptions (
-    id bigserial PRIMARY KEY,
-    medical_record_id bigint NOT NULL REFERENCES public.hosobenhan(ma_ho_so) ON DELETE RESTRICT,
-    created_by bigint NOT NULL REFERENCES public.nguoi(ma_nguoi) ON DELETE RESTRICT,
-    note text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+CREATE TABLE public.donthuoc (
+    ma_don_thuoc bigserial PRIMARY KEY,
+    ma_ho_so bigint NOT NULL REFERENCES public.hosobenhan(ma_ho_so) ON DELETE RESTRICT,
+    ma_bac_si bigint NOT NULL REFERENCES public.nguoi(ma_nguoi) ON DELETE RESTRICT,
+    ghi_chu_dieu_tri text,
+    thoi_diem_tao timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    thoi_diem_cap_nhat timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-CREATE INDEX idx_prescriptions_record ON public.prescriptions(medical_record_id);
-CREATE INDEX idx_prescriptions_doctor ON public.prescriptions(created_by);
+CREATE INDEX idx_donthuoc_record ON public.donthuoc(ma_ho_so);
+CREATE INDEX idx_donthuoc_doctor ON public.donthuoc(ma_bac_si);
 ```
 
-#### 2. Bảng `public.prescription_items` (Chi tiết các dòng thuốc)
+#### 2. Bảng `public.chitietdonthuoc` (Chi tiết các dòng thuốc)
 ```sql
-CREATE TABLE public.prescription_items (
-    id bigserial PRIMARY KEY,
-    prescription_id bigint NOT NULL REFERENCES public.prescriptions(id) ON DELETE CASCADE,
-    medicine_name character varying(255) NOT NULL,
-    dosage character varying(100),
-    frequency character varying(100),
-    duration character varying(100),
-    instruction text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT ck_prescription_items_name CHECK (btrim(medicine_name::text) <> ''::text)
+CREATE TABLE public.chitietdonthuoc (
+    ma_chi_tiet_don_thuoc bigserial PRIMARY KEY,
+    ma_don_thuoc bigint NOT NULL REFERENCES public.donthuoc(ma_don_thuoc) ON DELETE CASCADE,
+    ten_thuoc character varying(255) NOT NULL,
+    lieu_dung character varying(100),
+    tan_suat character varying(100),
+    thoi_gian_dung character varying(100),
+    huong_dan_su_dung text,
+    thoi_diem_tao timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-CREATE INDEX idx_prescription_items_parent ON public.prescription_items(prescription_id);
+CREATE INDEX idx_chitietdonthuoc_parent ON public.chitietdonthuoc(ma_don_thuoc);
 ```
 
-#### 3. Bảng `public.lab_requests` (Header Phiếu chỉ định xét nghiệm)
+#### 3. Bảng `public.phieuyeucauxetnghiem` (Header Phiếu chỉ định xét nghiệm)
 ```sql
-CREATE TABLE public.lab_requests (
-    id bigserial PRIMARY KEY,
-    medical_record_id bigint NOT NULL REFERENCES public.hosobenhan(ma_ho_so) ON DELETE RESTRICT,
-    requested_by bigint NOT NULL REFERENCES public.nguoi(ma_nguoi) ON DELETE RESTRICT,
-    status character varying(50) DEFAULT 'pending' NOT NULL,
-    note text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT ck_lab_requests_status 
-        CHECK (status::text = ANY (ARRAY['pending'::text, 'in_progress'::text, 'completed'::text, 'cancelled'::text]))
+CREATE TABLE public.phieuyeucauxetnghiem (
+    ma_phieu_xet_nghiem bigserial PRIMARY KEY,
+    ma_ho_so bigint NOT NULL REFERENCES public.hosobenhan(ma_ho_so) ON DELETE RESTRICT,
+    ma_bac_si bigint NOT NULL REFERENCES public.nguoi(ma_nguoi) ON DELETE RESTRICT,
+    trang_thai character varying(50) DEFAULT 'pending' NOT NULL,
+    ghi_chu text,
+    thoi_diem_tao timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    thoi_diem_cap_nhat timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT ck_phieuyeucauxn_status 
+        CHECK (trang_thai::text = ANY (ARRAY['pending'::text, 'in_progress'::text, 'completed'::text, 'cancelled'::text]))
 );
-CREATE INDEX idx_lab_requests_record ON public.lab_requests(medical_record_id);
-CREATE INDEX idx_lab_requests_doctor ON public.lab_requests(requested_by);
+CREATE INDEX idx_phieuyeucauxn_record ON public.phieuyeucauxetnghiem(ma_ho_so);
+CREATE INDEX idx_phieuyeucauxn_doctor ON public.phieuyeucauxetnghiem(ma_bac_si);
 ```
 
-#### 4. Bảng `public.lab_request_items` (Danh sách các mục xét nghiệm trong phiếu)
+#### 4. Bảng `public.chitietphieuxetnghiem` (Danh sách các mục xét nghiệm trong phiếu)
 ```sql
-CREATE TABLE public.lab_request_items (
-    id bigserial PRIMARY KEY,
-    lab_request_id bigint NOT NULL REFERENCES public.lab_requests(id) ON DELETE CASCADE,
-    test_name character varying(255) NOT NULL,
-    description text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT ck_lab_request_items_name CHECK (btrim(test_name::text) <> ''::text)
+CREATE TABLE public.chitietphieuxetnghiem (
+    ma_chi_tiet_xn bigserial PRIMARY KEY,
+    ma_phieu_xet_nghiem bigint NOT NULL REFERENCES public.phieuyeucauxetnghiem(ma_phieu_xet_nghiem) ON DELETE CASCADE,
+    ten_xet_nghiem character varying(255) NOT NULL,
+    mo_ta text,
+    thoi_diem_tao timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT ck_chitietphieuxn_name CHECK (btrim(ten_xet_nghiem::text) <> ''::text)
 );
-CREATE INDEX idx_lab_request_items_parent ON public.lab_request_items(lab_request_id);
+CREATE INDEX idx_chitietphieuxn_parent ON public.chitietphieuxetnghiem(ma_phieu_xet_nghiem);
 ```
 
-#### 5. Bảng `public.lab_results` (Kết quả xét nghiệm trả về)
+#### 5. Bảng `public.ketquaxetnghiem` (Kết quả xét nghiệm trả về)
 ```sql
-CREATE TABLE public.lab_results (
-    id bigserial PRIMARY KEY,
-    lab_request_item_id bigint NOT NULL REFERENCES public.lab_request_items(id) ON DELETE CASCADE,
-    result_value text,
-    concluded_by bigint REFERENCES public.nguoi(ma_nguoi) ON DELETE SET NULL,
-    result_note text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+CREATE TABLE public.ketquaxetnghiem (
+    ma_ket_qua_xn bigserial PRIMARY KEY,
+    ma_chi_tiet_xn bigint NOT NULL REFERENCES public.chitietphieuxetnghiem(ma_chi_tiet_xn) ON DELETE CASCADE,
+    gia_tri_ket_qua text,
+    bac_si_ket_luan bigint REFERENCES public.nguoi(ma_nguoi) ON DELETE SET NULL,
+    ghi_chu_ket_qua text,
+    thoi_diem_tao timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    thoi_diem_cap_nhat timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-CREATE INDEX idx_lab_results_item ON public.lab_results(lab_request_item_id);
+CREATE INDEX idx_ketquaxn_item ON public.ketquaxetnghiem(ma_chi_tiet_xn);
 ```
 
 ---

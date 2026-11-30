@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "prescriptions")
+@Table(name = "donthuoc")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,23 +18,24 @@ public class Prescription {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ma_don_thuoc")
     private Long id;
 
-    @Column(name = "medical_record_id", nullable = false)
+    @Column(name = "ma_ho_so", nullable = false)
     private Long medicalRecordId;
 
-    @Column(name = "created_by", nullable = false)
+    @Column(name = "ma_bac_si", nullable = false)
     private Long createdBy;
 
-    @Column(columnDefinition = "text")
+    @Column(name = "ghi_chu_dieu_tri", columnDefinition = "text")
     private String note;
 
     @Builder.Default
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "thoi_diem_tao", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @Builder.Default
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "thoi_diem_cap_nhat", nullable = false)
     private OffsetDateTime updatedAt = OffsetDateTime.now();
 
     @Builder.Default

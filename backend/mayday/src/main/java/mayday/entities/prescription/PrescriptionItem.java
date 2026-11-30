@@ -7,7 +7,7 @@ import lombok.*;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "prescription_items")
+@Table(name = "chitietdonthuoc")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -17,26 +17,30 @@ public class PrescriptionItem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ma_chi_tiet_don_thuoc")
     private Long id;
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "prescription_id", nullable = false)
+    @JoinColumn(name = "ma_don_thuoc", nullable = false)
     private Prescription prescription;
 
-    @Column(name = "medicine_name", nullable = false)
+    @Column(name = "ten_thuoc", nullable = false)
     private String medicineName;
 
+    @Column(name = "lieu_dung")
     private String dosage;
 
+    @Column(name = "tan_suat")
     private String frequency;
 
+    @Column(name = "thoi_gian_dung")
     private String duration;
 
-    @Column(columnDefinition = "text")
+    @Column(name = "huong_dan_su_dung", columnDefinition = "text")
     private String instruction;
 
     @Builder.Default
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "thoi_diem_tao", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 }

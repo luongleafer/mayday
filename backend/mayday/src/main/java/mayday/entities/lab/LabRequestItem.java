@@ -7,7 +7,7 @@ import lombok.*;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "lab_request_items")
+@Table(name = "chitietphieuxetnghiem")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -17,21 +17,22 @@ public class LabRequestItem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ma_chi_tiet_xn")
     private Long id;
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lab_request_id", nullable = false)
+    @JoinColumn(name = "ma_phieu_xet_nghiem", nullable = false)
     private LabRequest labRequest;
 
-    @Column(name = "test_name", nullable = false)
+    @Column(name = "ten_xet_nghiem", nullable = false)
     private String testName;
 
-    @Column(columnDefinition = "text")
+    @Column(name = "mo_ta", columnDefinition = "text")
     private String description;
 
     @Builder.Default
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "thoi_diem_tao", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @OneToOne(mappedBy = "labRequestItem", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
