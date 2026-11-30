@@ -63,7 +63,7 @@ public class UserService {
             account.getNguoi().setHoTen(newData.getFullName().strip());
         }
         if (newData.getGender() != null) {
-            account.getNguoi().setGioiTinh(newData.getGender());
+            account.getNguoi().setGioiTinh(TextUtils.parseGender(newData.getGender()));
         }
         if (newData.getRoleId() != null) {
             account.setMaVaiTro(newData.getRoleId());

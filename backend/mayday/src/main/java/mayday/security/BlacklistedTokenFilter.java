@@ -28,10 +28,16 @@ public class BlacklistedTokenFilter extends GenericFilterBean {
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
         var httpRequest = (HttpServletRequest) request;
         var httpResponse = (HttpServletResponse) response;
-        var token = httpRequest.getHeader(AUTHORIZATION_HEADER).substring(BEARER_PREFIX.length());
+        var authHeader = httpRequest.getHeader(AUTHORIZATION_HEADER);
+        if (authHeader == null || authHeader.isEmpty()) {
+            chain.doFilter(request, response); // continue filter
+            return;
+        }
+        var token = authHeader.substring(BEARER_PREFIX.length());
         if (tokenHetHanRepository.existsById(token)) {
             ResponseUtils.writeResponse(httpResponse, HttpStatus.UNAUTHORIZED, "9998", "Token is invalid", null);
+            return;
         }
-        chain.doFilter(request, response); // continue filter
+        chain.doFilter(request, response);
     }
 }

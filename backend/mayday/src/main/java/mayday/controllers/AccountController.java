@@ -21,7 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping({"api/v1/auth", "api/auth/"})
+@RequestMapping({"api/v1/auth", "api/auth"})
 public class AccountController {
 
     private final AccountService accountService;
@@ -59,7 +59,7 @@ public class AccountController {
         }
     }
 
-    @PostMapping("/admin/create-staff")
+    @PostMapping({"/admin/create-staff", "/create-staff"})
     public ResponseEntity<ApiResponse<StaffCreationResponse>> createStaff(@Valid @RequestBody StaffCreationRequest staffCreationRequest) {
         TaiKhoan newAccount = accountService.createStaff(staffCreationRequest);
         return ResponseEntity.ok(ApiResponse.ok(new StaffCreationResponse(newAccount.getMaTaiKhoan(), staffCreationRequest)));

@@ -67,16 +67,16 @@ public class SecurityConfig {
                 .addFilterBefore(new PhoneAndPasswordAuthenticationFilter(authenticationManager(),
                                                                           loginSuccessHandler()),
                                  UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(new BlacklistedTokenFilter(tokenHetHanRepository),
-                                BearerTokenAuthenticationFilter.class
+                .addFilterBefore(new BlacklistedTokenFilter(tokenHetHanRepository),
+                                 UsernamePasswordAuthenticationFilter.class
                 )
                 .oauth2ResourceServer(
                         oauth2 ->
                                 oauth2.jwt(Customizer.withDefaults()))
                 .authorizeHttpRequests(
                         request -> request
-                                .requestMatchers("/api/v1/auth/login").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup").permitAll()
+                                .requestMatchers("/api/v1/auth/login", "/api/auth/login", "/api/auth/change-password").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/auth/signup").permitAll()
                                 .requestMatchers("/api/v1/auth/admin/**", "/api/admin/**", "/api/v1/admin/**").hasRole("admin")
                                 .anyRequest().authenticated()
                 )

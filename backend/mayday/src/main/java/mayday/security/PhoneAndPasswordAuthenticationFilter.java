@@ -3,6 +3,7 @@ package mayday.security;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import mayday.dto.requests.LoginRequestBody;
+import mayday.utils.TextUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
@@ -22,7 +23,7 @@ import java.io.IOException;
 
 public class PhoneAndPasswordAuthenticationFilter extends AbstractAuthenticationProcessingFilter {
     private static final RequestMatcher DEFAULT_PATH_REQUEST_MATCHER = PathPatternRequestMatcher.withDefaults()
-            .matcher(HttpMethod.POST, "/api/v1/auth/login");
+            .matcher(HttpMethod.POST, "/api/auth/login");
 
 
     public PhoneAndPasswordAuthenticationFilter() {
@@ -48,13 +49,17 @@ public class PhoneAndPasswordAuthenticationFilter extends AbstractAuthentication
             var reader = request.getReader();
             ObjectMapper objectMapper = new ObjectMapper();
             LoginRequestBody loginRequest = objectMapper.readValue(reader, LoginRequestBody.class);
+            if (loginRequest.getPhone() == null || loginRequest.getPassword() == null)
+                throw new MissingAuthParamException("");
+            if (!TextUtils.validPhoneNumber(loginRequest.getPhone())) throw new InvalidAuthParamValueException("");
             UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.unauthenticated(
                     loginRequest.getPhone(),
                     loginRequest.getPassword()
             );
             return this.getAuthenticationManager().authenticate(token);
         } catch (JacksonException e) {
-            throw new AuthenticationServiceException("Error parsing login request: " + e.getMessage());
+//            throw new AuthenticationServiceException("Error parsing login request: " + e.getMessage());
+            throw new InvalidAuthParamTypeException();
         }
 //        return super.attemptAuthentication(request, response);
     }

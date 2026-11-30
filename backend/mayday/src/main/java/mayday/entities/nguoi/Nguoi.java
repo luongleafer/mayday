@@ -7,13 +7,18 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import mayday.dto.requests.SignUpRequest;
+import mayday.exceptions.InvalidParameterValueException;
+import mayday.utils.TextUtils;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.CurrentTimestamp;
 import org.hibernate.annotations.SourceType;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.security.core.parameters.P;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
 
 @Entity
 @Table(name = "nguoi")
@@ -21,6 +26,7 @@ import java.time.OffsetDateTime;
 @Setter
 @NoArgsConstructor
 public class Nguoi {
+
 
     public Nguoi(String fullName, Gender gender, String phoneNumber) {
         hoTen = fullName;
@@ -30,7 +36,7 @@ public class Nguoi {
 
     public Nguoi(SignUpRequest request) {
         hoTen = request.getFullName();
-        gioiTinh = request.getGender();
+        gioiTinh = TextUtils.parseGender(request.getGender());
         soDienThoai = request.getPhone();
     }
 

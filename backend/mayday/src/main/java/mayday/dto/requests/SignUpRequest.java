@@ -24,5 +24,5 @@ public class SignUpRequest {
     @NotNull
     private String password;
 
-    private Gender gender;
+    private String gender;
 }
