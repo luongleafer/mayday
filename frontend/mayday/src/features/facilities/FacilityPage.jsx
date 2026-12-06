@@ -5,7 +5,7 @@ import { FacilityDetail } from './components/FacilityDetail.jsx'
 import { FacilityList } from './components/FacilityList.jsx'
 import { RecordEditor } from './components/RecordEditor.jsx'
 import { useFacilityRequest } from './hooks/useFacilityRequest.js'
-import { recordPath } from './model/sections.js'
+import { getFacilityRoute } from './model/sections.js'
 
 export function FacilityPage({ section, recordId, catalog, catalogRequest, roomDataReady, version, accessToken, onExpired, onRetry, onSaved }) {
   const [action, setAction] = useState(null)
@@ -19,7 +19,8 @@ export function FacilityPage({ section, recordId, catalog, catalogRequest, roomD
   function finish(message) {
     close()
     onSaved(message)
-    if (action.mode === 'delete' && recordId && window.location.pathname === recordPath(section, recordId)) {
+    const currentRoute = getFacilityRoute(window.location.pathname)
+    if (action.mode === 'delete' && recordId && currentRoute?.section.id === section.id && currentRoute.recordId === recordId) {
       navigate(section.path)
     }
   }
