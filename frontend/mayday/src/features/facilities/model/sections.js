@@ -3,7 +3,7 @@ import { branchesApi, departmentsApi, roomsApi } from '../api/index.js'
 export const facilitySections = [
   {
     id: 'branches',
-    path: '/chi-nhanh',
+    path: '/branches',
     label: 'Chi nhánh',
     icon: 'branch-detail',
     emptyIcon: 'empty-branch',
@@ -18,7 +18,7 @@ export const facilitySections = [
   },
   {
     id: 'departments',
-    path: '/khoa',
+    path: '/departments',
     label: 'Khoa',
     icon: 'department-detail',
     emptyIcon: 'empty-department',
@@ -33,7 +33,7 @@ export const facilitySections = [
   },
   {
     id: 'rooms',
-    path: '/phong',
+    path: '/rooms',
     label: 'Phòng',
     icon: 'room-detail',
     emptyIcon: 'empty-room',
@@ -52,7 +52,8 @@ export function getFacilityRoute(pathname) {
   if (pathname === '/') return { section: facilitySections[0] }
 
   const [, slug, recordId, extra] = pathname.replace(/\/$/, '').split('/')
-  const section = facilitySections.find(({ path }) => path === '/' + slug)
+  const aliases = { 'chi-nhanh': 'branches', khoa: 'departments', phong: 'rooms' }
+  const section = facilitySections.find(({ path }) => path === '/' + (aliases[slug] ?? slug))
   if (!section || extra !== undefined || (recordId !== undefined && !/^[1-9][0-9]*$/.test(recordId))) {
     return null
   }

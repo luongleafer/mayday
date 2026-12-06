@@ -9,22 +9,24 @@ function readClaims(token) {
   }
 }
 
-function isValidAdminToken(token) {
+function isValidToken(token) {
   if (typeof token !== 'string' || !token.trim()) return false
   const claims = readClaims(token)
-  return Number.isFinite(claims?.exp) && claims.exp * 1000 > Date.now() &&
-    String(claims.scope ?? '').split(/\s+/).includes('admin')
+  return Number.isFinite(claims?.exp) && claims.exp * 1000 > Date.now()
 }
 
-export function isAdminToken(token) {
-  return String(readClaims(token)?.scope ?? '').split(/\s+/).includes('admin')
+export function sessionFromToken(accessToken, user) {
+  const claims = readClaims(accessToken)
+  const values = [claims?.scope, claims?.roles].flatMap((value) => Array.isArray(value) ? value : String(value ?? '').split(/\s+/))
+  const roles = [...new Set(values.map((role) => String(role).replace(/^ROLE_/i, '').toLowerCase()).filter(Boolean))]
+  return { accessToken, user, roles, isAdmin: roles.includes('admin') }
 }
 
 export function restoreSession() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey))
-    if (isValidAdminToken(saved?.accessToken)) {
-      return { accessToken: saved.accessToken, user: saved.user, isAdmin: true }
+    if (isValidToken(saved?.accessToken)) {
+      return sessionFromToken(saved.accessToken, saved.user)
     }
     localStorage.removeItem(storageKey)
   } catch {

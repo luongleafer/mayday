@@ -1,3 +1,5 @@
+import { canAccess, dashboardLink, getHomePath, getResourceLink } from '../../app/permissions.js'
+import { navigate } from '../../app/navigation.js'
 import { useEffect, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { usePathname } from '../../app/navigation.js'
@@ -10,6 +12,7 @@ import { RequestPanel } from './components/RequestPanel.jsx'
 import { useFacilityRequest } from './hooks/useFacilityRequest.js'
 import { createCatalog } from './model/rows.js'
 import { facilitySections, getFacilityRoute } from './model/sections.js'
+import { DashboardHome } from '../dashboard/DashboardHome.jsx'
 import './facilities.css'
 
 const emptyCatalog = createCatalog([], [], [])
@@ -22,7 +25,29 @@ function requestStatus(requests) {
     : { status: 'loading' }
 }
 
-export function FacilityWorkspace({ session, onExpired, onSignOut }) {
+export function FacilityWorkspace(props) {
+  const pathname = usePathname()
+  const { session, onSignOut } = props
+  const isDashboard = pathname === '/' || pathname === dashboardLink.path
+  const section = pathname === '/' ? null : getFacilityRoute(pathname)?.section
+  const link = isDashboard ? dashboardLink : getResourceLink(pathname, facilitySections)
+  const allowed = canAccess(session, (isDashboard ? dashboardLink.id : section?.id ?? link?.id) + ':view')
+  const home = getHomePath(session, facilitySections)
+  useEffect(() => {
+    if (pathname === '/' && home && home !== '/') navigate(home)
+  }, [pathname, home])
+  if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} />
+  if (section && allowed) return <FacilityContent {...props} />
+  return <AppShell sections={facilitySections} session={session} onSignOut={onSignOut}>
+    <section className="access-state" aria-labelledby="access-title">
+      <h1 id="access-title">{allowed ? link.label : section || link ? 'Access denied' : 'Không tìm thấy trang'}</h1>
+      <p>{allowed ? 'Chức năng này chưa được triển khai trong phiên bản hiện tại.' : section || link ? 'Bạn không có quyền truy cập tài nguyên này.' : 'Đường dẫn không tồn tại.'}</p>
+      {home && <RouteLink className="button button-primary" to={home}>Về trang được phép truy cập</RouteLink>}
+    </section>
+  </AppShell>
+}
+
+function FacilityContent({ session, onExpired, onSignOut }) {
   const pathname = usePathname()
   const route = getFacilityRoute(pathname)
   const [version, setVersion] = useState(0)

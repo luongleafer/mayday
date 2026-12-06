@@ -1,6 +1,6 @@
 # Mayday — cấu trúc dự án và hướng dẫn phát triển frontend
 
-Tài liệu dành cho thành viên frontend khi nhận việc và tạo pull request vào `feat/frontend`. Mốc khởi tạo ngày 07/12/2026, lấy từ `feat/facility-ui` tại commit `633b73f`, đã có bản sửa điều hướng sau khi xóa qua URL bí danh.
+Tài liệu dành cho thành viên frontend khi nhận việc và tạo pull request vào `feat/frontend`. Mốc khởi tạo ngày 07/12/2026, lấy từ `feat/facility-ui` tại commit `633b73f`, đã có bản sửa điều hướng sau khi xóa qua URL bí danh. Cùng ngày, bản tích hợp bổ sung login B desktop, font Be Vietnam Pro, sidebar theo quyền và Tổng quan. Bản mobile riêng của login đã được bỏ theo yêu cầu.
 
 ## 1. Luồng nhánh làm việc
 
@@ -40,9 +40,9 @@ Trạng thái này mô tả mã nguồn tại mốc khởi tạo. Kiểm thử v
 
 ```text
 mayday/
-├── spec..md                              # [GIT] Điểm bắt đầu đọc cấu trúc và nhận việc của FE
+├── SPEC.md                              # [GIT] Điểm bắt đầu đọc cấu trúc và nhận việc của FE
 ├── README.md                             # [GIT] Giới thiệu repository, cần bổ sung hướng dẫn chung
-├── DESIGN.md                             # [LOCAL] Quy ước Be Vietnam Pro, login B, sidebar tài nguyên
+├── DESIGN.md                             # [GIT] Quy ước Be Vietnam Pro, login B, sidebar tài nguyên
 ├── CODEX_FIGMA_DESIGN_WORKFLOW.md          # [LOCAL] Hướng dẫn quy trình làm việc với Figma
 ├── .gitignore                            # [GIT] Quy định file môi trường và đầu ra được bỏ qua
 ├── frontend/
@@ -61,17 +61,17 @@ mayday/
 │       │   ├── App.jsx                   # [GIT] Vòng đời đăng nhập, khôi phục phiên, đăng xuất
 │       │   ├── App.css                   # [GIT] Style khung ứng dụng và thành phần hiện có
 │       │   ├── index.css                 # [GIT] Màu nền, token CSS, reset và typography nền
-│       │   ├── fonts.css                 # [LOCAL] Khai báo font Be Vietnam Pro self-hosted
+│       │   ├── fonts.css                 # [GIT] Khai báo font Be Vietnam Pro self-hosted
 │       │   ├── app/                      # Khung ứng dụng, điều hướng và chính sách truy cập
 │       │   │   ├── navigation.js         # [GIT] navigate(), theo dõi thay đổi pathname
 │       │   │   ├── RouteLink.jsx         # [GIT] Link nội bộ sử dụng điều hướng chung
-│       │   │   ├── AppShell.jsx          # [GIT + LOCAL] Header có sẵn, bản mới ghép sidebar
-│       │   │   ├── ResourceSidebar.jsx   # [LOCAL] Sidebar theo nhóm tài nguyên
-│       │   │   ├── sidebar.css           # [LOCAL] Sidebar mở rộng, thu gọn, responsive
-│       │   │   └── permissions.js        # [LOCAL] Chính sách dùng chung cho menu, card và route
+│       │   │   ├── AppShell.jsx          # [GIT] Header có sẵn, bản mới ghép sidebar
+│       │   │   ├── ResourceSidebar.jsx   # [GIT] Sidebar theo nhóm tài nguyên
+│       │   │   ├── sidebar.css           # [GIT] Sidebar mở rộng, thu gọn, responsive
+│       │   │   └── permissions.js        # [GIT] Chính sách dùng chung cho menu, card và route
 │       │   ├── features/                 # Mỗi nghiệp vụ sở hữu màn hình, API và logic riêng
-│       │   │   ├── auth/                 # [GIT + LOCAL] Login, API auth và lưu phiên
-│       │   │   ├── dashboard/            # [LOCAL] Tổng quan hiển thị module theo quyền
+│       │   │   ├── auth/                 # [GIT] Login, API auth và lưu phiên
+│       │   │   ├── dashboard/            # [GIT] Tổng quan hiển thị module theo quyền
 │       │   │   ├── facilities/           # [GIT] Chi nhánh, Khoa, Phòng
 │       │   │   ├── patients/             # [TODO] Danh sách, tìm kiếm, tạo và chi tiết bệnh nhân
 │       │   │   ├── medical-records/      # [TODO] Bệnh án cấp/mạn và bệnh án của bệnh nhân
@@ -84,10 +84,10 @@ mayday/
 │       │   │   ├── api/http.js           # [GIT] apiRequest(), ApiError, URL nền và Bearer token
 │       │   │   └── ui/                   # [GIT] Modal.jsx và Icon.jsx
 │       │   └── assets/
-│       │       ├── figma/                # [GIT + LOCAL] Icon và hình được module sử dụng
-│       │       ├── login/                # [LOCAL] Logo, mây và icon của phương án B
-│       │       └── fonts/be-vietnam-pro/ # [LOCAL] Font 400, 500, 600, 700 dùng cho tiếng Việt
-│       └── tests/                        # [LOCAL] access.test.mjs, kiểm tra quyền và phiên
+│       │       ├── figma/                # [GIT] Icon và hình được module sử dụng
+│       │       ├── login/                # [GIT] Logo, mây và icon của phương án B
+│       │       └── fonts/be-vietnam-pro/ # [GIT] Font 400, 500, 600, 700 dùng cho tiếng Việt
+│       └── tests/                        # [GIT] access.test.mjs, kiểm tra quyền và phiên
 ├── backend/
 │   └── mayday/                           # [GIT] Spring Boot, Java 25, Gradle
 │       ├── build.gradle                  # Dependency, Java toolchain và cấu hình test
@@ -130,7 +130,7 @@ features/<module>/
 └── model/                            # Validation, ánh xạ response và logic dữ liệu thuần
 ```
 
-`facilities/FacilityWorkspace.jsx` hiện ghép shell, route và tải catalog cho cơ sở vật chất. Bản local còn điều phối dashboard và các route chưa triển khai. Khi tích hợp module mới, nối màn hình tại lớp điều phối ứng dụng và giữ việc tải catalog cơ sở vật chất trong workspace của nó. Có thể tách bộ điều phối sang `app/` khi triển khai bước tích hợp này.
+`facilities/FacilityWorkspace.jsx` hiện ghép shell, route và tải catalog cho cơ sở vật chất, đồng thời điều phối dashboard và các route chưa triển khai. Khi tích hợp module mới, nối màn hình tại lớp điều phối ứng dụng và giữ việc tải catalog cơ sở vật chất trong workspace của nó. Có thể tách bộ điều phối sang `app/` khi triển khai bước tích hợp này.
 
 Dùng `AppShell`, `RouteLink`, `navigate`, HTTP client, font và token màu chung. Component trình bày nhận dữ liệu cùng callback qua props. Logic API nằm trong `api/`, logic validation và chuyển dữ liệu nằm trong `model/`. Thành phần chỉ chuyển vào `shared/` khi có nhu cầu dùng chung giữa các module. Import từ module khác qua điểm xuất được thống nhất, tránh phụ thuộc sâu vào component nội bộ của nhau.
 
@@ -138,9 +138,9 @@ Dùng `AppShell`, `RouteLink`, `navigate`, HTTP client, font và token màu chun
 
 | Module và route dự kiến | Trạng thái tại mốc khởi tạo | Việc thành viên cần hoàn thiện |
 | --- | --- | --- |
-| Nền ứng dụng và phân quyền | `[LOCAL]` Sidebar và policy có mã tại máy người khởi tạo | Commit các file liên quan thành PR riêng, kiểm tra ba vai trò, URL trực tiếp, reload, đăng xuất và 401. Chốt người phụ trách `app/` để giảm xung đột |
-| Auth | `[GIT]` Luồng cũ kiểm tra admin, gọi `/v1/auth/login`. `[LOCAL]` Login B, `/auth/login`, nhận nhiều vai trò | Tích hợp bản local và assets/font, bỏ điều kiện chỉ admin. Test tài khoản được cấp, thông báo sai thông tin, mắt mật khẩu và hết phiên với backend auth thực tế |
-| `/dashboard` | `[LOCAL]` Card nhóm tài nguyên đã có | Tích hợp cùng sidebar/policy. Nối card tới module sau khi module chạy được. Kiểm tra bố cục desktop/mobile |
+| Nền ứng dụng và phân quyền | `[GIT]` Sidebar và policy đã tích hợp, đã kiểm tra giao diện ba vai trò bằng fixture | Test 401/403 với backend thật. Chốt người phụ trách `app/` để giảm xung đột |
+| Auth | `[GIT]` Login B desktop, `/auth/login`, nhận nhiều vai trò, assets/font đã tích hợp | Test tài khoản được cấp, thông báo sai thông tin và hết phiên với backend auth thực tế |
+| `/dashboard` | `[GIT]` Card nhóm tài nguyên và sidebar/policy đã tích hợp | Nối card tới module sau khi module chạy được, kiểm tra nội dung theo dữ liệu tài khoản thật |
 | `/branches`, `/departments`, `/rooms` | `[GIT]` List/detail/CRUD, modal, tìm kiếm, lỗi. Đã có fix P2 `633b73f` | Test tích hợp backend, tên/địa chỉ trùng, quan hệ chi nhánh–khoa–phòng, khoa bị xóa, phòng chưa gán khoa và lỗi xóa bị chặn |
 | `/patients` | `[TODO]` Chưa có UI module. Checkout backend có controller/service bệnh nhân | Chốt API và trường dữ liệu. Dựng danh sách, tìm kiếm, tạo, chi tiết, validation và liên kết tới bệnh án |
 | `/medical-records`, `/my-medical-record` | `[TODO]` Checkout backend có module bệnh án | Chốt hợp đồng cấp/mạn và phạm vi dữ liệu theo tài khoản. Dựng list/detail/form theo nghiệp vụ đã duyệt, hỗ trợ bệnh nhân xem bệnh án của mình |
@@ -160,10 +160,10 @@ Admin, bác sĩ và bệnh nhân dùng chung khung ứng dụng. Menu và thao t
 | Tổng quan | Có | Có | Có |
 | Chi nhánh, Khoa, Phòng | Có | Access denied | Access denied |
 | Bệnh nhân, Hồ sơ bệnh án, Lịch sử khám | Có | Có | Qua màn Bệnh án của tôi |
-| UAS7, Đơn thuốc, Xét nghiệm | Có theo policy local | Có theo policy local | Cần chốt yêu cầu nếu mở thêm |
+| UAS7, Đơn thuốc, Xét nghiệm | Có theo policy hiện có | Có theo policy hiện có | Cần chốt yêu cầu nếu mở thêm |
 | Người dùng và quyền | Có | Access denied | Access denied |
 
-Policy local hiện dùng quyền truy cập dạng `<resource>:view`. Khi thêm thao tác tạo/sửa/xóa, nhóm chốt quyền thao tác với backend rồi cập nhật cùng policy. Backend kiểm soát quyền API và dữ liệu từng người. Phạm vi bệnh án bác sĩ được xem cần xác nhận từ nghiệp vụ và API. FE cần xử lý cả 401 và 403 khi tài khoản bị hết phiên hoặc bị từ chối quyền.
+Policy hiện dùng quyền truy cập dạng `<resource>:view`. Khi thêm thao tác tạo/sửa/xóa, nhóm chốt quyền thao tác với backend rồi cập nhật cùng policy. Backend kiểm soát quyền API và dữ liệu từng người. Phạm vi bệnh án bác sĩ được xem cần xác nhận từ nghiệp vụ và API. FE cần xử lý cả 401 và 403 khi tài khoản bị hết phiên hoặc bị từ chối quyền.
 
 ## 7. Chạy dự án và đối chiếu API
 
@@ -176,7 +176,7 @@ npm run dev
 
 Vite mặc định mở cổng 5173 nếu cổng đang trống. Kiểm tra URL trong terminal nếu Vite chọn cổng khác. `.env.example` dùng `VITE_API_BASE_URL=/api` và `VITE_API_PROXY_TARGET=https://mayday.leafer.dev`. Thành viên tạo `.env.local` khi cần đổi backend. Đối chiếu host được nhóm cung cấp với cấu hình hiện tại trước khi test.
 
-Client ghép `VITE_API_BASE_URL` với đường dẫn của module. Bản auth local gọi `/auth/login`, nên với base `/api`, URL phía browser là `/api/auth/login`. Bản auth đã commit tại mốc khởi tạo và README frontend cũ còn ghi `/v1/auth/login`, đây là hạng mục cần cập nhật cùng PR auth. Backend checkout hiện tại chưa có controller auth local, việc test đăng nhập cần backend đã triển khai auth.
+Client ghép `VITE_API_BASE_URL` với đường dẫn của module. Auth gọi `/auth/login`, nên với base `/api`, URL phía browser là `/api/auth/login`. Backend checkout hiện tại chưa có controller auth local, việc test đăng nhập cần backend đã triển khai auth.
 
 Các API cơ sở vật chất dùng `/branches`, `/departments`, `/rooms` tương đối với API base. HTTP client xử lý envelope `{ code, message, data }` và trả `data`. Mỗi module xác nhận mã thành công/lỗi, tên trường và cách gửi giá trị rỗng từ hợp đồng API đang dùng. Nếu có khác biệt giữa nhánh backend và môi trường test, ghi trong issue/PR để nhóm cùng theo dõi.
 
@@ -187,18 +187,18 @@ Proxy Vite hoạt động trong chế độ dev. Khi deploy frontend, nhóm cấ
 - [ ] PR đặt base `feat/frontend`, nêu module, route, Figma và API đang dùng.
 - [ ] Màn hình đáp ứng luồng chính, loading, empty, lỗi, retry và validation cần thiết.
 - [ ] Kiểm tra quyền bằng tài khoản thích hợp và truy cập URL trực tiếp.
-- [ ] Kiểm tra desktop/mobile, tiếng Việt và font Be Vietnam Pro theo hướng thiết kế đã chọn.
+- [ ] Kiểm tra desktop, tiếng Việt và font Be Vietnam Pro theo hướng thiết kế đã chọn. Login hiện bàn giao bản desktop, các yêu cầu mobile cho module khác cần chốt khi nhận việc.
 - [ ] `npm run lint` và `npm run build` thành công từ frontend/mayday.
 - [ ] Test luồng thực tế với backend và ghi rõ môi trường, kết quả, phần còn chờ API trong PR.
 - [ ] Kiểm tra các chức năng đã tích hợp vẫn chạy sau thay đổi shell, HTTP client hoặc session.
-- [ ] Cập nhật trạng thái module trong `spec..md`, kèm hướng dẫn chạy nếu thêm cấu hình.
+- [ ] Cập nhật trạng thái module trong `SPEC.md`, kèm hướng dẫn chạy nếu thêm cấu hình.
 - [ ] Commit danh sách file đúng phạm vi, gồm assets/dependency cần thiết. Giữ thông tin đăng nhập trong cấu hình riêng của máy.
 
-Sau khi PR nền phân quyền tích hợp `tests/access.test.mjs`, nhóm có thể chạy `node --test tests/access.test.mjs` khi sửa policy/session/route. Thêm test hồi quy khi sửa lỗi cần bảo vệ hoặc logic nghiệp vụ có nhiều trường hợp.
+Nhóm chạy `node --test tests/access.test.mjs` khi sửa policy/session/route. Thêm test hồi quy khi sửa lỗi cần bảo vệ hoặc logic nghiệp vụ có nhiều trường hợp.
 
 ## 9. Gợi ý cho nhóm
 
-1. Ưu tiên tích hợp PR nền gồm login B, font, sidebar và phân quyền local. Sau bước này các thành viên nhận việc từ cùng shell và cùng hợp đồng session.
+1. Login B, font, sidebar và phân quyền đã tích hợp. Các thành viên lấy bản `feat/frontend` mới nhất để nhận việc từ cùng shell và cùng hợp đồng session.
 2. Chọn một người điều phối các file `app/`, `App.jsx`, `main.jsx` và CSS nền. Từng thành viên phát triển module của mình, báo phần cần nối route trong PR.
 3. Tạo issue theo lát cắt hoàn chỉnh, ví dụ “Tìm bệnh nhân → mở chi tiết → xem bệnh án”, kèm route, endpoint, Figma và tiêu chí nghiệm thu để dễ test.
 4. Đề xuất bật CI chạy lint/build cho PR vào `feat/frontend`, yêu cầu một người review và hạn chế push trực tiếp vào `main`. Nhóm quyết định thiết lập branch protection trên GitHub.
