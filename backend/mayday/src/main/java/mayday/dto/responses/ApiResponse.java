@@ -1,11 +1,13 @@
 package mayday.dto.responses;
 
+import lombok.Getter;
 import lombok.Setter;
 import mayday.exceptions.api.ApiException;
 
 /**
  * Dinh dang response chung: code la ma nghiep vu, message la thong bao, data la ket qua.
  */
+@Getter
 public class ApiResponse<T> {
 
     String code;
