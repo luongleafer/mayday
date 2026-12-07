@@ -1,5 +1,6 @@
 package mayday.exceptions.api;
 
+import mayday.exceptions.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -7,6 +8,6 @@ import org.springframework.http.HttpStatus;
  */
 public class NotFoundException extends ApiException {
     public NotFoundException(String resource, Long id) {
-        super("9992", HttpStatus.NOT_FOUND, resource + " with id " + id + " was not found");
+        super(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "");
     }
 }

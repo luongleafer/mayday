@@ -1,5 +1,6 @@
 package mayday.exceptions.api;
 
+import mayday.exceptions.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -7,6 +8,6 @@ import org.springframework.http.HttpStatus;
  */
 public class InvalidRequestException extends ApiException {
     public InvalidRequestException(String message) {
-        super("2003", HttpStatus.BAD_REQUEST, message);
+        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE, "");
     }
 }

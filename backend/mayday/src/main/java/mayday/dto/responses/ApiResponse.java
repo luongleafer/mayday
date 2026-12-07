@@ -31,8 +31,4 @@ public class ApiResponse<T> {
     public static <T> ApiResponse<T> created(T data) {
         return new ApiResponse<>("1000", "Created successfully", data);
     }
-
-    public static ApiResponse<Void> fromException(ApiException exception) {
-        return new ApiResponse<>(exception.getCode(), exception.getMessage(), null);
-    }
 }

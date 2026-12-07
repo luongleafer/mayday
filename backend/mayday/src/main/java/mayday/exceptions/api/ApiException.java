@@ -1,25 +1,21 @@
 package mayday.exceptions.api;
 
+import lombok.Getter;
+import mayday.exceptions.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 /**
  * Loi nghiep vu co kem ma phan hoi va HTTP status de exception handler xu ly thong nhat.
  */
+@Getter
 public class ApiException extends RuntimeException {
-    private final String code;
     private final HttpStatus status;
+    private final ApiResponseEnum apiResponse;
 
-    public ApiException(String code, HttpStatus status, String message) {
+    public ApiException(HttpStatus status, ApiResponseEnum apiResponse, String message) {
         super(message);
-        this.code = code;
         this.status = status;
+        this.apiResponse = apiResponse;
     }
 
-    public String getCode() {
-        return code;
-    }
-
-    public HttpStatus getStatus() {
-        return status;
-    }
 }

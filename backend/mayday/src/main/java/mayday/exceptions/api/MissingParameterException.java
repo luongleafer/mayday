@@ -1,9 +1,10 @@
 package mayday.exceptions.api;
 
+import mayday.exceptions.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 public class MissingParameterException extends ApiException {
     public MissingParameterException() {
-        super("1002", HttpStatus.BAD_REQUEST, "Missing parameter");
+        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, "");
     }
 }

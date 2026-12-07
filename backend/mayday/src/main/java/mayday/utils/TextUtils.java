@@ -57,7 +57,7 @@ public final class TextUtils {
             compact = "0" + compact.substring(3);
         }
         if (!VN_PHONE_PATTERN.matcher(compact).matches()) {
-            throw new ApiException("2004", HttpStatus.BAD_REQUEST, "Invalid phone number format");
+            throw new InvalidParameterValueException();
         }
         return compact;
     }

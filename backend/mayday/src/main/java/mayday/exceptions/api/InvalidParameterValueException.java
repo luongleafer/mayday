@@ -1,9 +1,10 @@
 package mayday.exceptions.api;
 
+import mayday.exceptions.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 public class InvalidParameterValueException extends ApiException {
     public InvalidParameterValueException() {
-        super("1004", HttpStatus.BAD_REQUEST, "Parameter value is invalid");
+        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, "");
     }
 }

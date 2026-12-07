@@ -1,9 +1,10 @@
 package mayday.exceptions.api;
 
+import mayday.exceptions.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 public class ActionDoneException extends ApiException {
     public ActionDoneException() {
-        super("1010", HttpStatus.BAD_REQUEST, "Action has been done previously");
+        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.ACTION_DONE, "");
     }
 }

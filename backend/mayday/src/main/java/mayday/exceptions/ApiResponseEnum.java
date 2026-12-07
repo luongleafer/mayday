@@ -34,7 +34,7 @@ public enum ApiResponseEnum {
     }
 
     public <T> ApiResponse<T> withData(T data) {
-        return new ApiResponse<T>(String.valueOf(code), message, data);
+        return new ApiResponse<>(String.valueOf(code), message, data);
     }
 
     public ApiResponse<Void> getResponse() {
