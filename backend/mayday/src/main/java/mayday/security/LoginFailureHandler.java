@@ -2,7 +2,7 @@ package mayday.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import mayday.exceptions.ApiResponseEnum;
+import mayday.dto.responses.ApiResponseEnum;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;

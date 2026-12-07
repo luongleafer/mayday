@@ -7,7 +7,7 @@ import mayday.dto.UAS7EligibilityData;
 import mayday.dto.UAS7ScoreItemDto;
 import mayday.entities.NhatKyUASHangNgay;
 import mayday.entities.hosobenhan.HoSoBenhAn;
-import mayday.exceptions.ApiResponseEnum;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhatKyUASHangNgayRepository;

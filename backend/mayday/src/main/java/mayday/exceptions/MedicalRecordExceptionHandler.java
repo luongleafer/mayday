@@ -1,6 +1,7 @@
 package mayday.exceptions;
 
 import mayday.controllers.hosobenhan.MedicalRecordExtractionController;
+import mayday.dto.responses.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +20,6 @@ public class MedicalRecordExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidParameter(MethodArgumentTypeMismatchException exception) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ApiResponse<>("4000", "Invalid parameter: " + exception.getName(), null));
+                .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
     }
 }

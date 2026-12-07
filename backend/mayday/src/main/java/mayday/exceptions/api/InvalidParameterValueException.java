@@ -1,6 +1,6 @@
 package mayday.exceptions.api;
 
-import mayday.exceptions.ApiResponseEnum;
+import mayday.dto.responses.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 public class InvalidParameterValueException extends ApiException {

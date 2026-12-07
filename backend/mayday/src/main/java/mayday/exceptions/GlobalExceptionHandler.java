@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.exceptions.api.ApiException;
 import mayday.utils.PersistenceUtils;
 import org.springframework.dao.DataIntegrityViolationException;

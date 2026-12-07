@@ -1,7 +1,6 @@
-package mayday.exceptions;
+package mayday.dto.responses;
 
 import lombok.Getter;
-import mayday.dto.responses.ApiResponse;
 
 @Getter
 public enum ApiResponseEnum {

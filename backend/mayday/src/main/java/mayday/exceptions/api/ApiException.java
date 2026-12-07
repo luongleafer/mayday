@@ -1,7 +1,7 @@
 package mayday.exceptions.api;
 
 import lombok.Getter;
-import mayday.exceptions.ApiResponseEnum;
+import mayday.dto.responses.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 /**
