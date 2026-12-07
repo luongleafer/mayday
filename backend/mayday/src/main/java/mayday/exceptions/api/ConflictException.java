@@ -1,8 +1,10 @@
-package mayday.exceptions;
+package mayday.exceptions.api;
 
 import org.springframework.http.HttpStatus;
 
-/** Bao loi trung du lieu hoac du lieu dang duoc su dung: HTTP 409 va ma 2003 theo tab 3. response code & Slide 4. */
+/**
+ * Bao loi trung du lieu hoac du lieu dang duoc su dung: HTTP 409 va ma 2003 theo tab 3. response code & Slide 4.
+ */
 public class ConflictException extends ApiException {
     private ConflictException(String code, String message) {
         super(code, HttpStatus.CONFLICT, message);

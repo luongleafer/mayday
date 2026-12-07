@@ -5,11 +5,10 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import mayday.entities.nguoi.Gender;
-import mayday.exceptions.ApiException;
-import mayday.exceptions.InvalidParameterValueException;
-import mayday.exceptions.InvalidRequestException;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.InvalidParameterValueException;
+import mayday.exceptions.api.InvalidRequestException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.parameters.P;
 
 /**
  * Chuan hoa chuoi dau vao dung chung de cac service khong phu thuoc cheo nhau.

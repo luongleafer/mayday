@@ -4,8 +4,6 @@ import jakarta.validation.Valid;
 import mayday.dto.requests.SetRolePermissionsRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.RolePermissionDetail;
-import mayday.entities.nguoi.VaiTro;
-import mayday.exceptions.NotFoundException;
 import mayday.services.VaiTroQuyenHanService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;

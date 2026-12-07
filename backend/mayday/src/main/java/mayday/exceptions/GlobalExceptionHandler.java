@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import mayday.dto.responses.ApiResponse;
+import mayday.exceptions.api.ApiException;
 import mayday.utils.PersistenceUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -13,17 +14,19 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
  * Chuyen loi nghiep vu, validation va rang buoc database thanh response JSON thong nhat.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<ApiResponse<Object>> handleApiException(ApiException exception) {
-        return ResponseEntity.status(exception.getStatus())
-                .body(new ApiResponse<>(exception.getCode(), exception.getMessage(), Map.of()));
+    ResponseEntity<ApiResponse<Void>> handleApiException(ApiException exception) {
+        return ResponseEntity
+                .status(exception.getStatus())
+                .body(ApiResponse.fromException(exception));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -39,44 +42,49 @@ public class GlobalExceptionHandler {
         }
         if (missingRequired) {
             return ResponseEntity.badRequest()
-                    .body(new ApiResponse<>("1002", "Missing required parameter", errors));
+                    .body(ApiResponseEnum.NOT_ENOUGH_PARAMETER.withData(errors));
         }
         return ResponseEntity.badRequest()
-                .body(new ApiResponse<>("1004", "Invalid parameter value", errors));
+                .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(errors));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
-    ResponseEntity<ApiResponse<Object>> handleMissingParameter(MissingServletRequestParameterException exception) {
+    ResponseEntity<ApiResponse<Void>> handleMissingParameter(MissingServletRequestParameterException exception) {
         return ResponseEntity.badRequest()
-                .body(new ApiResponse<>("1002", "Missing required parameter", Map.of()));
+                .body(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getResponse());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    ResponseEntity<ApiResponse<Object>> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+    ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
         return ResponseEntity.badRequest()
-                .body(new ApiResponse<>("1003", "Invalid parameter type", Map.of()));
+                .body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiResponse<Object>> handleMalformedJson(HttpMessageNotReadableException exception) {
+    ResponseEntity<ApiResponse<Void>> handleMalformedJson(HttpMessageNotReadableException exception) {
         return ResponseEntity.badRequest()
-                .body(new ApiResponse<>("1003", "Request body invalid", Map.of()));
+                .body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    ResponseEntity<ApiResponse<Object>> handleIllegalArgument(IllegalArgumentException exception) {
+    ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException exception) {
         return ResponseEntity.badRequest()
-                .body(new ApiResponse<>("1004", exception.getMessage(), Map.of()));
+                .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
     }
 
     // Bat loi rang buoc con lai, ke ca khi du lieu bi thay doi boi request dong thoi.
     @ExceptionHandler(DataIntegrityViolationException.class)
-    ResponseEntity<ApiResponse<Object>> handleDataIntegrity(DataIntegrityViolationException exception) {
+    ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException exception) {
         if (PersistenceUtils.isUniqueConstraintViolation(exception)) {
             return ResponseEntity.status(409)
-                    .body(new ApiResponse<>("1004", "Data already exists", Map.of()));
+                    .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
         }
         return ResponseEntity.badRequest()
-                .body(new ApiResponse<>("1004", "Data violates a database constraint", Map.of()));
+                .body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiResponse<Void>> genericExceptionHandler(Exception exception) {
+        return ResponseEntity.internalServerError().body(ApiResponseEnum.UNKNOWN_ERROR.getResponse());
     }
 }

@@ -1,4 +1,4 @@
-package mayday.exceptions;
+package mayday.exceptions.api;
 
 import org.springframework.http.HttpStatus;
 
