@@ -5,14 +5,14 @@ import mayday.dto.requests.CreatePatientRequestDto;
 import mayday.dto.requests.EditProfileRequest;
 import mayday.dto.responses.CreatePatientResponseDto;
 import mayday.dto.PatientItemDto;
-import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.PatientProfileResponse;
 import mayday.dto.responses.PatientSearchResponseDto;
 import mayday.entities.nguoi.*;
-import mayday.exceptions.api.InvalidRequestException;
-import mayday.exceptions.api.NotFoundException;
+import mayday.exceptions.InvalidRequestException;
+import mayday.exceptions.NotFoundException;
 import mayday.repositories.*;
 import mayday.utils.TextUtils;
+import org.aspectj.weaver.ast.Not;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -86,8 +86,8 @@ public class BenhNhanService {
         }
 
         PatientSearchResponseDto response = new PatientSearchResponseDto();
-        response.setCode(ApiResponseEnum.OK.getCodeAsString());
-        response.setMessage(ApiResponseEnum.OK.getMessage());
+        response.setCode("1000");
+        response.setMessage("Thành công");
         response.setData(danhSachDto);
         response.setTotalRecords(String.valueOf(benhNhanPage.getTotalElements()));
 
@@ -99,8 +99,8 @@ public class BenhNhanService {
         // 1. Kiểm tra số điện thoại đã tồn tại
         if (taiKhoanRepository.existsByTenDangNhap(req.getPhone())) {
             return CreatePatientResponseDto.builder()
-                    .code(ApiResponseEnum.USER_EXISTED.getCodeAsString())
-                    .message(ApiResponseEnum.USER_EXISTED.getMessage())
+                    .code("3006")
+                    .message("User phone already exists.")
                     .data(null)
                     .build();
         }
@@ -174,8 +174,8 @@ public class BenhNhanService {
                 .build();
 
         return CreatePatientResponseDto.builder()
-                .code(ApiResponseEnum.OK.getCodeAsString())
-                .message(ApiResponseEnum.OK.getMessage())
+                .code("1001")
+                .message("Tạo bệnh nhân thành công")
                 .data(data)
                 .build();
     }

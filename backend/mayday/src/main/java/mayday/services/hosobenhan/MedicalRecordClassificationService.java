@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import mayday.dto.*;
 import mayday.dto.requests.ClassifyRecordRequestDto;
 import mayday.dto.requests.CreateMedicalRecordRequestDto;
-import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
@@ -124,8 +123,8 @@ public class MedicalRecordClassificationService {
         );
 
         return ClassifyQuestionsResponseDto.builder()
-                .code(ApiResponseEnum.OK.getCodeAsString())
-                .message(ApiResponseEnum.OK.getMessage())
+                .code("1000")
+                .message("Thành công")
                 .data(questions)
                 .build();
     }
@@ -183,16 +182,16 @@ public class MedicalRecordClassificationService {
                 .build();
 
         return ClassifyRecordResponseDto.builder()
-                .code(ApiResponseEnum.OK.getCodeAsString())
-                .message(ApiResponseEnum.OK.getMessage())
+                .code("1000")
+                .message("Thành công")
                 .data(data)
                 .build();
     }
 
     private ClassifyRecordResponseDto buildIncompleteResponse() {
         return ClassifyRecordResponseDto.builder()
-                .code(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getCodeAsString())
-                .message(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getMessage())
+                .code("4006")
+                .message("Classification options incomplete.")
                 .data(null)
                 .build();
     }
@@ -258,8 +257,8 @@ public class MedicalRecordClassificationService {
             loaiBenhAn = "MAN";
         } else {
             return CreateMedicalRecordResponseDto.builder()
-                    .code(ApiResponseEnum.NOT_FOUND.getCodeAsString())
-                    .message(ApiResponseEnum.NOT_FOUND.getMessage())
+                    .code("4101")
+                    .message("Template not found")
                     .data(null)
                     .build();
         }
@@ -312,8 +311,8 @@ public class MedicalRecordClassificationService {
         HoSoBenhAn savedHoSo = hoSoBenhAnRepository.save(hoSo);
 
         return CreateMedicalRecordResponseDto.builder()
-                .code(ApiResponseEnum.OK.getCodeAsString())
-                .message(ApiResponseEnum.OK.getMessage())
+                .code("1001")
+                .message("Tạo hồ sơ bệnh án thành công")
                 .data(CreateMedicalRecordResponseDto.MedicalRecordData.builder()
                               .medicalRecordId(savedHoSo.getMaHoSo())
                               .patientId(benhNhan.getMaBenhNhan())

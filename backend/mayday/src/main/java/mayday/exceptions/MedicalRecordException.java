@@ -1,32 +1,34 @@
 package mayday.exceptions;
 
-import mayday.dto.responses.ApiResponseEnum;
-import mayday.exceptions.api.ApiException;
 import org.springframework.http.HttpStatus;
 
-/**
- * Loi nghiep vu ho so benh an, dung chung ma phan hoi voi ApiResponseEnum.
- */
-public class MedicalRecordException extends ApiException {
-    private MedicalRecordException(HttpStatus status, ApiResponseEnum apiResponse, String message) {
-        super(status, apiResponse, message);
+public class MedicalRecordException extends RuntimeException {
+    private final HttpStatus status;
+    private final String code;
+
+    public MedicalRecordException(HttpStatus status, String code, String message) {
+        super(message);
+        this.status = status;
+        this.code = code;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String code() {
+        return code;
     }
 
     public static MedicalRecordException notFound() {
-        return new MedicalRecordException(HttpStatus.NOT_FOUND,
-                                          ApiResponseEnum.NOT_FOUND,
-                                          "Medical record not found");
+        return new MedicalRecordException(HttpStatus.NOT_FOUND, "4001", "Medical record not found");
     }
 
     public static MedicalRecordException forbidden() {
-        return new MedicalRecordException(HttpStatus.FORBIDDEN,
-                                          ApiResponseEnum.UNAUTHORIZED,
-                                          "Cannot access another user's data");
+        return new MedicalRecordException(HttpStatus.FORBIDDEN, "3106", "Cannot access another user's data");
     }
 
     public static MedicalRecordException invalid(String message) {
-        return new MedicalRecordException(HttpStatus.BAD_REQUEST,
-                                          ApiResponseEnum.INVALID_PARAMETER_VALUE,
-                                          message);
+        return new MedicalRecordException(HttpStatus.BAD_REQUEST, "4000", message);
     }
 }

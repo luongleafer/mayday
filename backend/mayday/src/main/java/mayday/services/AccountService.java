@@ -9,7 +9,6 @@ import mayday.entities.cosovatchat.KhoaPhong;
 import mayday.entities.cosovatchat.PhongKham;
 import mayday.entities.nguoi.*;
 import mayday.exceptions.*;
-import mayday.exceptions.api.*;
 import mayday.repositories.*;
 import mayday.utils.TextUtils;
 import org.springframework.security.access.prepost.PreAuthorize;

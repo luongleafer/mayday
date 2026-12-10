@@ -1,11 +1,10 @@
-package mayday.exceptions.api;
+package mayday.exceptions;
 
-import mayday.dto.responses.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 public class UserExistsException extends ApiException {
     public UserExistsException(String message) {
-        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.USER_EXISTED, message);
+        super("9996", HttpStatus.BAD_REQUEST, message);
     }
 
     public UserExistsException() {

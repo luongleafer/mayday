@@ -1,10 +1,9 @@
-package mayday.exceptions.api;
+package mayday.exceptions;
 
-import mayday.dto.responses.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 public class TopologyMismatchException extends ApiException {
     public TopologyMismatchException(String message) {
-        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, message);
+        super("1004", HttpStatus.BAD_REQUEST, message);
     }
 }

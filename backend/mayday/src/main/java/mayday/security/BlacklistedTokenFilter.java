@@ -6,7 +6,6 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.TokenHetHanRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.GenericFilterBean;
@@ -26,9 +25,7 @@ public class BlacklistedTokenFilter extends GenericFilterBean {
 
 
     @Override
-    public void doFilter(ServletRequest request,
-                         ServletResponse response,
-                         FilterChain chain) throws IOException, ServletException {
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
         var httpRequest = (HttpServletRequest) request;
         var httpResponse = (HttpServletResponse) response;
         var authHeader = httpRequest.getHeader(AUTHORIZATION_HEADER);
@@ -38,9 +35,7 @@ public class BlacklistedTokenFilter extends GenericFilterBean {
         }
         var token = authHeader.substring(BEARER_PREFIX.length());
         if (tokenHetHanRepository.existsById(token)) {
-            ResponseUtils.writeResponse(httpResponse,
-                                        HttpStatus.UNAUTHORIZED,
-                                        ApiResponseEnum.INVALID_TOKEN.getResponse());
+            ResponseUtils.writeResponse(httpResponse, HttpStatus.UNAUTHORIZED, "9998", "Token is invalid", null);
             return;
         }
         chain.doFilter(request, response);

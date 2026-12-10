@@ -7,7 +7,6 @@ import mayday.dto.UAS7EligibilityData;
 import mayday.dto.UAS7ScoreItemDto;
 import mayday.entities.NhatKyUASHangNgay;
 import mayday.entities.hosobenhan.HoSoBenhAn;
-import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhatKyUASHangNgayRepository;
@@ -54,44 +53,44 @@ public class UAS7Service {
         LocalDate scoreDate;
         try {
             if (request.getScoreDate() == null) {
-                return ApiResponseEnum.INVALID_PARAMETER_TYPE.withData(null);
+                return new ApiResponse<>("2006", "Invalid score_date format (expected YYYY-MM-DD)", null);
             }
             scoreDate = LocalDate.parse(request.getScoreDate());
         } catch (Exception e) {
-            return ApiResponseEnum.INVALID_PARAMETER_TYPE.withData(null);
+            return new ApiResponse<>("2006", "Invalid score_date format (expected YYYY-MM-DD)", null);
         }
 
         // 2. Kiểm tra trùng ngày chấm điểm
         if (nhatKyUASHangNgayRepository.existsByMaBenhNhanAndNgayChamDiem(maBenhNhan, scoreDate)) {
-            return ApiResponseEnum.ACTION_DONE.withData(null);
+            return new ApiResponse<>("5002", "Score for date already submitted", null);
         }
 
         // 3.
         short iss7;
         try {
             if (request.getIss7() == null) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
+                return new ApiResponse<>("5003", "Invalid ISS7 value", null);
             }
             iss7 = Short.parseShort(request.getIss7());
             if (iss7 < 0 || iss7 > 3) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
+                return new ApiResponse<>("5003", "Invalid ISS7 value", null);
             }
         } catch (NumberFormatException e) {
-            return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
+            return new ApiResponse<>("5003", "Invalid ISS7 value", null);
         }
 
         // 4.
         short hss7;
         try {
             if (request.getHss7() == null) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
+                return new ApiResponse<>("5004", "Invalid HSS7 value", null);
             }
             hss7 = Short.parseShort(request.getHss7());
             if (hss7 < 0 || hss7 > 3) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
+                return new ApiResponse<>("5004", "Invalid HSS7 value", null);
             }
         } catch (NumberFormatException e) {
-            return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
+            return new ApiResponse<>("5004", "Invalid HSS7 value", null);
         }
 
         // 5. Parse medical_record_id
@@ -100,7 +99,7 @@ public class UAS7Service {
             try {
                 maHoSoMan = Long.parseLong(request.getMedicalRecordId());
             } catch (NumberFormatException e) {
-                return ApiResponseEnum.NOT_FOUND.withData(null);
+                return new ApiResponse<>("4001", "Invalid medical_record_id", null);
             }
         }
 
@@ -144,11 +143,11 @@ public class UAS7Service {
         try {
             maBenhNhan = Long.parseLong(maBenhNhanStr);
         } catch (NumberFormatException e) {
-            return ApiResponseEnum.NOT_FOUND.withData(null);
+            return new ApiResponse<>("3007", "User not found", null);
         }
 
         if (!benhNhanRepository.existsById(maBenhNhan)) {
-            return ApiResponseEnum.NOT_FOUND.withData(null);
+            return new ApiResponse<>("3007", "User not found", null);
         }
 
         List<NhatKyUASHangNgay> records = nhatKyUASHangNgayRepository
@@ -162,8 +161,8 @@ public class UAS7Service {
                         .iss7(String.valueOf(r.getDiemNguaIss()))
                         .hss7(String.valueOf(r.getDiemSanPhuHss()))
                         .dailyScore(String.valueOf(r.getDiemUasNgay() != null
-                                                           ? r.getDiemUasNgay()
-                                                           : r.getDiemNguaIss() + r.getDiemSanPhuHss()))
+                                ? r.getDiemUasNgay()
+                                : r.getDiemNguaIss() + r.getDiemSanPhuHss()))
                         .note(null)
                         .build())
                 .toList();

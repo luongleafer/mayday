@@ -101,10 +101,10 @@ class MedicalRecordApiTests {
     }
 
     @Test
-    void missingRecordReturnsNotFoundForDetailAndSummary() throws Exception {
+    void missingRecordReturns4001ForDetailAndSummary() throws Exception {
         for (String path : List.of("/999", "/999/summary")) {
             mvc.perform(get(BASE + path).with(user("3", "DOCTOR")))
-                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("9992"))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("4001"))
                     .andExpect(jsonPath("$.message").value("Medical record not found"));
         }
     }
@@ -135,7 +135,7 @@ class MedicalRecordApiTests {
     void patientCannotReadOtherPatientsOrListAll() throws Exception {
         for (String path : List.of("/patients/2/history", "/12", "/12/summary", "/all")) {
             mvc.perform(get(BASE + path).with(user("1", "PATIENT")))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("1009"))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("3106"))
                     .andExpect(jsonPath("$.message").value("Cannot access another user's data"));
         }
     }
@@ -149,13 +149,9 @@ class MedicalRecordApiTests {
     @Test
     void rejectsInvalidQueryParameters() throws Exception {
         for (String query : List.of("status=invalid", "page=0", "limit=0", "limit=101",
-                "patient_id=-1")) {
+                "patient_id=-1", "page=abc", "page=2147483648")) {
             mvc.perform(get(BASE + "/all?" + query).with(user("3", "DOCTOR")))
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("1004"));
-        }
-        for (String query : List.of("page=abc", "page=2147483648")) {
-            mvc.perform(get(BASE + "/all?" + query).with(user("3", "DOCTOR")))
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("1003"));
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("4000"));
         }
         mvc.perform(get(BASE + "/patients/0/history").with(user("3", "DOCTOR")))
                 .andExpect(status().isBadRequest());
@@ -164,7 +160,7 @@ class MedicalRecordApiTests {
     @Test
     void requiresAuthentication() throws Exception {
         mvc.perform(get(BASE + "/all"))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("9998"));
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("3101"));
     }
 
     @Test
@@ -174,7 +170,7 @@ class MedicalRecordApiTests {
         mvc.perform(get(BASE + "/patients/1/history").header("Authorization", "Bearer valid-token"))
                 .andExpect(status().isOk());
         mvc.perform(get(BASE + "/patients/2/history").header("Authorization", "Bearer valid-token"))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("1009"));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("3106"));
         when(decoder.decode("invalid-token")).thenThrow(new BadJwtException("Invalid token"));
         mvc.perform(get(BASE + "/all").header("Authorization", "Bearer invalid-token"))
                 .andExpect(status().isUnauthorized());

@@ -2,7 +2,7 @@ package mayday.services;
 
 import mayday.dto.responses.RolePermissionDetail;
 import mayday.entities.nguoi.*;
-import mayday.exceptions.api.NotFoundException;
+import mayday.exceptions.NotFoundException;
 import mayday.repositories.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
