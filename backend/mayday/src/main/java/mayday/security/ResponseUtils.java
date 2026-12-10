@@ -10,13 +10,15 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 
 public class ResponseUtils {
-    public static void writeResponse(HttpServletResponse response, HttpStatus status, String code, String message, Object body) throws IOException {
+    public static <T> void writeResponse(HttpServletResponse response,
+                                         HttpStatus status,
+                                         ApiResponse<T> body) throws IOException {
         response.setStatus(status.value());
         response.setCharacterEncoding(Charset.defaultCharset());
         response.setContentType("application/json");
         ObjectMapper mapper = new ObjectMapper();
         var writer = response.getWriter();
-        mapper.writeValue(writer, new ApiResponse<>(code, message, body));
+        mapper.writeValue(writer, body);
         response.flushBuffer();
     }
 }

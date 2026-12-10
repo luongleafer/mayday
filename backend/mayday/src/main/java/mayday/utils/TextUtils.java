@@ -5,11 +5,10 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import mayday.entities.nguoi.Gender;
-import mayday.exceptions.ApiException;
-import mayday.exceptions.InvalidParameterValueException;
-import mayday.exceptions.InvalidRequestException;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.InvalidParameterValueException;
+import mayday.exceptions.api.MissingParameterException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.parameters.P;
 
 /**
  * Chuan hoa chuoi dau vao dung chung de cac service khong phu thuoc cheo nhau.
@@ -27,7 +26,7 @@ public final class TextUtils {
     public static String requireNonBlank(String value, String field) {
         String result = normalizeWhitespace(value);
         if (result == null) {
-            throw new InvalidRequestException(field + " must not be blank");
+            throw new MissingParameterException(field + " must not be blank");
         }
         return result;
     }
@@ -58,14 +57,14 @@ public final class TextUtils {
             compact = "0" + compact.substring(3);
         }
         if (!VN_PHONE_PATTERN.matcher(compact).matches()) {
-            throw new ApiException("2004", HttpStatus.BAD_REQUEST, "Invalid phone number format");
+            throw new InvalidParameterValueException();
         }
         return compact;
     }
 
     public static Long requirePositiveId(Long id, String field) {
         if (id == null || id <= 0) {
-            throw new InvalidRequestException(field + " must be a positive number");
+            throw new InvalidParameterValueException(field + " must be a positive number");
         }
         return id;
     }

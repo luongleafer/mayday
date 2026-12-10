@@ -2,6 +2,7 @@ package mayday.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.LoginSuccessResponse;
 import mayday.entities.nguoi.TaiKhoan;
 import mayday.services.JwtService;
@@ -21,7 +22,9 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     }
 
     @Override
-    public void onAuthenticationSuccess(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, Authentication authentication) throws IOException {
+    public void onAuthenticationSuccess(@NonNull HttpServletRequest request,
+                                        @NonNull HttpServletResponse response,
+                                        Authentication authentication) throws IOException {
         AccountDetails accountDetails = (AccountDetails) authentication.getPrincipal();
         if (accountDetails == null) return;
         TaiKhoan taiKhoan = accountDetails.getTaiKhoan();
@@ -29,6 +32,7 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
             return;
         }
         var jwtToken = jwtService.generateJwtForAccount(accountDetails);
-        ResponseUtils.writeResponse(response, HttpStatus.OK, "1000", "OK", new LoginSuccessResponse(taiKhoan, jwtToken));
+        var loginResponse = ApiResponse.ok(new LoginSuccessResponse(taiKhoan, jwtToken));
+        ResponseUtils.writeResponse(response, HttpStatus.OK, loginResponse);
     }
 }
