@@ -4,7 +4,7 @@ import mayday.dto.responses.ApiResponseEnum;
 import org.springframework.http.HttpStatus;
 
 /**
- * Bao loi trung du lieu hoac du lieu dang duoc su dung: HTTP 409 va ma 2003 theo tab 3. response code & Slide 4.
+ * Bao loi trung du lieu hoac du lieu dang duoc su dung: HTTP 409 va ma 1004.
  */
 public class ConflictException extends ApiException {
     private ConflictException(String message) {
@@ -12,10 +12,10 @@ public class ConflictException extends ApiException {
     }
 
     public static ConflictException duplicate(String message) {
-        return new ConflictException("Conflict: " + message);
+        return new ConflictException(message);
     }
 
     public static ConflictException inUse(String message) {
-        return new ConflictException("In use: " + message);
+        return new ConflictException(message);
     }
 }

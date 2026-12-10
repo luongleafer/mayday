@@ -2,7 +2,6 @@ package mayday.dto.responses;
 
 import lombok.Getter;
 import lombok.Setter;
-import mayday.exceptions.api.ApiException;
 
 /**
  * Dinh dang response chung: code la ma nghiep vu, message la thong bao, data la ket qua.
@@ -27,10 +26,10 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>("1000", "OK", data);
+        return ApiResponseEnum.OK.withData(data);
     }
 
     public static <T> ApiResponse<T> created(T data) {
-        return new ApiResponse<>("1000", "Created successfully", data);
+        return ApiResponseEnum.OK.withData(data);
     }
 }

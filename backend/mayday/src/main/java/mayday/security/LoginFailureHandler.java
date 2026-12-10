@@ -28,7 +28,7 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
                                    ApiResponseEnum.USER_NOT_VALIDATED.getResponse());
             case InvalidAuthParamTypeException _ -> ResponseUtils
                     .writeResponse(response,
-                                   HttpStatus.NOT_FOUND,
+                                   HttpStatus.BAD_REQUEST,
                                    ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
             case InvalidAuthParamValueException _ -> ResponseUtils
                     .writeResponse(response,

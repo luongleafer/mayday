@@ -5,6 +5,10 @@ import org.springframework.http.HttpStatus;
 
 public class InvalidParameterValueException extends ApiException {
     public InvalidParameterValueException() {
-        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, "");
+        this("");
+    }
+
+    public InvalidParameterValueException(String message) {
+        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, message);
     }
 }

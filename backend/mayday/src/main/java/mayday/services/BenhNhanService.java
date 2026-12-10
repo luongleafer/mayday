@@ -5,6 +5,7 @@ import mayday.dto.requests.CreatePatientRequestDto;
 import mayday.dto.requests.EditProfileRequest;
 import mayday.dto.responses.CreatePatientResponseDto;
 import mayday.dto.PatientItemDto;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.PatientProfileResponse;
 import mayday.dto.responses.PatientSearchResponseDto;
 import mayday.entities.nguoi.*;
@@ -85,8 +86,8 @@ public class BenhNhanService {
         }
 
         PatientSearchResponseDto response = new PatientSearchResponseDto();
-        response.setCode("1000");
-        response.setMessage("Thành công");
+        response.setCode(ApiResponseEnum.OK.getCodeAsString());
+        response.setMessage(ApiResponseEnum.OK.getMessage());
         response.setData(danhSachDto);
         response.setTotalRecords(String.valueOf(benhNhanPage.getTotalElements()));
 
@@ -98,8 +99,8 @@ public class BenhNhanService {
         // 1. Kiểm tra số điện thoại đã tồn tại
         if (taiKhoanRepository.existsByTenDangNhap(req.getPhone())) {
             return CreatePatientResponseDto.builder()
-                    .code("3006")
-                    .message("User phone already exists.")
+                    .code(ApiResponseEnum.USER_EXISTED.getCodeAsString())
+                    .message(ApiResponseEnum.USER_EXISTED.getMessage())
                     .data(null)
                     .build();
         }
@@ -173,8 +174,8 @@ public class BenhNhanService {
                 .build();
 
         return CreatePatientResponseDto.builder()
-                .code("1001")
-                .message("Tạo bệnh nhân thành công")
+                .code(ApiResponseEnum.OK.getCodeAsString())
+                .message(ApiResponseEnum.OK.getMessage())
                 .data(data)
                 .build();
     }

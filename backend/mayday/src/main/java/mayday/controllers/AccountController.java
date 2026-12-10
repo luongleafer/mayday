@@ -51,7 +51,7 @@ public class AccountController {
     @PutMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@RequestBody @Valid ChangePasswordRequest changePasswordRequest, Authentication authentication) {
         if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmPassword())) {
-            return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
+            return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
         } else {
 //            TaiKhoan account = accountDetails.getTaiKhoan();
             Long accountId = Long.parseLong(authentication.getName());

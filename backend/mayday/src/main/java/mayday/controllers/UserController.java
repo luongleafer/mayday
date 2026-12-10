@@ -5,6 +5,7 @@ import mayday.dto.requests.UserAssignmentRequest;
 import mayday.dto.requests.UserCreationRequest;
 import mayday.dto.requests.UserEditRequest;
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ListUsersResponse;
 import mayday.dto.responses.UserAssignmentResponse;
 import mayday.dto.responses.UserDetailResponse;
@@ -29,7 +30,10 @@ public class UserController {
     @GetMapping
     public ListUsersResponse getListUsers() {
         var usersList = userService.getListUsers();
-        return new ListUsersResponse("1000", "OK", usersList, usersList.size());
+        return new ListUsersResponse(ApiResponseEnum.OK.getCodeAsString(),
+                                      ApiResponseEnum.OK.getMessage(),
+                                      usersList,
+                                      usersList.size());
     }
 
     @ResponseBody

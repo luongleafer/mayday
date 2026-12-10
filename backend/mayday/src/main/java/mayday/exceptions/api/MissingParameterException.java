@@ -5,6 +5,10 @@ import org.springframework.http.HttpStatus;
 
 public class MissingParameterException extends ApiException {
     public MissingParameterException() {
-        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, "");
+        this("");
+    }
+
+    public MissingParameterException(String message) {
+        super(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, message);
     }
 }

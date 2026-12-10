@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import mayday.entities.nguoi.Gender;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidParameterValueException;
-import mayday.exceptions.api.InvalidRequestException;
+import mayday.exceptions.api.MissingParameterException;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -26,7 +26,7 @@ public final class TextUtils {
     public static String requireNonBlank(String value, String field) {
         String result = normalizeWhitespace(value);
         if (result == null) {
-            throw new InvalidRequestException(field + " must not be blank");
+            throw new MissingParameterException(field + " must not be blank");
         }
         return result;
     }
@@ -64,7 +64,7 @@ public final class TextUtils {
 
     public static Long requirePositiveId(Long id, String field) {
         if (id == null || id <= 0) {
-            throw new InvalidRequestException(field + " must be a positive number");
+            throw new InvalidParameterValueException(field + " must be a positive number");
         }
         return id;
     }

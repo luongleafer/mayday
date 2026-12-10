@@ -13,7 +13,7 @@ public enum ApiResponseEnum {
     INVALID_METHOD(9997, "Method is invalid."),
     INVALID_TOKEN(9998, "Token is invalid."),
     EXCEPTION(9999, "Exception error."),
-    DATABASE_CONNECTION_ERROR(1001, "Cannot connect to database."),
+    DATABASE_CONNECTION_ERROR(1001, "Can not connect to DB."),
     NOT_ENOUGH_PARAMETER(1002, "Parameter is not enough."),
     INVALID_PARAMETER_TYPE(1003, "Parameter type is invalid."),
     INVALID_PARAMETER_VALUE(1004, "Parameter value is invalid."),
@@ -38,6 +38,10 @@ public enum ApiResponseEnum {
 
     public ApiResponse<Void> getResponse() {
         return withData(null);
+    }
+
+    public String getCodeAsString() {
+        return String.valueOf(code);
     }
 
 }
