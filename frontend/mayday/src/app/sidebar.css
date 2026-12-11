@@ -157,3 +157,20 @@
 .access-state{padding:48px 24px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
 @media(max-width:700px){.app-shell.resource-shell{padding:10px;gap:12px}.resource-shell .app-header{padding:12px}.resource-shell .account-copy{display:none}.u040 .u040-rail{height:calc(100svh - 20px);top:10px}.u040.is-wide{position:fixed;z-index:20;top:10px;left:10px}.resource-shell:has(.u040.is-wide) .workspace-body{margin-left:88px}}
 @media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}
+/* Compact rail: give the logo and toggle separate slots, and center selected icons. */
+.u040:not(.is-wide) .u040-top{padding-right:0}
+.u040:not(.is-wide) .u040-logo{width:32px;height:32px;margin-left:0;border-radius:10px}
+.u040:not(.is-wide) .u040-logo img{width:24px;height:24px}
+.u040:not(.is-wide) .u040-name,.u040:not(.is-wide) .u040-label{display:none}
+.u040:not(.is-wide) .u040-it{justify-content:center;padding:0;gap:0}
+.u040:not(.is-wide) .u040-it[aria-current="page"]{background:rgb(255 255 255 / 15%)}
+.u040:not(.is-wide) .u040-tog{right:0;top:18px;width:24px;height:32px}
+/* More room for content and less scrolling within the expanded sidebar. */
+.u040.is-wide{--rw:272px}
+.u040.is-wide .u040-it{height:42px}
+.u040.is-wide .u040-hl{height:42px}
+.u040.is-wide .u040-nav{gap:2px;margin-top:8px}
+.u040.is-wide .u040-children{gap:2px;margin-top:2px}
+.u040.is-wide .u040-children .u040-it{height:38px}
+.u040.is-wide .u040-it.is-child{padding-left:24px}
+.u040.is-wide .u040-it img{width:20px;height:20px}

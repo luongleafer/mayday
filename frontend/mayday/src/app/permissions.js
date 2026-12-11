@@ -25,25 +25,25 @@ export const resourceGroups = [
   {
     id: 'patients-records',
     label: 'Bệnh nhân & bệnh án',
-    icon: 'account',
+    icon: 'nav-patients',
     items: [
-      { id: 'patients', path: '/patients', label: 'Bệnh nhân', icon: 'account' },
-      { id: 'medical-records', path: '/medical-records', label: 'Hồ sơ bệnh án', icon: 'department-detail' },
-      { id: 'medical-history', path: '/medical-history', label: 'Lịch sử khám', icon: 'room-detail' },
-      { id: 'my-medical-record', path: '/my-medical-record', label: 'Bệnh án của tôi', icon: 'department-detail' },
+      { id: 'patients', path: '/patients', label: 'Bệnh nhân', icon: 'nav-patient' },
+      { id: 'medical-records', path: '/medical-records', label: 'Hồ sơ bệnh án', icon: 'nav-records' },
+      { id: 'medical-history', path: '/medical-history', label: 'Lịch sử khám', icon: 'nav-history' },
+      { id: 'my-medical-record', path: '/my-medical-record', label: 'Bệnh án của tôi', icon: 'nav-records' },
     ],
   },
   {
     id: 'facilities',
     label: 'Cơ sở vật chất',
-    icon: 'branch-detail',
+    icon: 'nav-facilities',
     facility: true,
     items: [],
   },
   {
     id: 'treatment',
     label: 'Theo dõi điều trị',
-    icon: 'department-allergy',
+    icon: 'nav-treatment',
     items: [
       { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'department-allergy' },
     ],
@@ -51,7 +51,7 @@ export const resourceGroups = [
   {
     id: 'prescription-lab',
     label: 'Đơn thuốc & xét nghiệm',
-    icon: 'room-lab',
+    icon: 'nav-lab',
     items: [
       { id: 'prescriptions', path: '/prescriptions', label: 'Đơn thuốc', icon: 'save' },
       { id: 'lab-requests', path: '/lab-requests', label: 'Yêu cầu xét nghiệm', icon: 'room-lab' },
@@ -61,7 +61,7 @@ export const resourceGroups = [
   {
     id: 'system',
     label: 'Người dùng & quyền',
-    icon: 'account',
+    icon: 'nav-patients',
     items: [
       { id: 'users', path: '/users', label: 'Quản lý người dùng', icon: 'account' },
       { id: 'roles-permissions', path: '/roles-permissions', label: 'Vai trò & quyền hạn', icon: 'lock' },

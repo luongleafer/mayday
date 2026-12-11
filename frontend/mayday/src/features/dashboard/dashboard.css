@@ -40,3 +40,27 @@
 @media(min-width:1500px){.dashboard-page{max-width:1440px;margin-inline:auto}}
 @media(max-width:1100px){.overview-metrics,.overview-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.dashboard-page{padding:4px 0;gap:24px}.overview-intro{align-items:flex-start;flex-direction:column;gap:14px}.overview-intro h1{font-size:23px}.overview-role{display:none}.overview-section-title{align-items:flex-start;flex-wrap:wrap}.overview-metrics{gap:10px}.overview-metric.ss-card{--ss-card-pad:14px;gap:14px!important}.overview-metric-top{font-size:11px;flex-direction:column;align-items:flex-start;gap:10px}.overview-metric>strong{font-size:30px}.overview-metric-bottom{align-items:flex-end}.overview-metric-bottom small{font-size:10px}.overview-module-grid{grid-template-columns:1fr;gap:14px}.overview-kicker{font-size:9px}}
+/* Dashboard density: keep the six counts and shortcuts visible together on desktop. */
+.dashboard-page{gap:20px;padding:2px 4px 0}
+.dashboard-page .overview-section-title{margin-bottom:12px}
+.dashboard-page .overview-intro h1{margin:4px 0 5px}
+.dashboard-page .overview-metrics,.dashboard-page .overview-module-grid{gap:14px}
+.dashboard-page .overview-metric.ss-card{--ss-card-pad:16px;gap:8px!important;min-height:146px}
+.dashboard-page .overview-metric>strong{font-size:34px}
+.dashboard-page .overview-metric-icon{width:34px;height:34px;border-radius:10px}
+.dashboard-page .overview-metric-icon .icon{width:18px;height:18px}
+.dashboard-page .overview-metric-bottom{min-height:24px}
+.dashboard-page .overview-metric-bottom a{width:24px;height:24px}
+.dashboard-page .overview-module.ss-card{--ss-card-pad:16px;gap:8px!important}
+.dashboard-page .overview-module a{padding:8px 0}
+@media(max-width:700px){.dashboard-page{gap:18px}.dashboard-page .overview-metric.ss-card{--ss-card-pad:13px;min-height:132px}.dashboard-page .overview-metric>strong{font-size:29px}}
+/* Quick access stays above the statistics as a compact row. */
+.dashboard-page .overview-shortcuts{min-width:0}
+.dashboard-page .overview-shortcuts h2{font-size:13px;margin-bottom:9px}
+.dashboard-page .overview-shortcut-list{display:flex;flex-wrap:wrap;gap:8px}
+.dashboard-page .overview-shortcut-list a{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:500;text-decoration:none;white-space:nowrap;transition:border-color .18s,background-color .18s}
+.dashboard-page .overview-shortcut-list a:hover{border-color:#b7d3eb;background:#f0f7fd;color:var(--brand)}
+.dashboard-page .overview-shortcut-list a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.dashboard-page .overview-shortcut-list .icon{width:17px;height:17px;filter:brightness(0) saturate(100%) invert(25%) sepia(52%) saturate(1490%) hue-rotate(178deg) brightness(91%) contrast(96%)}
+.dashboard-page .overview-shortcut-list a span:last-child{color:#8fa2b7}
+@media(max-width:700px){.dashboard-page .overview-shortcut-list{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:5px}}

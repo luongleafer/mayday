@@ -36,7 +36,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session, 
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1)
         if (items[next]) { event.preventDefault(); items[next].focus() }
       }}>
-        {position !== null && <li className="u040-hl" aria-hidden="true" style={{ '--y': position + 'px' }} />}
+        {!rail && position !== null && <li className="u040-hl" aria-hidden="true" style={{ '--y': position + 'px' }} />}
         {canAccess(session, 'dashboard:view') && item(dashboardLink)}
         {groups.map((group, groupIndex) => {
           const expanded = expandedGroups.has(group.id)
@@ -64,7 +64,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session, 
           </li>
         })}
       </ul>
-      <div className="u040-footer"><button type="button" className="u040-it" aria-label="Đăng xuất" title="Đăng xuất" onClick={onSignOut}><Icon name="account" /><span className="u040-label" aria-hidden={rail}>Đăng xuất</span></button></div>
+      <div className="u040-footer"><button type="button" className="u040-it" aria-label="Đăng xuất" title="Đăng xuất" onClick={onSignOut}><Icon name="nav-logout" /><span className="u040-label" aria-hidden={rail}>Đăng xuất</span></button></div>
       <button className="u040-tog" type="button" aria-controls="resource-navigation" aria-expanded={!rail}
         aria-label={rail ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={() => setRail(!rail)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg>

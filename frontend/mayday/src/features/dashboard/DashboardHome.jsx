@@ -26,6 +26,7 @@ export function DashboardHome({ sections, session, onSignOut, onExpired = noop, 
     <div className="dashboard-page" aria-labelledby="dashboard-title">
       <div className="overview-breadcrumb">Không gian làm việc <span>/</span> <b>Tổng quan</b></div>
       <header className="overview-intro"><div><p className="overview-kicker">DRMAYDAY · KHÔNG GIAN LÀM VIỆC</p><h1 id="dashboard-title">Chào {firstName(session)}, một ngày tốt lành.</h1><p>{admin ? 'Nắm bắt quy mô bệnh nhân, hồ sơ và cơ sở y tế của bạn.' : 'Chọn chức năng để tiếp tục công việc và theo dõi điều trị.'}</p></div><span className="overview-role">{admin ? 'Quản trị viên' : 'Tài khoản của bạn'}</span></header>
+      <section className="overview-shortcuts" aria-labelledby="overview-modules-title"><h2 id="overview-modules-title">Truy cập nhanh</h2><div className="overview-shortcut-list">{groups.map(group => <RouteLink key={group.id} to={group.items[0].path} title={group.items.map(item => item.label).join(" · ")}><Icon name={group.icon} /><span>{group.label}</span><span aria-hidden="true">→</span></RouteLink>)}</div></section>
       {admin && <section aria-labelledby="overview-stats-title"><div className="overview-section-title"><div><h2 id="overview-stats-title">Thống kê hệ thống</h2><p>{preview ? 'Dữ liệu minh họa cho bản thiết kế' : 'Số lượng hiện có trong hệ thống'}</p></div><button className="overview-refresh" type="button" disabled={loading} onClick={() => setVersion(v => v + 1)}>{loading ? 'Đang tải…' : 'Làm mới số liệu'}</button></div>
         <div className="overview-metrics" aria-busy={loading}>{dashboardStats.map(item => {
           const stat = counts[item.id]
@@ -38,7 +39,6 @@ export function DashboardHome({ sections, session, onSignOut, onExpired = noop, 
           </Card>
         })}</div>
       </section>}
-      <section className="overview-modules" aria-labelledby="overview-modules-title"><div className="overview-section-title"><div><h2 id="overview-modules-title">Truy cập nhanh</h2><p>Các chức năng dành cho tài khoản của bạn</p></div><span>{groups.length} nhóm chức năng</span></div><div className="overview-module-grid">{groups.map(group => <Card pad="large" className="overview-module" key={group.id} gap={18}><div className="overview-module-title"><span><Icon name={group.icon} /></span><h3>{group.label}</h3></div><div>{group.items.map(item => <RouteLink to={item.path} key={item.id}>{item.label}<span aria-hidden="true">→</span></RouteLink>)}</div></Card>)}</div></section>
       <footer className="overview-footnote"><Icon name="info" /><span>{admin ? 'Các số liệu chưa khả dụng hiển thị dấu —. Bạn có thể làm mới để tải lại số lượng.' : 'Các chức năng hiển thị theo quyền truy cập của tài khoản.'}</span></footer>
     </div>
   </AppShell>
