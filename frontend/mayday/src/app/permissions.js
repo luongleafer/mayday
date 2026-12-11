@@ -10,7 +10,7 @@ const grants = {
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
   ],
-  patient: ['dashboard:view', 'my-medical-record:view'],
+  patient: ['dashboard:view', 'my-medical-record:view', 'uas7:view', 'uas7:create'],
 }
 
 export function canAccess(session, permission) {

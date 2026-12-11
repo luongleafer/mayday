@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest(path, { method = 'GET', body, headers, signal, accessToken } = {}) {
+export async function apiRequest(path, { method = 'GET', body, headers, signal, accessToken, successCodes = ['1000'], returnEnvelope = false } = {}) {
   const response = await fetch(`${baseUrl()}${path}`, {
     method,
     signal,
@@ -45,7 +45,7 @@ export async function apiRequest(path, { method = 'GET', body, headers, signal, 
     })
   }
 
-  if (!payload || payload.code !== '1000') {
+  if (!payload || !successCodes.includes(payload.code)) {
     throw new ApiError(payload?.message || 'Phản hồi API không hợp lệ.', {
       status: response.status,
       code: payload?.code,
@@ -53,5 +53,5 @@ export async function apiRequest(path, { method = 'GET', body, headers, signal, 
     })
   }
 
-  return payload.data
+  return returnEnvelope ? payload : payload.data
 }
