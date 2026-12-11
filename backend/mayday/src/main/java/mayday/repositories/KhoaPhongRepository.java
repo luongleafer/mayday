@@ -9,11 +9,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * Truy van khoa theo chi nhanh va kiem tra trung ten trong pham vi chi nhanh.
  */
 public interface KhoaPhongRepository extends JpaRepository<KhoaPhong, Long> {
-    List<KhoaPhong> findAllByOrderByIdAsc();
+    List<KhoaPhong> findAllByOrderByMaKhoaPhongAsc();
 
-    List<KhoaPhong> findAllByBranchIdOrderByIdAsc(Long branchId);
+    List<KhoaPhong> findAllByChiNhanh_MaChiNhanhOrderByMaKhoaPhongAsc(Long maChiNhanh);
 
-    boolean existsByBranchIdAndNameIgnoreCase(Long branchId, String name);
+    boolean existsByChiNhanh_MaChiNhanhAndTenKhoaPhongIgnoreCase(Long maChiNhanh, String tenKhoaPhong);
 
-    boolean existsByBranchIdAndNameIgnoreCaseAndIdNot(Long branchId, String name, Long id);
+    boolean existsByChiNhanh_MaChiNhanhAndTenKhoaPhongIgnoreCaseAndMaKhoaPhongNot(Long maChiNhanh, String tenKhoaPhong, Long maKhoaPhong);
 }
