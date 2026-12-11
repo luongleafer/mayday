@@ -13,6 +13,7 @@ import { useFacilityRequest } from './hooks/useFacilityRequest.js'
 import { createCatalog } from './model/rows.js'
 import { facilitySections, getFacilityRoute } from './model/sections.js'
 import { DashboardHome } from '../dashboard/DashboardHome.jsx'
+import { Uas7Page } from '../uas7/Uas7Page.jsx'
 import './facilities.css'
 
 const emptyCatalog = createCatalog([], [], [])
@@ -36,7 +37,8 @@ export function FacilityWorkspace(props) {
   useEffect(() => {
     if (pathname === '/' && home && home !== '/') navigate(home)
   }, [pathname, home])
-  if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} />
+  if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} onExpired={props.onExpired} />
+  if (/^\/uas7(?:\/.*)?$/.test(pathname) && canAccess(session, 'uas7:view')) return <Uas7Page {...props} sections={facilitySections} />
   if (section && allowed) return <FacilityContent {...props} />
   return <AppShell sections={facilitySections} session={session} onSignOut={onSignOut}>
     <section className="access-state" aria-labelledby="access-title">

@@ -1,0 +1,12 @@
+import { ApiError, apiRequest } from '../../shared/api/http.js'
+
+const base = '/v1/uas7-scores'
+export const uas7Api = {
+  eligibility: (_id, options) => apiRequest(`${base}/eligibility`, options),
+  history: (patientId, options) => apiRequest(`${base}/patient/${encodeURIComponent(patientId)}`, options),
+  create: (values, options) => apiRequest(base, { ...options, method: 'POST', body: values, successCodes: ['1001'] }),
+}
+
+export function uas7Error(error) {
+  return ({ '2006': 'Ngày chấm điểm không hợp lệ.', '5002': 'Bạn đã gửi điểm cho ngày này. Mỗi ngày chỉ được gửi một lần.', '5003': 'Điểm ngứa ISS7 phải từ 0 đến 3.', '5004': 'Điểm sẩn phù HSS7 phải từ 0 đến 3.', '4001': 'Mã bệnh án không hợp lệ.', '3007': 'Không tìm thấy bệnh nhân.', '3101': 'Phiên đăng nhập đã hết hạn.' })[error?.code] || (error?.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : error instanceof ApiError ? error.message : 'Không kết nối được máy chủ. Vui lòng thử lại.')
+}
