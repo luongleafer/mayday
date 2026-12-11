@@ -1,4 +1,4 @@
-package mayday.entities.lab;
+package mayday.entities.xetnghiem;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -13,28 +13,28 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LabRequestItem {
+public class ChiTietPhieuXetNghiem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ma_chi_tiet_xn")
-    private Long id;
+    private Long maChiTietXn;
 
     @JsonIgnore
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "ma_phieu_xet_nghiem", nullable = false)
-    private LabRequest labRequest;
+    private PhieuYeuCauXetNghiem phieuYeuCauXetNghiem;
 
     @Column(name = "ten_xet_nghiem", nullable = false)
-    private String testName;
+    private String tenXetNghiem;
 
-    @Column(name = "mo_ta", columnDefinition = "text")
-    private String description;
+    @Column(name = "mo_ta_yeu_cau", columnDefinition = "text")
+    private String moTaYeuCau;
 
     @Builder.Default
     @Column(name = "thoi_diem_tao", nullable = false, updatable = false)
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    private OffsetDateTime thoiDiemTao = OffsetDateTime.now();
 
-    @OneToOne(mappedBy = "labRequestItem", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private LabResult result;
+    @OneToOne(mappedBy = "chiTietPhieuXetNghiem", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private KetQuaXetNghiem ketQua;
 }

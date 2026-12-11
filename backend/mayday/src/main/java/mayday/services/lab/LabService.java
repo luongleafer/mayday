@@ -2,17 +2,21 @@ package mayday.services.lab;
 
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLabRequestDto;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.CreateLabResponseDto;
 import mayday.dto.responses.LabResultsResponseDto;
 import mayday.entities.hosobenhan.HoSoBenhAn;
-import mayday.entities.lab.LabRequest;
-import mayday.entities.lab.LabRequestItem;
-import mayday.entities.lab.LabResult;
-import mayday.exceptions.ApiException;
+import mayday.entities.nguoi.NhanVien;
+import mayday.entities.xetnghiem.ChiTietPhieuXetNghiem;
+import mayday.entities.xetnghiem.KetQuaXetNghiem;
+import mayday.entities.xetnghiem.PhieuYeuCauXetNghiem;
+import mayday.exceptions.api.ApiException;
 import mayday.repositories.HoSoBenhAnRepository;
-import mayday.repositories.LabRequestRepository;
+import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
+import mayday.repositories.PhieuYeuCauXetNghiemRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,183 +30,187 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LabService {
 
-    private final LabRequestRepository labRequestRepository;
+    private final PhieuYeuCauXetNghiemRepository phieuYeuCauXetNghiemRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final PhienKhamRepository phienKhamRepository;
+    private final NhanVienRepository nhanVienRepository;
 
     @Transactional
+    @PreAuthorize("hasRole('doctor')")
     public CreateLabResponseDto createLabRequest(
             CreateLabRequestDto request,
-            Authentication user,
-            Long doctorIdHeader
+            Authentication user
     ) {
-        if (request == null || request.getMedicalRecordId() == null || request.getMedicalRecordId().trim().isEmpty()) {
-            throw new ApiException("4001", HttpStatus.NOT_FOUND, "Medical record not found");
-        }
-
-        Long recordId;
-        try {
-            recordId = Long.parseLong(request.getMedicalRecordId().trim());
-        } catch (NumberFormatException e) {
-            throw new ApiException("4001", HttpStatus.NOT_FOUND, "Medical record not found");
-        }
-
+        Long recordId = parseRecordId(request == null ? null : request.getMedicalRecordId());
         hoSoBenhAnRepository.findById(recordId)
-                .orElseThrow(() -> new ApiException("4001", HttpStatus.NOT_FOUND, "Medical record not found"));
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Medical record not found"));
 
-        // Xác định ID bác sĩ chỉ định
-        Long currentDoctorId = resolveDoctorId(user, doctorIdHeader);
+        Long doctorId = resolveAuthenticatedId(user);
+        ensureDoctorAssigned(recordId, doctorId);
+        NhanVien doctor = nhanVienRepository.findById(doctorId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Doctor not found"));
 
-        // Kiểm tra phân công bác sĩ nếu hồ sơ đã có phiên khám được chỉ định bác sĩ
-        if (currentDoctorId != null && phienKhamRepository.existsByMaHoSo(recordId)) {
-            boolean assigned = phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, currentDoctorId);
-            if (!assigned) {
-                throw new ApiException("3105", HttpStatus.FORBIDDEN, "Doctor not assigned");
-            }
-        }
+        List<CreateLabRequestDto.LabRequestItemDto> requestItems = validateItems(request.getItems());
 
-        // Validate danh sách xét nghiệm
-        if (request.getItems() == null || request.getItems().isEmpty()) {
-            throw new ApiException("8101", HttpStatus.BAD_REQUEST, "Lab tests list cannot be empty");
-        }
-
-        for (CreateLabRequestDto.LabRequestItemDto itemDto : request.getItems()) {
-            if (itemDto.getTestName() == null || itemDto.getTestName().trim().isEmpty()) {
-                throw new ApiException("8102", HttpStatus.BAD_REQUEST, "Test name required");
-            }
-        }
-
-        // Lưu phiếu yêu cầu xét nghiệm
-        LabRequest labRequest = LabRequest.builder()
-                .medicalRecordId(recordId)
-                .requestedBy(currentDoctorId != null ? currentDoctorId : 1L)
-                .status("pending")
-                .note(request.getNote())
-                .createdAt(OffsetDateTime.now())
-                .updatedAt(OffsetDateTime.now())
+        PhieuYeuCauXetNghiem phieu = PhieuYeuCauXetNghiem.builder()
+                .maHoSo(recordId)
+                .bacSi(doctor)
+                .trangThai("PENDING")
+                .ghiChu(request.getNote())
+                .thoiDiemTao(OffsetDateTime.now())
+                .thoiDiemCapNhat(OffsetDateTime.now())
                 .build();
 
-        for (CreateLabRequestDto.LabRequestItemDto itemDto : request.getItems()) {
-            LabRequestItem item = LabRequestItem.builder()
-                    .testName(itemDto.getTestName().trim())
-                    .description(itemDto.getDescription())
-                    .createdAt(OffsetDateTime.now())
+        for (CreateLabRequestDto.LabRequestItemDto itemDto : requestItems) {
+            ChiTietPhieuXetNghiem chiTiet = ChiTietPhieuXetNghiem.builder()
+                    .tenXetNghiem(itemDto.getTestName().trim())
+                    .moTaYeuCau(itemDto.getDescription())
+                    .thoiDiemTao(OffsetDateTime.now())
                     .build();
-            labRequest.addItem(item);
+            phieu.themChiTiet(chiTiet);
         }
 
-        LabRequest saved = labRequestRepository.save(labRequest);
+        PhieuYeuCauXetNghiem saved = phieuYeuCauXetNghiemRepository.save(phieu);
 
-        // Map kết quả trả về
         List<CreateLabResponseDto.LabRequestItemData> itemDataList = new ArrayList<>();
-        for (LabRequestItem item : saved.getItems()) {
+        for (ChiTietPhieuXetNghiem chiTiet : saved.getDanhSachChiTiet()) {
             itemDataList.add(CreateLabResponseDto.LabRequestItemData.builder()
-                    .id(String.valueOf(item.getId()))
-                    .testName(item.getTestName())
-                    .description(item.getDescription())
+                    .id(String.valueOf(chiTiet.getMaChiTietXn()))
+                    .testName(chiTiet.getTenXetNghiem())
+                    .description(chiTiet.getMoTaYeuCau())
                     .build());
         }
 
         CreateLabResponseDto.LabRequestData data = CreateLabResponseDto.LabRequestData.builder()
-                .id(String.valueOf(saved.getId()))
-                .labRequestId(String.valueOf(saved.getId()))
-                .medicalRecordId(String.valueOf(saved.getMedicalRecordId()))
-                .requestedBy(String.valueOf(saved.getRequestedBy()))
-                .status(saved.getStatus())
-                .note(saved.getNote())
+                .id(String.valueOf(saved.getMaPhieuXetNghiem()))
+                .labRequestId(String.valueOf(saved.getMaPhieuXetNghiem()))
+                .medicalRecordId(String.valueOf(saved.getMaHoSo()))
+                .requestedBy(String.valueOf(saved.getBacSi().getMaNhanVien()))
+                .status(saved.getTrangThai())
+                .note(saved.getGhiChu())
                 .items(itemDataList)
-                .createdAt(saved.getCreatedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                .createdAt(saved.getThoiDiemTao().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                 .build();
 
         return CreateLabResponseDto.builder()
-                .code("1001")
-                .message("Tạo yêu cầu xét nghiệm thành công")
                 .data(data)
                 .build();
     }
 
     @Transactional(readOnly = true)
-    public LabResultsResponseDto getLabResults(
-            Long recordId,
-            Authentication user,
-            Long patientIdHeader
-    ) {
+    @PreAuthorize("hasAnyRole('doctor', 'patient')")
+    public LabResultsResponseDto getLabResults(Long recordId, Authentication user) {
         if (recordId == null || recordId <= 0) {
-            throw new ApiException("4001", HttpStatus.NOT_FOUND, "Medical record not found");
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_TYPE, "Medical record id must be a positive number");
         }
 
         HoSoBenhAn record = hoSoBenhAnRepository.findById(recordId)
-                .orElseThrow(() -> new ApiException("4001", HttpStatus.NOT_FOUND, "Medical record not found"));
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Medical record not found"));
 
-        // Kiểm tra quyền truy cập (RBAC): Nếu là bệnh nhân gọi API, chỉ xem được của chính mình
-        Long callerPatientId = resolvePatientId(user, patientIdHeader);
-        if (callerPatientId != null && record.getMaBenhNhan() != null) {
-            if (!record.getMaBenhNhan().equals(callerPatientId)) {
-                throw new ApiException("3106", HttpStatus.FORBIDDEN, "Cannot access another user's data");
+        Long callerId = resolveAuthenticatedId(user);
+        if (hasRole(user, "patient")) {
+            if (record.getMaBenhNhan() == null || !record.getMaBenhNhan().equals(callerId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED, "Cannot access another user's data");
             }
+        } else {
+            ensureDoctorAssigned(recordId, callerId);
         }
 
-        List<LabRequest> labRequests = labRequestRepository.findByMedicalRecordIdOrderByCreatedAtDesc(recordId);
+        List<PhieuYeuCauXetNghiem> requests =
+                phieuYeuCauXetNghiemRepository.findByMaHoSoOrderByThoiDiemTaoDesc(recordId);
 
         List<LabResultsResponseDto.LabRequestDetailData> requestDataList = new ArrayList<>();
-        for (LabRequest req : labRequests) {
+        for (PhieuYeuCauXetNghiem request : requests) {
             List<LabResultsResponseDto.LabResultItemDetailData> itemDetailList = new ArrayList<>();
-            for (LabRequestItem item : req.getItems()) {
-                LabResult res = item.getResult();
+            for (ChiTietPhieuXetNghiem chiTiet : request.getDanhSachChiTiet()) {
+                KetQuaXetNghiem ketQua = chiTiet.getKetQua();
                 itemDetailList.add(LabResultsResponseDto.LabResultItemDetailData.builder()
-                        .id(String.valueOf(item.getId()))
-                        .testName(item.getTestName())
-                        .resultId(res != null && res.getId() != null ? String.valueOf(res.getId()) : null)
-                        .resultValue(res != null ? res.getResultValue() : null)
-                        .concludedBy(res != null && res.getConcludedBy() != null ? String.valueOf(res.getConcludedBy()) : null)
-                        .resultNote(res != null ? res.getResultNote() : null)
+                        .id(String.valueOf(chiTiet.getMaChiTietXn()))
+                        .testName(chiTiet.getTenXetNghiem())
+                        .resultId(ketQua != null && ketQua.getMaKetQuaXn() != null
+                                ? String.valueOf(ketQua.getMaKetQuaXn()) : null)
+                        .resultValue(ketQua != null ? ketQua.getGiaTriKetQua() : null)
+                        .concludedBy(ketQua != null && ketQua.getBacSiKetLuan() != null
+                                ? String.valueOf(ketQua.getBacSiKetLuan().getMaNhanVien()) : null)
+                        .resultNote(ketQua != null ? ketQua.getGhiChuKetQua() : null)
                         .build());
             }
 
             requestDataList.add(LabResultsResponseDto.LabRequestDetailData.builder()
-                    .id(String.valueOf(req.getId()))
-                    .requestedBy(String.valueOf(req.getRequestedBy()))
-                    .status(req.getStatus())
-                    .note(req.getNote())
+                    .id(String.valueOf(request.getMaPhieuXetNghiem()))
+                    .requestedBy(String.valueOf(request.getBacSi().getMaNhanVien()))
+                    .status(request.getTrangThai())
+                    .note(request.getGhiChu())
                     .items(itemDetailList)
-                    .createdAt(req.getCreatedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                    .createdAt(request.getThoiDiemTao().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                     .build());
         }
 
         return LabResultsResponseDto.builder()
-                .code("1000")
-                .message("Thành công")
                 .data(requestDataList)
                 .build();
     }
 
-    private Long resolveDoctorId(Authentication user, Long doctorIdHeader) {
-        if (doctorIdHeader != null && doctorIdHeader > 0) {
-            return doctorIdHeader;
+    private Long parseRecordId(String medicalRecordId) {
+        if (isBlank(medicalRecordId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Medical record id is required");
         }
-        if (user != null && user.getName() != null) {
-            try {
-                return Long.parseLong(user.getName());
-            } catch (NumberFormatException ignored) {
-            }
+        try {
+            return Long.parseLong(medicalRecordId.trim());
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_TYPE, "Medical record id must be a number");
         }
-        return 1L;
     }
 
-    private Long resolvePatientId(Authentication user, Long patientIdHeader) {
-        if (patientIdHeader != null && patientIdHeader > 0) {
-            return patientIdHeader;
+    private Long resolveAuthenticatedId(Authentication user) {
+        if (user == null || isBlank(user.getName())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot identify user");
         }
-        if (user != null) {
-            boolean isPatient = user.getAuthorities().stream()
-                    .anyMatch(a -> "ROLE_PATIENT".equals(a.getAuthority()));
-            if (isPatient && user.getName() != null) {
-                try {
-                    return Long.parseLong(user.getName());
-                } catch (NumberFormatException ignored) {
-                }
+        try {
+            return Long.parseLong(user.getName());
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot identify user");
+        }
+    }
+
+    private boolean hasRole(Authentication user, String role) {
+        return user.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
+    }
+
+    private void ensureDoctorAssigned(Long recordId, Long doctorId) {
+        if (phienKhamRepository.existsByMaHoSo(recordId)
+                && !phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
+        }
+    }
+
+    private List<CreateLabRequestDto.LabRequestItemDto> validateItems(
+            List<CreateLabRequestDto.LabRequestItemDto> items) {
+        if (items == null || items.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Lab tests list cannot be empty");
+        }
+        for (CreateLabRequestDto.LabRequestItemDto item : items) {
+            if (item == null || isBlank(item.getTestName())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Test name required");
             }
         }
-        return null;
+        return items;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

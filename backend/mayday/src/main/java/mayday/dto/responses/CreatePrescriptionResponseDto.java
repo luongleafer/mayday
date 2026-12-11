@@ -14,8 +14,6 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class CreatePrescriptionResponseDto {
 
-    private String code;
-    private String message;
     private PrescriptionData data;
 
     @Getter

@@ -14,8 +14,6 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class CreateLabResponseDto {
 
-    private String code;
-    private String message;
     private LabRequestData data;
 
     @Getter

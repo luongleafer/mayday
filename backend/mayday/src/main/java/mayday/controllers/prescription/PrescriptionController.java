@@ -2,6 +2,7 @@ package mayday.controllers.prescription;
 
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreatePrescriptionRequestDto;
+import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreatePrescriptionResponseDto;
 import mayday.services.prescription.PrescriptionService;
 import org.springframework.http.HttpStatus;
@@ -18,12 +19,11 @@ public class PrescriptionController {
 
     // rx01: create_prescription
     @PostMapping({"", "/"})
-    public ResponseEntity<CreatePrescriptionResponseDto> createPrescription(
+    public ResponseEntity<ApiResponse<CreatePrescriptionResponseDto.PrescriptionData>> createPrescription(
             @RequestBody CreatePrescriptionRequestDto request,
-            Authentication user,
-            @RequestHeader(value = "X-Doctor-Id", required = false) Long doctorIdHeader
+            Authentication user
     ) {
-        CreatePrescriptionResponseDto response = prescriptionService.createPrescription(request, user, doctorIdHeader);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        CreatePrescriptionResponseDto response = prescriptionService.createPrescription(request, user);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response.getData()));
     }
 }

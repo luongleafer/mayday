@@ -1,8 +1,9 @@
-package mayday.entities.lab;
+package mayday.entities.xetnghiem;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+import mayday.entities.nguoi.NhanVien;
 
 import java.time.OffsetDateTime;
 
@@ -13,32 +14,33 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class LabResult {
+public class KetQuaXetNghiem {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ma_ket_qua_xn")
-    private Long id;
+    private Long maKetQuaXn;
 
     @JsonIgnore
-    @OneToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "ma_chi_tiet_xn", nullable = false)
-    private LabRequestItem labRequestItem;
+    private ChiTietPhieuXetNghiem chiTietPhieuXetNghiem;
 
     @Column(name = "gia_tri_ket_qua", columnDefinition = "text")
-    private String resultValue;
+    private String giaTriKetQua;
 
-    @Column(name = "bac_si_ket_luan")
-    private Long concludedBy;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bac_si_ket_luan")
+    private NhanVien bacSiKetLuan;
 
     @Column(name = "ghi_chu_ket_qua", columnDefinition = "text")
-    private String resultNote;
+    private String ghiChuKetQua;
 
     @Builder.Default
     @Column(name = "thoi_diem_tao", nullable = false, updatable = false)
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    private OffsetDateTime thoiDiemTao = OffsetDateTime.now();
 
     @Builder.Default
     @Column(name = "thoi_diem_cap_nhat", nullable = false)
-    private OffsetDateTime updatedAt = OffsetDateTime.now();
+    private OffsetDateTime thoiDiemCapNhat = OffsetDateTime.now();
 }
