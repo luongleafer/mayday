@@ -13,3 +13,20 @@
 @media(max-width:1000px){.uas7-patient-grid,.uas7-score-layout{grid-template-columns:1fr}.uas7-summary{grid-row:1}.uas7-summary .uas7-total{font-size:36px}}
 @media(max-width:700px){.uas7-page{padding:4px 0;gap:18px}.uas7-heading h1{font-size:23px}.uas7-heading-icon{display:none}.uas7-heading p:last-child{font-size:12px}.uas7-form,.uas7-start{padding:18px!important}.uas7-score-options{gap:8px}.uas7-score-options label>span{padding:12px 5px;font-size:21px}.uas7-lookup form>div{flex-direction:column}.uas7-history-metrics{grid-template-columns:1fr;gap:10px}.uas7-history-metrics .ss-card{display:flex;align-items:center;justify-content:space-between}.uas7-history-metrics strong{font-size:23px}.uas7-range{gap:12px}.uas7-range label{flex:1;min-width:0}.uas7-range input{width:100%}.uas7-state{padding:28px 18px!important}.uas7-page h2{font-size:16px}.uas7-form-actions{flex-wrap:wrap}.uas7-table-wrap th,.uas7-table-wrap td{padding:12px}.uas7-record-ref{gap:10px}}
 @media(prefers-reduced-motion:reduce){.uas7-page *{transition:none!important;animation:none!important}}
+/* Loading and confirmation follow the same quiet motion rhythm. */
+.uas7-page .uas7-loading{display:grid;justify-items:center;align-content:center;gap:16px!important;min-height:240px;text-align:center;color:var(--muted)}
+.uas7-loading-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#eaf3fc;animation:uas7-loading-breathe 1.6s ease-in-out infinite}
+.uas7-loading-copy{font-size:13px}
+.uas7-loading-lines{display:grid;gap:8px;width:min(250px,100%)}
+.uas7-loading-lines i{height:7px;border-radius:999px;background:#e7eef7;animation:uas7-loading-breathe 1.6s ease-in-out infinite}
+.uas7-loading-lines i:nth-child(2){width:82%;justify-self:center;animation-delay:.12s}
+.uas7-loading-lines i:nth-child(3){width:58%;justify-self:center;animation-delay:.24s}
+.uas7-submit-busy{display:inline-flex;align-items:center;gap:9px}
+.uas7-submit-busy::before{content:"";width:14px;height:14px;border:2px solid rgb(255 255 255 / 45%);border-top-color:white;border-radius:50%;animation:uas7-spin .7s linear infinite}
+.uas7-page .uas7-success{animation:uas7-confirm-in .32s cubic-bezier(.2,.8,.2,1) both}
+.uas7-success-mark{animation:uas7-check-in .42s cubic-bezier(.2,.8,.2,1) .08s both}
+@keyframes uas7-loading-breathe{50%{opacity:.48}}
+@keyframes uas7-spin{to{transform:rotate(360deg)}}
+@keyframes uas7-confirm-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes uas7-check-in{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.uas7-page .uas7-loading-icon,.uas7-page .uas7-loading-lines i,.uas7-page .uas7-submit-busy::before,.uas7-page .uas7-success,.uas7-page .uas7-success-mark{animation:none!important}}

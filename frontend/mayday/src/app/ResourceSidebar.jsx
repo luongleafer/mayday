@@ -45,7 +45,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session, 
           return <li key={group.id}>
             <button type="button" className="u040-it" title={group.label} aria-label={group.label}
               aria-current={active && (rail || !expanded) ? 'page' : undefined}
-              aria-expanded={!rail && expanded} aria-controls={listId}
+              aria-expanded={!rail && expanded} aria-controls={listId} data-open={expanded && !rail}
               onClick={() => {
                 if (rail) { setRail(false); setExpandedGroups((current) => new Set(current).add(group.id)); return }
                 setExpandedGroups((current) => {
@@ -56,9 +56,9 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session, 
                 })
               }}>
               <Icon name={group.icon} /><span className="u040-label" aria-hidden={rail}>{group.label}</span>
-              <span className="u040-group-arrow" aria-hidden="true">{expanded ? '⌄' : '›'}</span>
+              <span className="u040-group-arrow" aria-hidden="true">⌄</span>
             </button>
-            <ul id={listId} className="u040-nav u040-children" hidden={rail || !expanded}>
+            <ul id={listId} className="u040-nav u040-children" hidden={rail} data-open={expanded} aria-hidden={rail || !expanded} inert={rail || !expanded}>
               {group.items.map((link, index) => item(link, true, groupIndex + index + 1))}
             </ul>
           </li>

@@ -11,6 +11,10 @@ import { formatScoreDate, localToday, scorePayload, uas7Route } from './model.js
 import './uas7.css'
 import { Uas7Chart } from './Uas7Chart.jsx'
 
+function LoadingState({ message }) {
+  return <Card pad="large" className="uas7-loading" role="status" aria-label={message}><span className="uas7-loading-icon" aria-hidden="true"><Icon name="department-allergy" /></span><span className="uas7-loading-copy">{message}</span><span className="uas7-loading-lines" aria-hidden="true"><i /><i /><i /></span></Card>
+}
+
 function ErrorState({ error, onRetry }) {
   return <div className="uas7-state" role="alert"><Icon name="info" /><h2>Không thể tải dữ liệu</h2><p>{uas7Error(error)}</p><button className="button button-secondary" type="button" onClick={onRetry}>Thử lại</button></div>
 }
@@ -18,7 +22,7 @@ function ErrorState({ error, onRetry }) {
 function PatientJournal({ session, onExpired, create, api }) {
   const [version, setVersion] = useState(0)
   const request = useFacilityRequest(api.eligibility, { version, accessToken: session.accessToken, onExpired })
-  if (request.status === 'loading') return <div className="uas7-state" role="status">Đang kiểm tra điều kiện chấm điểm…</div>
+  if (request.status === 'loading') return <LoadingState message="Đang kiểm tra điều kiện chấm điểm…" />
   if (request.status === 'error') return <ErrorState error={request.error} onRetry={() => setVersion(v => v + 1)} />
   const eligible = request.data?.eligible === 'true' || request.data?.eligible === true
   if (!eligible) return <Card pad="large" className="uas7-state"><Icon name="lock" /><h2>Chưa thể ghi nhật ký</h2><p>Bạn cần có hồ sơ bệnh án đang hoạt động để chấm điểm. Vui lòng liên hệ cơ sở khám để được hỗ trợ.</p><button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Kiểm tra lại</button></Card>
@@ -54,14 +58,14 @@ function DailyScoreForm({ medicalRecordId, session, onExpired, api }) {
     } finally { locked.current = false; if (alive.current) setBusy(false) }
   }
   if (result) return <Card pad="large" className="uas7-state uas7-success" role="status"><span className="uas7-success-mark">✓</span><h2>Đã ghi nhận điểm hôm nay</h2><p>Ngày {formatScoreDate(result.score_date)} · Bệnh án #{result.medical_record_id}</p><strong className="uas7-total">{result.daily_score}<small> / 6 điểm trong ngày</small></strong><p>ISS7: {result.iss7} · HSS7: {result.hss7}</p><RouteLink className="button button-primary" to="/uas7">Về theo dõi UAS7</RouteLink></Card>
-  return <form className="uas7-score-layout" onSubmit={submit}><Card pad="large" className="uas7-form" gap={24}><div><p className="uas7-eyebrow">NHẬT KÝ HẰNG NGÀY</p><h2>Chấm điểm triệu chứng</h2><p className="uas7-muted">Chọn điểm theo hướng dẫn của bác sĩ.</p></div><label className="uas7-date">Ngày chấm điểm<input type="date" required value={values.date} disabled={busy} onChange={e => setValues({ ...values, date: e.target.value })} /></label>{[{ key: 'iss', title: 'Điểm ngứa', code: 'ISS7' }, { key: 'hss', title: 'Điểm sẩn phù', code: 'HSS7' }].map(field => <fieldset disabled={busy} key={field.key}><legend>{field.title} <span>{field.code}</span></legend><div className="uas7-score-options">{[0, 1, 2, 3].map(value => <label key={value}><input type="radio" name={field.key} value={value} required checked={values[field.key] === String(value)} onChange={e => setValues({ ...values, [field.key]: e.target.value })} /><span>{value}<small>điểm</small></span></label>)}</div></fieldset>)}{error && <p className="uas7-error" role="alert">{error}</p>}<div className="uas7-form-actions"><RouteLink to="/uas7">Quay lại</RouteLink><button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi điểm hôm nay'}</button></div></Card><Card pad="large" className="uas7-summary"><p className="uas7-eyebrow">TỔNG ĐIỂM TRONG NGÀY</p><strong className="uas7-total">{values.iss !== '' && values.hss !== '' ? Number(values.iss) + Number(values.hss) : '—'}<small> / 6</small></strong><p>ISS7 + HSS7</p><div className="uas7-record-ref">Bệnh án <b>#{medicalRecordId}</b></div><small>Mỗi ngày chỉ gửi một lần. Kiểm tra ngày và hai chỉ số trước khi gửi.</small></Card></form>
+  return <form className="uas7-score-layout" onSubmit={submit}><Card pad="large" className="uas7-form" gap={24}><div><p className="uas7-eyebrow">NHẬT KÝ HẰNG NGÀY</p><h2>Chấm điểm triệu chứng</h2><p className="uas7-muted">Chọn điểm theo hướng dẫn của bác sĩ.</p></div><label className="uas7-date">Ngày chấm điểm<input type="date" required value={values.date} disabled={busy} onChange={e => setValues({ ...values, date: e.target.value })} /></label>{[{ key: 'iss', title: 'Điểm ngứa', code: 'ISS7' }, { key: 'hss', title: 'Điểm sẩn phù', code: 'HSS7' }].map(field => <fieldset disabled={busy} key={field.key}><legend>{field.title} <span>{field.code}</span></legend><div className="uas7-score-options">{[0, 1, 2, 3].map(value => <label key={value}><input type="radio" name={field.key} value={value} required checked={values[field.key] === String(value)} onChange={e => setValues({ ...values, [field.key]: e.target.value })} /><span>{value}<small>điểm</small></span></label>)}</div></fieldset>)}{error && <p className="uas7-error" role="alert">{error}</p>}<div className="uas7-form-actions"><RouteLink to="/uas7">Quay lại</RouteLink><button className={"button button-primary" + (busy ? " uas7-submit-busy" : "")} type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Đang gửi…' : 'Gửi điểm hôm nay'}</button></div></Card><Card pad="large" className="uas7-summary"><p className="uas7-eyebrow">TỔNG ĐIỂM TRONG NGÀY</p><strong className="uas7-total">{values.iss !== '' && values.hss !== '' ? Number(values.iss) + Number(values.hss) : '—'}<small> / 6</small></strong><p>ISS7 + HSS7</p><div className="uas7-record-ref">Bệnh án <b>#{medicalRecordId}</b></div><small>Mỗi ngày chỉ gửi một lần. Kiểm tra ngày và hai chỉ số trước khi gửi.</small></Card></form>
 }
 
 function History({ patientId, session, onExpired, api }) {
   const [version, setVersion] = useState(0)
   const [range, setRange] = useState({ from: '', to: '' })
   const request = useFacilityRequest(api.history, { id: patientId, version, accessToken: session.accessToken, onExpired })
-  if (request.status === 'loading') return <div className="uas7-state" role="status">Đang tải nhật ký của bệnh nhân #{patientId}…</div>
+  if (request.status === 'loading') return <LoadingState message={`Đang tải nhật ký của bệnh nhân #${patientId}…`} />
   if (request.status === 'error') return <ErrorState error={request.error} onRetry={() => setVersion(v => v + 1)} />
   const rows = Array.isArray(request.data) ? request.data : []
   const filtered = rows.filter(row => (!range.from || row.score_date >= range.from) && (!range.to || row.score_date <= range.to)).sort((a, b) => b.score_date.localeCompare(a.score_date))
