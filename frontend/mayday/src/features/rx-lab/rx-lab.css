@@ -1,0 +1,509 @@
+.rxlab-page-body {
+  display: grid;
+  gap: 18px;
+}
+
+.rxlab-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rxlab-heading h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.25;
+}
+
+.rxlab-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.rxlab-record-stack,
+.rxlab-form-stack,
+.rxlab-success-stack,
+.rxlab-results-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rxlab-card {
+  background: #ffffff;
+  border: 1px solid #e5eaf1;
+  border-radius: 12px;
+  padding: 20px 23px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rxlab-selector-card {
+  padding: 16px 23px;
+}
+
+.rxlab-summary-card {
+  padding: 18px 23px;
+  gap: 16px;
+}
+
+.rxlab-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rxlab-summary-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #253449;
+}
+
+.rxlab-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rxlab-card-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #253449;
+}
+
+.rxlab-card-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.rxlab-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #253449;
+}
+
+.rxlab-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.rxlab-lookup-form {
+  margin: 0;
+}
+
+.rxlab-lookup-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rxlab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rxlab-field-label {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rxlab-input-sm,
+.rxlab-cell-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #e5eaf1;
+  background: #ffffff;
+  color: #253449;
+  font: inherit;
+}
+
+.rxlab-input-sm {
+  height: 36px;
+  border-radius: 7px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+.rxlab-cell-input {
+  height: 46px;
+  border-radius: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.rxlab-input-sm:focus,
+.rxlab-cell-input:focus {
+  outline: none;
+  border-color: #2c5ead;
+  box-shadow: 0 0 0 3px rgb(44 94 173 / 12%);
+}
+
+.rxlab-input-error {
+  border-color: #dc2626;
+}
+
+.rxlab-field-error,
+.rxlab-inline-error {
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rxlab-inline-warn {
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.rxlab-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .rxlab-meta-grid {
+    grid-template-columns: repeat(2, minmax(140px, 1fr));
+  }
+}
+
+.rxlab-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rxlab-meta-label {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rxlab-meta-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: #253449;
+}
+
+.rxlab-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rxlab-status-info {
+  background: #e3f4fe;
+  color: #247ca1;
+}
+
+.rxlab-status-ok {
+  background: #eaf7ef;
+  color: #167443;
+}
+
+.rxlab-status-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.rxlab-status-neutral {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.rxlab-banner {
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.rxlab-banner p {
+  margin: 4px 0 0;
+}
+
+.rxlab-banner-sub {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.rxlab-banner-success {
+  background: #eaf7ef;
+  color: #167443;
+}
+
+.rxlab-banner-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.rxlab-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rxlab-col-headers {
+  display: grid;
+  gap: 12px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.rxlab-col-grid-rx {
+  grid-template-columns: minmax(200px, 2.2fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(100px, 1fr) minmax(140px, 1.3fr) 36px;
+}
+
+.rxlab-col-grid-rx-view {
+  grid-template-columns: minmax(180px, 2fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(130px, 1.3fr);
+}
+
+.rxlab-col-grid-lab {
+  grid-template-columns: minmax(220px, 1.6fr) minmax(220px, 1.8fr) 36px;
+}
+
+.rxlab-col-grid-lab-view {
+  grid-template-columns: minmax(220px, 1.5fr) minmax(220px, 2fr);
+}
+
+.rxlab-col-grid-results {
+  grid-template-columns: minmax(200px, 2fr) minmax(120px, 1fr) minmax(120px, 1fr) minmax(180px, 1.5fr);
+}
+
+@media (max-width: 900px) {
+  .rxlab-col-headers {
+    display: none;
+  }
+  .rxlab-col-grid-rx,
+  .rxlab-col-grid-rx-view,
+  .rxlab-col-grid-lab,
+  .rxlab-col-grid-lab-view,
+  .rxlab-col-grid-results {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rxlab-rows-list,
+.rxlab-result-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rxlab-item-row {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e5eaf1;
+  border-radius: 8px;
+  padding: 8px 9px;
+}
+
+.rxlab-item-row-error {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.rxlab-cell-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rxlab-row-remove {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid #e5eaf1;
+  background: #ffffff;
+  color: #b91c1c;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rxlab-row-remove:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.rxlab-result-row {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e5eaf1;
+  border-radius: 8px;
+  min-height: 60px;
+  padding: 14px 13px;
+  font-size: 13px;
+  color: #253449;
+}
+
+.rxlab-res-name {
+  font-weight: 400;
+}
+
+.rxlab-res-value {
+  font-weight: 600;
+}
+
+.rxlab-res-note {
+  color: #64748b;
+}
+
+.rxlab-pending-text {
+  color: #64748b;
+  font-style: italic;
+}
+
+.rxlab-btn-primary,
+.rxlab-btn-outline,
+.rxlab-btn-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rxlab-btn-primary {
+  background: #2c5ead;
+  color: #ffffff;
+  border: none;
+}
+
+.rxlab-btn-primary:hover:not(:disabled) {
+  background: #224c90;
+}
+
+.rxlab-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.rxlab-btn-outline,
+.rxlab-btn-add {
+  background: #ffffff;
+  color: #2c5ead;
+  border: 1px solid #e5eaf1;
+}
+
+.rxlab-btn-outline:hover:not(:disabled),
+.rxlab-btn-add:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.rxlab-lookup-row .rxlab-lookup-btn {
+  min-height: 36px;
+  padding: 0 18px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.rxlab-submit-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rxlab-footer-note {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rxlab-actions-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rxlab-empty-box {
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+}
+
+.rxlab-empty-box p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.rxlab-request-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rxlab-request-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rxlab-request-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rxlab-group-title {
+  font-size: 14px;
+  color: #253449;
+}
+
+.rxlab-group-meta {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}

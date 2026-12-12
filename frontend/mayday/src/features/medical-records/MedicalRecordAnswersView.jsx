@@ -1,0 +1,404 @@
+import { useEffect, useState } from 'react'
+import { RouteLink } from '../../app/RouteLink.jsx'
+import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
+import {
+  buildTemplateQuestionMap,
+  canEditAnswers,
+  formatRecordCode,
+  getStatusMeta,
+  getTemplateDisplayName,
+  isPatientOnly,
+  normalizeAnswersResponse,
+} from './model/medicalRecords.js'
+
+export function MedicalRecordAnswersView({
+  session,
+  recordId,
+  scope,
+  onExpired,
+  api = medicalRecordsApi,
+}) {
+  const patientSelf = scope === 'patient' || isPatientOnly(session)
+  const [version, setVersion] = useState(0)
+  const [state, setState] = useState({
+    status: 'loading',
+    record: null,
+    summary: null,
+    rows: [],
+    error: null,
+  })
+  const [draftValues, setDraftValues] = useState({})
+  const [fillingEmpty, setFillingEmpty] = useState(false)
+  const [newQuestionId, setNewQuestionId] = useState('')
+  const [newAnswerText, setNewAnswerText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [banner, setBanner] = useState(null)
+  const [lockedByServer, setLockedByServer] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    Promise.all([
+      api.detail(recordId, { accessToken: session.accessToken, signal: controller.signal }),
+      api.summary(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
+      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => []),
+    ])
+      .then(async ([record, summary, rawAnswers]) => {
+        if (!active) return
+        const normalized = normalizeAnswersResponse(rawAnswers)
+
+        let templateMap = new Map()
+        if (record?.template_id) {
+          try {
+            const tpl = await api.getTemplateDetail(record.template_id, {
+              accessToken: session.accessToken,
+              signal: controller.signal,
+            })
+            templateMap = buildTemplateQuestionMap(tpl)
+          } catch {
+            // Template detail endpoint is optional; continue with answers returned by medrec08.
+          }
+        }
+        if (!active) return
+
+        const existingByQid = new Map(normalized.items.map((item) => [item.question_id, item]))
+        const mergedRows = []
+
+        // First include template questions (if template metadata is available)
+        for (const [qid, tplQ] of templateMap.entries()) {
+          const existing = existingByQid.get(qid)
+          mergedRows.push({
+            question_id: qid,
+            question_text: tplQ.question_text,
+            question_option_id: existing?.question_option_id ?? null,
+            options: tplQ.options,
+            answer_text: existing?.answer_text ?? '',
+          })
+          existingByQid.delete(qid)
+        }
+
+        // Then include any remaining existing answers returned by medrec08
+        for (const item of existingByQid.values()) {
+          mergedRows.push({
+            question_id: item.question_id,
+            question_text: item.question_text,
+            question_option_id: item.question_option_id ?? null,
+            options: [],
+            answer_text: item.answer_text ?? '',
+          })
+        }
+
+        const initialDraft = {}
+        for (const row of mergedRows) {
+          initialDraft[row.question_id] = row.answer_text
+        }
+
+        setDraftValues(initialDraft)
+        setState({
+          status: 'success',
+          record,
+          summary,
+          rows: mergedRows,
+          hasSavedAnswers: normalized.items.length > 0,
+          error: null,
+        })
+      })
+      .catch((error) => {
+        if (!active || error.name === 'AbortError') return
+        if (error.status === 401) {
+          onExpired?.(session.accessToken)
+          return
+        }
+        setState({ status: 'error', record: null, summary: null, rows: [], error })
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [recordId, version, session.accessToken, onExpired, api])
+
+  const recordCode = formatRecordCode(recordId)
+  const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
+  const detailPath = patientSelf ? `/my-medical-record/${recordId}` : `/medical-records/${recordId}`
+
+  function handleAddQuestionRow() {
+    const qid = newQuestionId.trim()
+    if (!qid) return
+    if (state.rows.some((r) => r.question_id === qid)) {
+      setDraftValues((current) => ({ ...current, [qid]: newAnswerText }))
+      setNewQuestionId('')
+      setNewAnswerText('')
+      return
+    }
+    const nextRow = {
+      question_id: qid,
+      question_text: qid,
+      question_option_id: null,
+      options: [],
+      answer_text: newAnswerText,
+    }
+    setState((current) => ({ ...current, rows: [...current.rows, nextRow] }))
+    setDraftValues((current) => ({ ...current, [qid]: newAnswerText }))
+    setNewQuestionId('')
+    setNewAnswerText('')
+  }
+
+  async function handleSave(event) {
+    event.preventDefault()
+    if (saving) return
+
+    const payload = state.rows
+      .map((row) => {
+        const text = String(draftValues[row.question_id] ?? '').trim()
+        const matchedOption = (row.options ?? []).find(
+          (opt) => String(opt.option_value) === text || String(opt.option_text) === text,
+        )
+        return {
+          question_id: row.question_id,
+          question_option_id: matchedOption?.id ?? row.question_option_id ?? null,
+          answer_text: text,
+          answer_value: null,
+        }
+      })
+      .filter((item) => item.question_id)
+
+    if (payload.length === 0) {
+      setBanner({ tone: 'error', text: 'Vui lòng nhập ít nhất một câu trả lời trước khi lưu.' })
+      return
+    }
+
+    setSaving(true)
+    setBanner(null)
+    try {
+      await api.updateAnswers(recordId, payload, { accessToken: session.accessToken })
+      setFillingEmpty(false)
+      setBanner({
+        tone: 'success',
+        text: 'Đã lưu câu trả lời. Mỗi câu hỏi đang hiển thị một câu trả lời hiện tại.',
+      })
+      setVersion((v) => v + 1)
+    } catch (error) {
+      if (error.status === 401) {
+        onExpired?.(session.accessToken)
+        return
+      }
+      if (String(error.code) === '4003') {
+        setLockedByServer(true)
+      }
+      setBanner({ tone: 'error', text: medicalRecordErrorMessage(error, { recordCode }) })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (state.status === 'loading') {
+    return (
+      <div className="mr-page page-motion">
+        <section className="mr-card mr-state-card" role="status">
+          <p>Đang tải phiếu trả lời cho bệnh án {recordCode}…</p>
+        </section>
+      </div>
+    )
+  }
+
+  if (state.status === 'error') {
+    const code = String(state.error?.code ?? '')
+    const isForbidden = code === '3106' || state.error?.status === 403
+    return (
+      <div className="mr-page page-motion">
+        <section className="mr-card mr-state-card" role="alert">
+          <h2>{isForbidden ? 'Bạn chỉ có thể xem hồ sơ của mình' : 'Không thể tải phiếu trả lời'}</h2>
+          <p>{medicalRecordErrorMessage(state.error, { recordCode })}</p>
+          <RouteLink className="button button-primary" to={listPath}>
+            {patientSelf ? 'Về bệnh án của tôi' : 'Về danh sách'}
+          </RouteLink>
+        </section>
+      </div>
+    )
+  }
+
+  const { record, summary, rows, hasSavedAnswers } = state
+  const status = String(record?.status ?? summary?.status ?? '').toLowerCase()
+  const statusMeta = getStatusMeta(status)
+  const patientName = summary?.patient_name
+    || record?.patient_name
+    || (record?.patient_id ? `Bệnh nhân #${record.patient_id}` : 'Bệnh nhân')
+  const doctorName = record?.assigned_doctor_name
+    || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
+
+  const editable = !lockedByServer && canEditAnswers(session, status)
+  const isCompleted = lockedByServer || status === 'completed'
+
+  let infoNotice = 'Phiếu trả lời đang ở chế độ chỉ đọc.'
+  if (isCompleted) {
+    infoNotice = 'Bệnh án đã chốt. Phiếu trả lời ở chế độ chỉ đọc.'
+  } else if (patientSelf && editable) {
+    infoNotice = 'Bạn có thể cập nhật phiếu của mình trước khi bác sĩ tiếp nhận.'
+  } else if (!patientSelf && editable) {
+    infoNotice = 'Bác sĩ phụ trách có thể cập nhật phiếu trong khi khám.'
+  } else if (!patientSelf && status === 'pending') {
+    infoNotice = 'Bệnh án đang chờ tiếp nhận. Tiếp nhận bệnh án để chỉnh sửa phiếu trong khi khám.'
+  }
+
+  const showEmptyPrompt = !hasSavedAnswers && !fillingEmpty && rows.length === 0
+
+  return (
+    <div className="mr-page page-motion">
+      <nav className="breadcrumb" aria-label="Đường dẫn">
+        <span>{patientSelf ? 'Hồ sơ của tôi' : 'Bệnh nhân & bệnh án'}</span>
+        <span aria-hidden="true">›</span>
+        <RouteLink to={listPath}>{patientSelf ? 'Bệnh án của tôi' : 'Bệnh án'}</RouteLink>
+        <span aria-hidden="true">›</span>
+        <strong>Phiếu trả lời</strong>
+      </nav>
+
+      <header className="mr-heading">
+        <div>
+          <h1>Phiếu trả lời</h1>
+          <p>
+            {[patientName, recordCode, statusMeta.label, status === 'in_progress' ? doctorName : '']
+              .filter(Boolean)
+              .join(' • ')}
+          </p>
+        </div>
+      </header>
+
+      {banner ? (
+        <div className={`mr-banner mr-banner-${banner.tone || 'info'}`} role={banner.tone === 'error' ? 'alert' : 'status'}>
+          <span>{banner.text}</span>
+          <button
+            className="mr-banner-close"
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setBanner(null)}
+          >
+            ×
+          </button>
+        </div>
+      ) : (
+        <div className="mr-banner mr-banner-info">
+          {infoNotice}
+        </div>
+      )}
+
+      {showEmptyPrompt ? (
+        <section className="mr-card mr-state-card">
+          <h2>Chưa có câu trả lời</h2>
+          <p>Bạn chưa điền phiếu của bệnh án {recordCode}.</p>
+          <div className="mr-empty-actions">
+            {editable && (
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={() => setFillingEmpty(true)}
+              >
+                Điền phiếu
+              </button>
+            )}
+            <RouteLink className="button button-secondary" to={detailPath}>
+              Về chi tiết
+            </RouteLink>
+          </div>
+        </section>
+      ) : (
+        <form onSubmit={handleSave}>
+          <section className="mr-card mr-answers-card">
+            <h2>{getTemplateDisplayName(record?.template_id)}</h2>
+
+            {rows.length > 0 ? (
+              <div className="mr-answers-list">
+                {rows.map((row, index) => (
+                  <div key={row.question_id} className="mr-answer-field">
+                    <label htmlFor={`answer-${row.question_id}`}>
+                      {index + 1}. {row.question_text}
+                    </label>
+                    {editable ? (
+                      row.options && row.options.length > 0 ? (
+                        <select
+                          id={`answer-${row.question_id}`}
+                          className="text-input"
+                          value={draftValues[row.question_id] ?? ''}
+                          disabled={saving}
+                          onChange={(event) =>
+                            setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
+                          }
+                        >
+                          <option value="">Chọn câu trả lời</option>
+                          {row.options.map((opt) => (
+                            <option key={opt.id ?? opt.option_value} value={opt.option_value}>
+                              {opt.option_text}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={`answer-${row.question_id}`}
+                          className="text-input"
+                          type="text"
+                          placeholder="Nhập câu trả lời…"
+                          value={draftValues[row.question_id] ?? ''}
+                          disabled={saving}
+                          onChange={(event) =>
+                            setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
+                          }
+                        />
+                      )
+                    ) : (
+                      <div className="mr-answer-box">
+                        {draftValues[row.question_id] || '—'}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mr-muted">Chưa có câu hỏi nào trong phiếu. Bạn có thể thêm câu trả lời theo mã câu hỏi bên dưới.</p>
+            )}
+
+            {editable && (
+              <div className="mr-add-answer-row">
+                <input
+                  className="text-input"
+                  type="text"
+                  placeholder="Mã câu hỏi (VD: duration_weeks)"
+                  value={newQuestionId}
+                  disabled={saving}
+                  onChange={(event) => setNewQuestionId(event.target.value)}
+                />
+                <input
+                  className="text-input"
+                  type="text"
+                  placeholder="Nội dung câu trả lời"
+                  value={newAnswerText}
+                  disabled={saving}
+                  onChange={(event) => setNewAnswerText(event.target.value)}
+                />
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={saving || !newQuestionId.trim()}
+                  onClick={handleAddQuestionRow}
+                >
+                  Thêm mục
+                </button>
+              </div>
+            )}
+          </section>
+
+          <div className="mr-form-actions">
+            <RouteLink className="button button-secondary" to={detailPath}>
+              Về chi tiết
+            </RouteLink>
+            {editable && (
+              <button className="button button-primary" type="submit" disabled={saving}>
+                {saving ? 'Đang lưu…' : 'Lưu câu trả lời'}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}

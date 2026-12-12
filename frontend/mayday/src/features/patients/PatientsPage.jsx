@@ -1,0 +1,409 @@
+import { useEffect, useState } from 'react'
+import { AppShell } from '../../app/AppShell.jsx'
+import { RouteLink } from '../../app/RouteLink.jsx'
+import { navigate } from '../../app/navigation.js'
+import { canAccess, getHomePath } from '../../app/permissions.js'
+import { patientErrorMessage, patientsApi } from './api/patients.js'
+import { CreatePatientModal } from './components/CreatePatientModal.jsx'
+import { formatPhoneDisplay, paginationBounds } from './model/patients.js'
+import './patients.css'
+
+const PAGE_LIMIT = 10
+
+export function PatientsPage({ session, sections, onSignOut, onExpired = () => {}, api = patientsApi }) {
+  const allowed = canAccess(session, 'patients:view')
+  const homePath = getHomePath(session, sections) || '/dashboard'
+
+  const [keywordInput, setKeywordInput] = useState('')
+  const [appliedKeyword, setAppliedKeyword] = useState('')
+  const [genderFilter, setGenderFilter] = useState('')
+  const [minYearFilter, setMinYearFilter] = useState('')
+  const [maxYearFilter, setMaxYearFilter] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+  const [page, setPage] = useState(1)
+  const [version, setVersion] = useState(0)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [state, setState] = useState({ status: 'loading', items: [], totalRecords: 0, error: null })
+
+  useEffect(() => {
+    if (!allowed) return
+    const controller = new AbortController()
+    let active = true
+
+    api.search(
+      {
+        keyword: appliedKeyword,
+        gender: genderFilter,
+        minYear: minYearFilter,
+        maxYear: maxYearFilter,
+        page,
+        limit: PAGE_LIMIT,
+      },
+      { accessToken: session.accessToken, signal: controller.signal },
+    )
+      .then(({ items, totalRecords }) => {
+        if (!active) return
+        setState({ status: 'success', items, totalRecords, error: null })
+      })
+      .catch((error) => {
+        if (!active || error.name === 'AbortError') return
+        if (error.status === 401) {
+          onExpired(session.accessToken)
+          return
+        }
+        setState({ status: 'error', items: [], totalRecords: 0, error })
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, page, version, session.accessToken, onExpired, api])
+
+  const forbiddenByServer = state.status === 'error' && (String(state.error?.code) === '3103' || state.error?.status === 403)
+
+  function handleSearchSubmit(event) {
+    event.preventDefault()
+    setState((current) => ({ ...current, status: 'loading', error: null }))
+    setPage(1)
+    setAppliedKeyword(keywordInput.trim())
+  }
+
+  function handleClearKeyword() {
+    setKeywordInput('')
+    setGenderFilter('')
+    setMinYearFilter('')
+    setMaxYearFilter('')
+    setState((current) => ({ ...current, status: 'loading', error: null }))
+    setPage(1)
+    setAppliedKeyword('')
+  }
+
+  function handleLookupExisting(phone) {
+    setCreateOpen(false)
+    setKeywordInput(phone)
+    setState((current) => ({ ...current, status: 'loading', error: null }))
+    setPage(1)
+    setAppliedKeyword(phone)
+  }
+
+  function goToCreateRecord(patient) {
+    setCreateOpen(false)
+    navigate(`/patients/${patient.user_id}/medical-records/new`, { patient })
+  }
+
+  function goToHistory(patient) {
+    navigate(`/medical-history/${patient.user_id}`, { patient })
+  }
+
+  if (!allowed || forbiddenByServer) {
+    return (
+      <AppShell sections={sections} activeSectionId="patients" session={session} onSignOut={onSignOut}>
+        <div className="patients-page page-motion">
+          <nav className="breadcrumb" aria-label="Đường dẫn">
+            <span>Bệnh nhân</span>
+          </nav>
+          <header className="patients-heading">
+            <div>
+              <h1>Bệnh nhân</h1>
+              <p>Chức năng hiện không khả dụng với vai trò của bạn.</p>
+            </div>
+          </header>
+
+          <section className="patients-empty-card" aria-labelledby="patients-denied-title">
+            <h2 id="patients-denied-title">Bạn không có quyền tra cứu bệnh nhân</h2>
+            <p>Vui lòng quay lại trang được cấp quyền hoặc liên hệ người quản trị.</p>
+            <RouteLink className="button button-primary" to={homePath}>
+              Về trang được cấp quyền
+            </RouteLink>
+          </section>
+        </div>
+      </AppShell>
+    )
+  }
+
+  const bounds = paginationBounds(page, PAGE_LIMIT, state.totalRecords, state.items.length)
+  const hasFilters = Boolean(appliedKeyword || genderFilter || minYearFilter || maxYearFilter)
+
+  return (
+    <AppShell sections={sections} activeSectionId="patients" session={session} onSignOut={onSignOut}>
+      <div className="patients-page page-motion">
+        <nav className="breadcrumb" aria-label="Đường dẫn">
+          <span>Bệnh nhân &amp; bệnh án</span>
+          <span aria-hidden="true">›</span>
+          <strong>Bệnh nhân</strong>
+        </nav>
+
+        <header className="patients-heading">
+          <div>
+            <h1>Bệnh nhân</h1>
+            <p>Tra cứu bệnh nhân và bắt đầu hồ sơ khám mới.</p>
+          </div>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={() => setCreateOpen(true)}
+          >
+            Thêm bệnh nhân
+          </button>
+        </header>
+
+        <section className="patients-search-card" aria-label="Tìm kiếm bệnh nhân">
+          <form onSubmit={handleSearchSubmit}>
+            <label className="patients-search-label" htmlFor="patients-keyword">
+              Tên hoặc số điện thoại
+            </label>
+            <div className="patients-search-row">
+              <input
+                id="patients-keyword"
+                className="text-input patients-search-input"
+                type="search"
+                placeholder="Nhập tên hoặc số điện thoại bệnh nhân"
+                value={keywordInput}
+                onChange={(event) => setKeywordInput(event.target.value)}
+              />
+              <button className="button button-primary" type="submit">
+                Tìm kiếm
+              </button>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={handleClearKeyword}
+                disabled={!keywordInput && !hasFilters}
+              >
+                Xóa từ khóa
+              </button>
+            </div>
+
+            <div className="patients-filter-toggle">
+              <button
+                type="button"
+                className="patient-inline-link"
+                onClick={() => setShowFilters((open) => !open)}
+              >
+                {showFilters ? 'Ẩn bộ lọc nâng cao' : 'Bộ lọc nâng cao (giới tính, năm sinh)'}
+              </button>
+            </div>
+
+            {showFilters && (
+              <div className="patients-advanced-filters">
+                <div className="field">
+                  <label htmlFor="patients-gender-filter">Giới tính</label>
+                  <select
+                    id="patients-gender-filter"
+                    className="text-input"
+                    value={genderFilter}
+                    onChange={(event) => {
+                      setState((current) => ({ ...current, status: 'loading', error: null }))
+                      setPage(1)
+                      setGenderFilter(event.target.value)
+                    }}
+                  >
+                    <option value="">Tất cả</option>
+                    <option value="Nam">Nam</option>
+                    <option value="Nu">Nữ</option>
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="patients-min-year">Năm sinh từ</label>
+                  <input
+                    id="patients-min-year"
+                    className="text-input"
+                    type="number"
+                    min="1900"
+                    max="2100"
+                    placeholder="VD: 1980"
+                    value={minYearFilter}
+                    onChange={(event) => {
+                      setState((current) => ({ ...current, status: 'loading', error: null }))
+                      setPage(1)
+                      setMinYearFilter(event.target.value)
+                    }}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="patients-max-year">Đến năm</label>
+                  <input
+                    id="patients-max-year"
+                    className="text-input"
+                    type="number"
+                    min="1900"
+                    max="2100"
+                    placeholder="VD: 2010"
+                    value={maxYearFilter}
+                    onChange={(event) => {
+                      setState((current) => ({ ...current, status: 'loading', error: null }))
+                      setPage(1)
+                      setMaxYearFilter(event.target.value)
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </form>
+        </section>
+
+        {state.status === 'loading' && (
+          <section className="patients-table-card patients-state-box" role="status">
+            <p>Đang tải danh sách bệnh nhân…</p>
+          </section>
+        )}
+
+        {state.status === 'error' && !forbiddenByServer && (
+          <section className="patients-empty-card" role="alert">
+            <h2>Không thể tải danh sách bệnh nhân</h2>
+            <p>{patientErrorMessage(state.error)}</p>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => {
+                setState((current) => ({ ...current, status: 'loading', error: null }))
+                setVersion((v) => v + 1)
+              }}
+            >
+              Thử lại
+            </button>
+          </section>
+        )}
+
+        {state.status === 'success' && state.items.length === 0 && (
+          <section className="patients-empty-card">
+            <h2>{hasFilters ? 'Không tìm thấy bệnh nhân phù hợp' : 'Chưa có bệnh nhân trong hệ thống'}</h2>
+            <p>
+              {hasFilters
+                ? 'Hãy thử thay đổi từ khóa tìm kiếm hoặc thêm hồ sơ bệnh nhân mới.'
+                : 'Bắt đầu bằng cách thêm bệnh nhân mới để tạo hồ sơ khám.'}
+            </p>
+            <div className="patients-empty-actions">
+              {hasFilters && (
+                <button className="button button-secondary" type="button" onClick={handleClearKeyword}>
+                  Xóa bộ lọc
+                </button>
+              )}
+              <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
+                Thêm bệnh nhân
+              </button>
+            </div>
+          </section>
+        )}
+
+        {state.status === 'success' && state.items.length > 0 && (
+          <section className="patients-table-card" aria-label="Danh sách bệnh nhân">
+            <div className="patients-table-wrap">
+              <table className="patients-table">
+                <thead>
+                  <tr>
+                    <th>HỌ TÊN</th>
+                    <th>SỐ ĐIỆN THOẠI</th>
+                    <th>THAO TÁC</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.items.map((patient) => (
+                    <tr key={patient.user_id}>
+                      <td>
+                        <button
+                          className="patients-name-link"
+                          type="button"
+                          onClick={() => goToHistory(patient)}
+                        >
+                          {patient.full_name || `Bệnh nhân #${patient.user_id}`}
+                        </button>
+                      </td>
+                      <td className="patients-phone-cell">{formatPhoneDisplay(patient.phone)}</td>
+                      <td className="patients-actions-cell">
+                        <button
+                          className="patients-row-action"
+                          type="button"
+                          onClick={() => goToCreateRecord(patient)}
+                        >
+                          Tạo bệnh án
+                        </button>
+                        <button
+                          className="patients-row-action"
+                          type="button"
+                          onClick={() => goToHistory(patient)}
+                        >
+                          Xem lịch sử
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <footer className="patients-table-footer">
+              <span className="patients-pagination-summary">
+                Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} bệnh nhân
+              </span>
+              <div className="patients-pagination-controls">
+                <button
+                  className="button button-secondary patients-page-btn"
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => {
+                    setState((current) => ({ ...current, status: 'loading', error: null }))
+                    setPage((current) => Math.max(1, current - 1))
+                  }}
+                >
+                  Trang trước
+                </button>
+                <div className="patients-page-numbers">
+                  {Array.from({ length: bounds.totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                    <button
+                      key={pageNum}
+                      className={`button patients-page-num ${pageNum === page ? 'button-primary' : 'button-secondary'}`}
+                      type="button"
+                      aria-current={pageNum === page ? 'page' : undefined}
+                      onClick={() => {
+                        if (pageNum === page) return
+                        setState((current) => ({ ...current, status: 'loading', error: null }))
+                        setPage(pageNum)
+                      }}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="button button-secondary patients-page-btn"
+                  type="button"
+                  disabled={page >= bounds.totalPages}
+                  onClick={() => {
+                    setState((current) => ({ ...current, status: 'loading', error: null }))
+                    setPage((current) => Math.min(bounds.totalPages, current + 1))
+                  }}
+                >
+                  Trang sau
+                </button>
+              </div>
+            </footer>
+          </section>
+        )}
+
+        {createOpen && (
+          <CreatePatientModal
+            accessToken={session.accessToken}
+            onExpired={onExpired}
+            onDismiss={() => setCreateOpen(false)}
+            onCreated={() => {
+              const nextTotalPages = Math.max(1, Math.ceil((state.totalRecords + 1) / PAGE_LIMIT))
+              if (nextTotalPages > bounds.totalPages) {
+                setState((current) => ({ ...current, status: 'loading', error: null }))
+                setPage(nextTotalPages)
+              } else {
+                setVersion((v) => v + 1)
+              }
+            }}
+            onLookupExisting={handleLookupExisting}
+            onStartMedicalRecord={goToCreateRecord}
+            api={api}
+          />
+        )}
+      </div>
+    </AppShell>
+  )
+}

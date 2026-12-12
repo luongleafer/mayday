@@ -14,6 +14,11 @@ import { createCatalog } from './model/rows.js'
 import { facilitySections, getFacilityRoute } from './model/sections.js'
 import { DashboardHome } from '../dashboard/DashboardHome.jsx'
 import { Uas7Page } from '../uas7/Uas7Page.jsx'
+import { PatientsPage } from '../patients/PatientsPage.jsx'
+import { MedicalRecordsPage } from '../medical-records/MedicalRecordsPage.jsx'
+import { parseMedicalRecordRoute } from '../medical-records/model/medicalRecords.js'
+import { RxLabPage } from '../rx-lab/RxLabPage.jsx'
+import { parseRxLabRoute } from '../rx-lab/model/rxLab.js'
 import './facilities.css'
 
 const emptyCatalog = createCatalog([], [], [])
@@ -39,6 +44,9 @@ export function FacilityWorkspace(props) {
   }, [pathname, home])
   if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} onExpired={props.onExpired} />
   if (/^\/uas7(?:\/.*)?$/.test(pathname) && canAccess(session, 'uas7:view')) return <Uas7Page {...props} sections={facilitySections} />
+  if (/^\/patients\/?$/.test(pathname)) return <PatientsPage {...props} sections={facilitySections} />
+  if (parseMedicalRecordRoute(pathname)) return <MedicalRecordsPage {...props} sections={facilitySections} />
+  if (parseRxLabRoute(pathname)) return <RxLabPage {...props} sections={facilitySections} />
   if (section && allowed) return <FacilityContent {...props} />
   return <AppShell sections={facilitySections} session={session} onSignOut={onSignOut}>
     <section className="access-state" aria-labelledby="access-title">

@@ -136,7 +136,8 @@
   letter-spacing: -2px;
 }
 .login-control input::placeholder { color: var(--muted); opacity: 1; }
-.login-control input[name=password] { padding-right: 70px; }
+.login-control input[name=password],
+.login-control input[name=confirm_password] { padding-right: 70px; }
 .login-control select { appearance: none; padding-right: 75px; cursor: pointer; }
 .login-chevron { position: absolute; right: 36px; width: 25px; height: 22px; object-fit: contain; pointer-events: none; }
 .login-password-toggle {
@@ -155,8 +156,15 @@
 .login-password-toggle svg { display: block; width: 22px; height: 22px; }
 .login-password-toggle:not(:disabled):hover { background: #2c5ead12; }
 .login-password-toggle:disabled { cursor: wait; opacity: .55; }
+.login-welcome-switch {
+  margin: 44px auto 0;
+  background: white;
+  color: var(--login-primary);
+}
+.login-notice { margin-bottom: 20px; }
 .login-forgot { margin: 44px auto 0; }
 .login-submit { margin: 72px auto 0; background: var(--login-primary); color: white; }
+.login-submit-register { margin-top: 40px; }
 .login-error { margin-top: 20px; }
 .login-page :focus-visible { outline: 3px solid var(--secondary, #1591dc); outline-offset: 4px; }
 .login-welcome :focus-visible { outline-color: white; }
