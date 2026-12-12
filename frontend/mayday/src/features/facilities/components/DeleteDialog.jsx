@@ -99,8 +99,8 @@ export function DeleteDialog({ section, record, catalog, accessToken, onExpired,
         <>
           <button className="button button-quiet" type="button" onClick={close}
             disabled={submission.busy || closing} data-initial-focus>Hủy</button>
-          <button className="button button-danger" type="button" onClick={remove} disabled={submission.busy || closing}>
-            <Icon name={buttonIcon[section.id]} /> {submission.busy ? 'Đang xóa…' : 'Xóa ' + label}
+          <button className={"button button-danger" + (submission.busy ? " facility-action-busy" : "")} type="button" onClick={remove} disabled={submission.busy || closing} aria-busy={submission.busy}>
+            {!submission.busy && <Icon name={buttonIcon[section.id]} />} {submission.busy ? 'Đang xóa…' : 'Xóa ' + label}
           </button>
         </>
       )}>

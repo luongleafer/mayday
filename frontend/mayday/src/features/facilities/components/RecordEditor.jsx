@@ -217,9 +217,9 @@ export function RecordEditor({ action, section, catalog, catalogRequest, accessT
       footer={(close, closing) => (
         <>
           <button className="button button-quiet" type="button" onClick={close} disabled={submission.busy || closing}>Hủy</button>
-          <button className="button button-primary" type="submit" form={formId}
+          <button className={"button button-primary" + (submission.busy ? " facility-action-busy" : "")} type="submit" form={formId} aria-busy={submission.busy}
             disabled={Boolean(neededRequest || missingParents || submission.busy || closing)}>
-            {!isBranch && <Icon name={edit ? 'save' : isDepartment ? 'check-white' : 'room-add'} />}
+            {!isBranch && !submission.busy && <Icon name={edit ? 'save' : isDepartment ? 'check-white' : 'room-add'} />}
             {submission.busy ? 'Đang lưu…' : edit ? 'Lưu thay đổi' : 'Thêm ' + label}
           </button>
         </>
