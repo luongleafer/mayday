@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getVisibleResourceGroups } from '../../app/permissions.js'
+import { getRoleLabel } from '../auth/session.js'
 import { Icon } from '../../shared/ui/Icon.jsx'
 import { Card } from '../../shared/stageshow/parts/Card'
 import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
@@ -25,7 +26,7 @@ export function DashboardHome({ sections, session, onSignOut, onExpired = noop, 
   return <AppShell sections={sections} session={session} onSignOut={onSignOut}>
     <div className="dashboard-page" aria-labelledby="dashboard-title">
       <div className="overview-breadcrumb">Không gian làm việc <span>/</span> <b>Tổng quan</b></div>
-      <header className="overview-intro"><div><p className="overview-kicker">DRMAYDAY · KHÔNG GIAN LÀM VIỆC</p><h1 id="dashboard-title">Chào {firstName(session)}, một ngày tốt lành.</h1><p>{admin ? 'Nắm bắt quy mô bệnh nhân, hồ sơ và cơ sở y tế của bạn.' : 'Chọn chức năng để tiếp tục công việc và theo dõi điều trị.'}</p></div><span className="overview-role">{admin ? 'Quản trị viên' : 'Tài khoản của bạn'}</span></header>
+      <header className="overview-intro"><div><p className="overview-kicker">DRMAYDAY · KHÔNG GIAN LÀM VIỆC</p><h1 id="dashboard-title">Chào {firstName(session)}, một ngày tốt lành.</h1><p>{admin ? 'Nắm bắt quy mô bệnh nhân, hồ sơ và cơ sở y tế của bạn.' : 'Chọn chức năng để tiếp tục công việc và theo dõi điều trị.'}</p></div><span className="overview-role">{getRoleLabel(session)}</span></header>
       <section className="overview-shortcuts" aria-labelledby="overview-modules-title"><h2 id="overview-modules-title">Truy cập nhanh</h2><div className="overview-shortcut-list">{groups.map(group => <RouteLink key={group.id} to={group.items[0].path} title={group.items.map(item => item.label).join(" · ")}><Icon name={group.icon} /><span>{group.label}</span><span aria-hidden="true">→</span></RouteLink>)}</div></section>
       {admin && <section aria-labelledby="overview-stats-title"><div className="overview-section-title"><div><h2 id="overview-stats-title">Thống kê hệ thống</h2><p>{preview ? 'Dữ liệu minh họa cho bản thiết kế' : 'Số lượng hiện có trong hệ thống'}</p></div><button className="overview-refresh" type="button" disabled={loading} onClick={() => setVersion(v => v + 1)}>{loading ? 'Đang tải…' : 'Làm mới số liệu'}</button></div>
         <div className="overview-metrics" aria-busy={loading}>{dashboardStats.map(item => {

@@ -19,9 +19,13 @@ export function usePathname() {
   return useSyncExternalStore(subscribe, pathname)
 }
 
-export function navigate(to) {
-  if (to === pathname()) return
-  window.history.pushState(null, '', to)
+export function navigate(to, state = null) {
+  if (to === pathname() && state === null) return
+  window.history.pushState(state, '', to)
   window.scrollTo(0, 0)
   window.dispatchEvent(new Event(routeEvent))
+}
+
+export function getRouteState() {
+  return window.history.state && typeof window.history.state === 'object' ? window.history.state : null
 }

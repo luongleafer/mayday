@@ -10,7 +10,13 @@ const grants = {
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
   ],
-  patient: ['dashboard:view', 'my-medical-record:view', 'uas7:view', 'uas7:create'],
+  receptionist: [
+    'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
+  ],
+  patient: [
+    'dashboard:view', 'my-medical-record:view', 'my-history:view',
+    'uas7:view', 'uas7:create', 'lab-results:view',
+  ],
 }
 
 export function canAccess(session, permission) {
@@ -31,6 +37,7 @@ export const resourceGroups = [
       { id: 'medical-records', path: '/medical-records', label: 'Hồ sơ bệnh án', icon: 'nav-records' },
       { id: 'medical-history', path: '/medical-history', label: 'Lịch sử khám', icon: 'nav-history' },
       { id: 'my-medical-record', path: '/my-medical-record', label: 'Bệnh án của tôi', icon: 'nav-records' },
+      { id: 'my-history', path: '/my-history', label: 'Lịch sử của tôi', icon: 'nav-history' },
     ],
   },
   {
@@ -74,8 +81,10 @@ export function getResourceItems(sections = []) {
 }
 
 export function getVisibleResourceGroups(session, sections = []) {
+  const patientOnly = (session.roles ?? []).includes('patient') && !(session.roles ?? []).some((r) => ['admin', 'doctor', 'receptionist'].includes(r))
   return resourceGroups.map((group) => ({
     ...group,
+    label: group.id === 'patients-records' && patientOnly ? 'Hồ sơ của tôi' : group.label,
     items: (group.facility ? sections : group.items)
       .filter((item) => canAccess(session, item.id + ':view')),
   })).filter((group) => group.items.length > 0)

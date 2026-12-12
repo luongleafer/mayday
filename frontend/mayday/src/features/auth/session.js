@@ -19,7 +19,18 @@ export function sessionFromToken(accessToken, user) {
   const claims = readClaims(accessToken)
   const values = [claims?.scope, claims?.roles].flatMap((value) => Array.isArray(value) ? value : String(value ?? '').split(/\s+/))
   const roles = [...new Set(values.map((role) => String(role).replace(/^ROLE_/i, '').toLowerCase()).filter(Boolean))]
-  return { accessToken, user, roles, isAdmin: roles.includes('admin') }
+  const rawUserId = user?.user_id ?? user?.id ?? claims?.user_id ?? claims?.sub ?? null
+  const userId = rawUserId !== null && rawUserId !== undefined && String(rawUserId).trim() !== '' ? String(rawUserId).trim() : null
+  return { accessToken, user, userId, roles, isAdmin: roles.includes('admin') }
+}
+
+export function getRoleLabel(session) {
+  const roles = session?.roles ?? []
+  if (roles.includes('admin')) return 'Quản trị viên'
+  if (roles.includes('doctor')) return 'Bác sĩ'
+  if (roles.includes('receptionist')) return 'Lễ tân'
+  if (roles.includes('patient')) return 'Bệnh nhân'
+  return 'Tài khoản'
 }
 
 export function restoreSession() {

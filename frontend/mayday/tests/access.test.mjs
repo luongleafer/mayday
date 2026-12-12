@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canAccess } from '../src/app/permissions.js'
+import { signIn, signUp } from '../src/features/auth/api.js'
 import { restoreSession, saveSession, sessionFromToken } from '../src/features/auth/session.js'
 import { getFacilityRoute } from '../src/features/facilities/model/sections.js'
 

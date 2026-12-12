@@ -159,6 +159,7 @@
 @media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}
 /* Compact rail: give the logo and toggle separate slots, and center selected icons. */
 .u040:not(.is-wide) .u040-top{padding-right:0}
+.u040 .u040-top-expand{border:0;background:transparent;padding:0;width:100%;cursor:pointer}
 .u040:not(.is-wide) .u040-logo{width:36px;height:36px;margin-left:10px;border-radius:11px}
 .u040:not(.is-wide) .u040-logo img{width:24px;height:24px}
 .u040:not(.is-wide) .u040-name,.u040:not(.is-wide) .u040-label{display:none}
@@ -178,6 +179,6 @@
 .u040,.u040 .u040-rail{transition:width .34s cubic-bezier(.2,.8,.2,1)}
 .u040 .u040-children:not([hidden]){max-height:0;opacity:0;overflow:hidden;transform:translateY(-6px);margin-top:0;transition:max-height .32s cubic-bezier(.2,.8,.2,1),opacity .2s ease,transform .32s cubic-bezier(.2,.8,.2,1),margin-top .32s ease}
 .u040 .u040-children[data-open="true"]:not([hidden]){max-height:420px;opacity:1;transform:none;margin-top:2px}
-.u040 .u040-group-arrow{display:inline-block;transform:rotate(-90deg);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.u040 .u040-group-arrow{display:inline-flex;align-items:center;justify-content:center;transform:rotate(-90deg);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 .u040 .u040-it[data-open="true"] .u040-group-arrow{transform:rotate(0)}
 @media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}

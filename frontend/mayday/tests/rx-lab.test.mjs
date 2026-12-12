@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { canAccess } from '../src/app/permissions.js'
+import { rxLabApi, rxLabErrorMessage } from '../src/features/rx-lab/api/rxLab.js'
+import {
+  formatLabStatusLabel,
+  parseRecordIdInput,
+  parseRxLabRoute,
+  validateLabRequestForm,
+  validatePrescriptionForm,
+} from '../src/features/rx-lab/model/rxLab.js'
+
+// Client contract checks against origin/feature/rx-lab controllers & Slide 7 DTOs; no live API writes.
+test('rx01, lab01 and lab02 hit the exact endpoints, send DTOs, and accept 1000/1001', async () => {
+  const original = globalThis.fetch
+  const captured = []
+  globalThis.fetch = async (url, options) => {
+    captured.push({ url, options })
+    if (url.endsWith('/prescriptions')) {
+      return Response.json({ code: '1001', data: { prescription_id: '10', medical_record_id: '3' } }, { status: 201 })
+    }
+    if (url.endsWith('/lab-requests')) {
+      return Response.json({ code: '1000', data: { lab_request_id: '7', medical_record_id: '2' } }, { status: 201 })
+    }
+    return Response.json({ code: '1000', data: [{ id: '7', items: [{ id: '1', test_name: 'IgE', result_value: '180' }] }] })
+  }
+  try {
+    const rx = await rxLabApi.createPrescription('tok-rx', {
+      medicalRecordId: '3',
+      note: 'Uống sau ăn',
+      items: [{ medicineName: 'Cetirizine 10mg', dosage: '1 viên', frequency: '1 lần/ngày', duration: '7 ngày', instruction: 'Tối' }],
+    })
+    const lab = await rxLabApi.createLabRequest('tok-lab', {
+      medicalRecordId: '2',
+      note: 'Đánh giá bạch cầu',
+      items: [{ testName: 'CBC', description: 'Lấy máu sáng' }],
+    })
+    const results = await rxLabApi.getLabResults('tok-pat', '2')
+
+    assert.equal(rx.prescription_id, '10')
+    assert.equal(lab.lab_request_id, '7')
+    assert.equal(results[0].items[0].result_value, '180')
+    assert.deepEqual(captured.map(call => call.url), ['/api/v1/prescriptions', '/api/v1/lab-requests', '/api/v1/lab-results/2'])
+    assert.deepEqual(JSON.parse(captured[0].options.body), {
+      medical_record_id: '3',
+      note: 'Uống sau ăn',
+      items: [{ medicine_name: 'Cetirizine 10mg', dosage: '1 viên', frequency: '1 lần/ngày', duration: '7 ngày', instruction: 'Tối' }],
+    })
+    assert.deepEqual(JSON.parse(captured[1].options.body), {
+      medical_record_id: '2',
+      note: 'Đánh giá bạch cầu',
+      items: [{ test_name: 'CBC', description: 'Lấy máu sáng' }],
+    })
+    assert.equal(captured[0].options.headers.Authorization, 'Bearer tok-rx')
+  } finally { globalThis.fetch = original }
+})
+
+test('a business failure in an HTTP 201 rx-lab response remains a failure', async () => {
+  const original = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ code: '3105', message: 'Doctor not assigned', data: null }, { status: 201 })
+  try {
+    await assert.rejects(
+      rxLabApi.createPrescription('tok', { medicalRecordId: '1', note: '', items: [{ medicineName: 'A' }] }),
+      error => error.code === '3105',
+    )
+  } finally { globalThis.fetch = original }
+})
+
+test('rx-lab validation, MR code parsing, route matching, and error mapping', () => {
+  assert.equal(parseRecordIdInput('MR001'), '1')
+  assert.equal(parseRecordIdInput('mr 042'), '42')
+  assert.equal(parseRecordIdInput('15'), '15')
+  assert.equal(parseRecordIdInput('abc'), '')
+
+  assert.deepEqual(parseRxLabRoute('/prescriptions'), { view: 'prescriptions', recordId: null })
+  assert.deepEqual(parseRxLabRoute('/prescriptions/12/'), { view: 'prescriptions', recordId: '12' })
+  assert.deepEqual(parseRxLabRoute('/lab-requests/5'), { view: 'lab-requests', recordId: '5' })
+  assert.deepEqual(parseRxLabRoute('/lab-results/99'), { view: 'lab-results', recordId: '99' })
+  assert.equal(parseRxLabRoute('/patients'), null)
+
+  assert.equal(validatePrescriptionForm({ recordId: 'MR001', items: [] }).valid, false)
+  assert.equal(validatePrescriptionForm({ recordId: '1', items: [{ medicineName: '  ' }] }).errors.rowErrors[0], 'Vui lòng nhập tên thuốc.')
+  assert.equal(validatePrescriptionForm({ recordId: 'MR005', items: [{ medicineName: 'Cetirizine 10mg' }] }).parsedRecordId, '5')
+
+  assert.equal(validateLabRequestForm({ recordId: '1', items: [] }).valid, false)
+  assert.equal(validateLabRequestForm({ recordId: '1', items: [{ testName: '' }] }).errors.rowErrors[0], 'Vui lòng nhập tên xét nghiệm.')
+
+  for (const [code, expected] of [
+    ['8001', 'Vui lòng chọn ít nhất một thuốc trong đơn.'],
+    ['8002', 'Vui lòng nhập tên thuốc.'],
+    ['8101', 'Vui lòng chọn ít nhất một xét nghiệm.'],
+    ['8102', 'Vui lòng nhập tên xét nghiệm.'],
+    ['3105', 'Bạn không được phân công cho bệnh án này.'],
+    ['3106', 'Bạn không có quyền truy cập dữ liệu này.'],
+    ['4001', 'Không tìm thấy bệnh án.'],
+  ]) {
+    assert.equal(rxLabErrorMessage({ code }), expected)
+  }
+  assert.equal(
+    rxLabErrorMessage({ code: '2003', message: 'Medicine not found: Aspirin' }),
+    'Không tìm thấy thuốc "Aspirin" trong danh mục hệ thống.',
+  )
+  assert.equal(formatLabStatusLabel('completed').label, 'Đã có kết quả')
+})
+
+test('doctor/admin access all rx-lab views; patient only views lab-results; others are denied', () => {
+  for (const role of ['doctor', 'admin', 'patient', 'receptionist', 'unknown']) {
+    const canWrite = role === 'doctor' || role === 'admin'
+    assert.equal(canAccess({ roles: [role] }, 'prescriptions:view'), canWrite)
+    assert.equal(canAccess({ roles: [role] }, 'lab-requests:view'), canWrite)
+    assert.equal(canAccess({ roles: [role] }, 'lab-results:view'), canWrite || role === 'patient')
+  }
+})

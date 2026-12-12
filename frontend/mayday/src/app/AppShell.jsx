@@ -3,6 +3,7 @@ import { usePathname } from './navigation.js'
 import { Icon } from '../shared/ui/Icon.jsx'
 import { RouteLink } from './RouteLink.jsx'
 import { dashboardLink } from './permissions.js'
+import { getRoleLabel } from '../features/auth/session.js'
 
 export function AppShell({ sections, activeSectionId, session, onSearch, onSignOut, children }) {
   const pathname = usePathname()
@@ -28,7 +29,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
           }}>
             <summary aria-label="Tài khoản">
               <span className="account-copy">
-                <small>{session.isAdmin ? 'Quản trị viên' : 'Tài khoản'}</small>
+                <small>{getRoleLabel(session)}</small>
                 <strong>{session.user?.full_name || 'DrMayDay'}</strong>
               </span>
               <span className="account-avatar"><Icon name="account" /></span>
