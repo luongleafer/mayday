@@ -16,7 +16,7 @@ Tài liệu được đối chiếu ngày 07/12/2026 trên nhánh `feat/frontend
 | Typography | Be Vietnam Pro self-hosted, trọng lượng 400/500/600/700 |
 | Kiểm tra phân quyền | `tests/access.test.mjs` kiểm tra policy, session và URL |
 
-Bản mobile riêng của login đã được bỏ theo yêu cầu, login dùng bố cục desktop với chiều rộng tối thiểu 1024px. Các module bệnh nhân, bệnh án, lịch sử khám, UAS7, đơn thuốc, xét nghiệm và người dùng còn chờ UI/API được nối đầy đủ.
+Frontend chỉ dùng bố cục desktop với chiều rộng tối thiểu 1200px. Các breakpoint và hành vi riêng cho mobile đã được gỡ; ở cửa sổ hẹp hơn, trình duyệt cuộn ngang để giữ bố cục desktop.
 
 ## Chạy trên máy
 
@@ -106,7 +106,7 @@ npm run build
 
 `npm run preview` phục vụ bản đã build để xem thử. Proxy `/api` được cấu hình trong `server.proxy` của Vite cho lệnh dev. Khi dùng preview hoặc deploy, chuẩn bị API base/reverse proxy phù hợp với môi trường.
 
-Chạy `node --test tests/access.test.mjs` khi sửa quyền, session hoặc route. Test luồng thực tế với backend và ghi kết quả trong PR, gồm đăng nhập, reload, URL trực tiếp, validation, xóa bị chặn và hiển thị mobile khi có liên quan.
+Chạy `node --test tests/access.test.mjs` khi sửa quyền, session hoặc route. Test luồng thực tế với backend và ghi kết quả trong PR, gồm đăng nhập, reload, URL trực tiếp, validation và xóa bị chặn.
 
 Tạo PR chức năng với **base `feat/frontend`**. Nhóm đang tích hợp UI trên nhánh này, việc đưa sang `main` chờ nhóm thống nhất đợt phát hành. Xem quy trình và tiêu chí bàn giao đầy đủ trong [SPEC.md](../../SPEC.md).
 

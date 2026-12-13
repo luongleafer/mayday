@@ -65,22 +65,20 @@
   color: var(--muted);
 }
 
-@media (min-width: 760px) {
-  .list-rooms .page-title-group {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
+.list-rooms .page-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
 
-  .list-rooms .page-title-group p::before {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 12px;
-    border-radius: 50%;
-    background: #4bb8fa;
-    content: '';
-  }
+.list-rooms .page-title-group p::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: #4bb8fa;
+  content: '';
 }
 
 .facility-panel,
@@ -524,7 +522,7 @@ a.tag-blue:hover {
 .toast-region {
   position: fixed;
   z-index: 4;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: 16px;
   right: clamp(16px, 3vw, 40px);
   max-width: calc(100vw - 32px);
 }
@@ -1233,72 +1231,6 @@ a.tag-blue:hover {
 
 .suggestion-link:hover {
   background: var(--soft-blue);
-}
-
-@media (max-width: 960px) {
-  .entity-actions .back-link { display: none; }
-  .department-layout { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
-}
-
-@media (max-width: 720px) {
-  .page-heading { align-items: start; }
-  .page-heading p { font-size: 13px; }
-  .page-heading h1,
-  .entity-name h1 { font-size: 24px; }
-  .page-heading .button { flex: none; padding-inline: 10px; font-size: 12px; }
-  .detail-nav { align-items: start; }
-  .detail-nav .back-link { display: none; }
-  .list-toolbar,
-  .list-footer { padding-inline: 14px; }
-  .facility-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .facility-table,
-  .facility-table tbody,
-  .facility-table td { display: block; }
-  .facility-table tr:not(.table-fallback) {
-    display: grid;
-    gap: 8px;
-    padding: 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  .facility-table tr.table-fallback,
-  .facility-table td { height: auto; padding: 0; }
-  .facility-table td[data-label]::before {
-    display: inline-block;
-    margin-right: 8px;
-    color: var(--muted);
-    font-size: 12px;
-    content: attr(data-label);
-  }
-  .row-actions { gap: 8px; }
-  .row-action { min-height: 44px; }
-  .list-footer .icon-button { min-width: 32px; }
-  .facility-detail { gap: 16px; }
-  .entity-hero { flex-wrap: wrap; padding: 16px; }
-  .entity-actions { flex: 1 1 100%; justify-content: start; }
-  .branch-information dl,
-  .room-information dl,
-  .department-information dl,
-  .department-information .detail-footer { padding-inline: 16px; }
-  .detail-card-heading { padding-inline: 16px; flex-wrap: wrap; }
-  .detail-field { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .department-layout,
-  .orphan-information dl { grid-template-columns: minmax(0, 1fr); }
-  .orphan-information { padding: 0 14px 14px; }
-  .orphan-information dl { padding-inline: 0; }
-  .assign-notice { flex-wrap: wrap; }
-  .editor-branches .modal-header,
-  .editor-branches .modal-body,
-  .editor-branches .modal-footer { padding-inline: 16px; }
-  .record-summary > div { align-items: start; }
-  .list-toolbar:has(.list-count) { flex-wrap: wrap; }
-  .list-toolbar:has(.list-count) .list-search { width: 100%; }
-  .list-count { margin-left: auto; }
 }
 /* Facility feedback motion follows the same calm rhythm as UAS7. */
 .loading-panel .skeleton-line{animation:facility-loading-breathe 1.6s ease-in-out infinite}

@@ -6,7 +6,7 @@ import { Icon } from '../shared/ui/Icon.jsx'
 import './sidebar.css'
 
 export function ResourceSidebar({ sections, activeSectionId, pathname, session, onSignOut }) {
-  const [rail, setRail] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+  const [rail, setRail] = useState(false)
   const groups = getVisibleResourceGroups(session, sections)
   const activeGroupId = groups.find((group) => group.items.some((item) => item.id === activeSectionId || item.path === pathname))?.id
   const [expandedGroupId, setExpandedGroupId] = useState(() => activeGroupId || null)

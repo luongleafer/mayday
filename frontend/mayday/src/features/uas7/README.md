@@ -20,6 +20,6 @@ Source: UAS7Controller, UAS7CreateRequestDto, UAS7EligibilityData, UAS7ScoreItem
 
 - Client tests: `node --test tests/uas7.test.mjs tests/access.test.mjs` (8 passed).
 - ESLint and Vite production build passed.
-- Browser fixture checks: eligible patient, ineligible patient, daily submit success, duplicate date error, doctor history, missing patient, empty history, date filter through keyboard, 1440px desktop and 390px mobile (no document overflow).
+- Earlier browser fixture checks covered eligible and ineligible patients, daily submission, duplicate dates, doctor history, missing patients, empty history, date filtering and keyboard use. The current frontend is desktop only (minimum width 1200px).
 - Preview fixtures were removed from the PR; production UAS7 uses the authenticated API client.
 - Work is on feat/ui-uas7, based on origin/feature/uas7. No backend source or backend configuration changed.

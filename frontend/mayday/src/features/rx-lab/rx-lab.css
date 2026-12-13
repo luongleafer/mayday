@@ -178,12 +178,6 @@
   gap: 16px;
 }
 
-@media (max-width: 900px) {
-  .rxlab-meta-grid {
-    grid-template-columns: repeat(2, minmax(140px, 1fr));
-  }
-}
-
 .rxlab-meta-item {
   display: flex;
   flex-direction: column;
@@ -297,19 +291,6 @@
 
 .rxlab-col-grid-results {
   grid-template-columns: minmax(200px, 2fr) minmax(120px, 1fr) minmax(120px, 1fr) minmax(180px, 1.5fr);
-}
-
-@media (max-width: 900px) {
-  .rxlab-col-headers {
-    display: none;
-  }
-  .rxlab-col-grid-rx,
-  .rxlab-col-grid-rx-view,
-  .rxlab-col-grid-lab,
-  .rxlab-col-grid-lab-view,
-  .rxlab-col-grid-results {
-    grid-template-columns: 1fr;
-  }
 }
 
 .rxlab-rows-list,
