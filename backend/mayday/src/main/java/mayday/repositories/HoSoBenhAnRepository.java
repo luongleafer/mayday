@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,4 +36,12 @@ public interface HoSoBenhAnRepository extends CrudRepository<HoSoBenhAn, Long> {
             "select h.maHoSo, h.trangThai, n.hoTen as tenBenhNhan from HoSoBenhAn h join Nguoi n on h.maBenhNhan = n.maNguoi where h.maHoSo = :id"
     )
     Optional<MedicalRecordSummary> findSummary(Long id);
+
+    @Query("SELECT h FROM HoSoBenhAn h WHERE h.maBenhNhan = :maBenhNhan AND h.trangThai NOT IN ('completed', 'cancelled')")
+    Optional<HoSoBenhAn> findActiveByMaBenhNhan(@Param("maBenhNhan") Long maBenhNhan);
+
+    @Query(
+            "select h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h where h.maBenhNhan = :id order by h.genericRecordInformation.thoiDiemKhamLanDau asc limit 1"
+    )
+    Optional<OffsetDateTime> firstRecordById(Long id);
 }
