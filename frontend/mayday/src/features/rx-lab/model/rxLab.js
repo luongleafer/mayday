@@ -1,0 +1,120 @@
+export function parseRxLabRoute(pathname) {
+  const clean = (pathname || '').replace(/\/+$/, '') || '/'
+  if (clean === '/prescriptions') return { view: 'prescriptions', recordId: null }
+  const rxMatch = clean.match(/^\/prescriptions\/([^/]+)$/)
+  if (rxMatch) return { view: 'prescriptions', recordId: decodeURIComponent(rxMatch[1]) }
+
+  if (clean === '/lab-requests') return { view: 'lab-requests', recordId: null }
+  const labReqMatch = clean.match(/^\/lab-requests\/([^/]+)$/)
+  if (labReqMatch) return { view: 'lab-requests', recordId: decodeURIComponent(labReqMatch[1]) }
+
+  if (clean === '/lab-results') return { view: 'lab-results', recordId: null }
+  const labResMatch = clean.match(/^\/lab-results\/([^/]+)$/)
+  if (labResMatch) return { view: 'lab-results', recordId: decodeURIComponent(labResMatch[1]) }
+
+  return null
+}
+
+/**
+ * Normalizes user input such as "MR001", "mr 12", or "12" into numeric record id "1" or "12".
+ * Returns "" if invalid.
+ */
+export function parseRecordIdInput(raw) {
+  const text = String(raw ?? '').trim()
+  if (!text) return ''
+  const mrMatch = text.match(/^MR[-\s_]*0*(\d+)$/i)
+  if (mrMatch) return String(Number(mrMatch[1]))
+  if (/^\d+$/.test(text)) return String(Number(text))
+  return ''
+}
+
+export function createEmptyMedicineRow(id = 1) {
+  return {
+    rowKey: `rx-row-${id}-${Date.now()}`,
+    medicineName: '',
+    dosage: '',
+    frequency: '',
+    duration: '',
+    instruction: '',
+  }
+}
+
+export function createEmptyLabTestRow(id = 1) {
+  return {
+    rowKey: `lab-row-${id}-${Date.now()}`,
+    testName: '',
+    description: '',
+  }
+}
+
+export function validatePrescriptionForm({ recordId, items }) {
+  const errors = {}
+  const parsedId = parseRecordIdInput(recordId)
+  if (!parsedId) {
+    errors.recordId = 'Vui lòng chọn hoặc nhập mã bệnh án hợp lệ.'
+  }
+
+  const list = Array.isArray(items) ? items : []
+  if (list.length === 0) {
+    errors.itemsEmpty = 'Vui lòng chọn ít nhất một thuốc.'
+  } else {
+    const rowErrors = {}
+    list.forEach((item, index) => {
+      if (!String(item?.medicineName ?? '').trim()) {
+        rowErrors[index] = 'Vui lòng nhập tên thuốc.'
+      }
+    })
+    if (Object.keys(rowErrors).length > 0) {
+      errors.rowErrors = rowErrors
+    }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    parsedRecordId: parsedId,
+  }
+}
+
+export function validateLabRequestForm({ recordId, items }) {
+  const errors = {}
+  const parsedId = parseRecordIdInput(recordId)
+  if (!parsedId) {
+    errors.recordId = 'Vui lòng chọn hoặc nhập mã bệnh án hợp lệ.'
+  }
+
+  const list = Array.isArray(items) ? items : []
+  if (list.length === 0) {
+    errors.itemsEmpty = 'Vui lòng chọn ít nhất một xét nghiệm.'
+  } else {
+    const rowErrors = {}
+    list.forEach((item, index) => {
+      if (!String(item?.testName ?? '').trim()) {
+        rowErrors[index] = 'Vui lòng nhập tên xét nghiệm.'
+      }
+    })
+    if (Object.keys(rowErrors).length > 0) {
+      errors.rowErrors = rowErrors
+    }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    parsedRecordId: parsedId,
+  }
+}
+
+export function formatLabStatusLabel(status) {
+  const normalized = String(status ?? '').trim().toLowerCase()
+  if (!normalized || normalized === 'requested' || normalized === 'pending' || normalized === 'chờ thực hiện') {
+    return { label: 'Đã chỉ định', tone: 'info' }
+  }
+  if (normalized === 'in_progress' || normalized === 'processing') {
+    return { label: 'Đang thực hiện', tone: 'warn' }
+  }
+  if (normalized === 'completed' || normalized === 'done' || normalized === 'đã có kết quả') {
+    return { label: 'Đã có kết quả', tone: 'ok' }
+  }
+  return { label: status, tone: 'neutral' }
+}

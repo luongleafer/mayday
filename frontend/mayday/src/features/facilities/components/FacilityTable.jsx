@@ -1,0 +1,99 @@
+import { RouteLink } from '../../../app/RouteLink.jsx'
+import { Icon } from '../../../shared/ui/Icon.jsx'
+import { normalizeSearch } from '../model/searchRows.js'
+import { facilitySections, recordPath } from '../model/sections.js'
+
+function rowIcon(section, row) {
+  const name = normalizeSearch(row.name)
+  if (section.id === 'rooms') {
+    if (row.unassigned) return 'room-warning'
+    if (name.includes('xet nghiem')) return 'room-lab'
+    if (name.includes('quang tri lieu')) return 'room-light'
+    return 'room-row'
+  }
+  if (name.includes('di ung')) return 'department-allergy'
+  if (name.includes('tong quat')) return 'department-general'
+  if (/\bnhi\b/.test(name)) return 'department-child'
+  return 'department-row'
+}
+
+function RowName({ section, row }) {
+  if (section.id === 'branches') {
+    return <RouteLink className="branch-name" to={recordPath(section, row.id)}>{row.name}</RouteLink>
+  }
+  return (
+    <RouteLink className="row-name" to={recordPath(section, row.id)}>
+      <span className="row-mark"><Icon name={rowIcon(section, row)} /></span>
+      <span>
+        <strong>{row.name}</strong>
+        {section.id === 'rooms' && (row.description || row.unassigned) &&
+          <small>{row.description || 'Phòng chưa được phân bổ khoa'}</small>}
+      </span>
+    </RouteLink>
+  )
+}
+
+function TableValue({ column, row, section }) {
+  if (column === 'name') return <RowName section={section} row={row} />
+  if (column === 'branch') {
+    return (
+      <span className="branch-cell">
+        <Icon name="branch-row" /> {row.branch}
+        {row.branchAddress && <small>({row.branchAddress})</small>}
+      </span>
+    )
+  }
+  if (column === 'department') {
+    if (row.unassigned) return <span className="tag tag-warning"><Icon name="warning-badge" /> {row.department}</span>
+    if (!row.branch && row.department === 'Khoa không khả dụng') return <span className="tag">{row.department}</span>
+    return (
+      <RouteLink className="tag tag-blue" to={recordPath(facilitySections[1], row.department_id)}>
+        <Icon name="department-badge" /> {row.department}
+      </RouteLink>
+    )
+  }
+  return row[column] ?? '—'
+}
+
+export function FacilityTable({ section, rows, fallback, onEdit, onRemove }) {
+  const { columns } = section
+  return (
+    <div className="table-scroll">
+      <table className="facility-table">
+        <thead>
+          <tr>
+            {columns.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
+            <th className="table-actions" scope="col">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {!rows.length && <tr className="table-fallback"><td colSpan={columns.length + 1}>{fallback}</td></tr>}
+          {rows.map((row) => (
+            <tr key={row.id} className={row.unassigned ? 'unassigned-row' : undefined}>
+              {columns.map(({ key, label }) => (
+                <td key={key} data-label={key === 'name' ? undefined : label}>
+                  <TableValue column={key} row={row} section={section} />
+                </td>
+              ))}
+              <td className="table-actions">
+                <div className="row-actions">
+                  <button type="button" className={row.unassigned ? 'button button-primary assign-button' : 'row-action'}
+                    onClick={() => onEdit(row, row.unassigned ? 'assign' : 'edit')}
+                    aria-label={(row.unassigned ? 'Gán khoa cho ' : 'Chỉnh sửa ') + row.name}>
+                    {section.id !== 'departments' && <Icon name={row.unassigned ? 'edit-white' : 'edit-link'} />}
+                    {row.unassigned ? 'Gán khoa' : 'Chỉnh sửa'}
+                  </button>
+                  <button className="row-action row-delete" type="button" onClick={() => onRemove(row)}
+                    aria-label={'Xóa ' + row.name} title={'Xóa ' + row.name}>
+                    {section.id !== 'departments' && <Icon name="trash-link" />}
+                    {section.id !== 'rooms' && 'Xóa'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

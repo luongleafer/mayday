@@ -1,0 +1,287 @@
+import { useEffect, useState } from 'react'
+import { RouteLink } from '../../app/RouteLink.jsx'
+import { getRouteState } from '../../app/navigation.js'
+import { Icon } from '../../shared/ui/Icon.jsx'
+import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
+import { StatusBadge } from './components/StatusBadge.jsx'
+import {
+  STATUS_FILTERS,
+  formatDateOnly,
+  formatRecordCode,
+  getStatusMeta,
+} from './model/medicalRecords.js'
+
+const PAGE_LIMIT = 20
+
+export function MedicalRecordListView({ session, onExpired, api = medicalRecordsApi }) {
+  const initialFlash = getRouteState()?.flash || null
+  const [flash, setFlash] = useState(initialFlash)
+  const [statusFilter, setStatusFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [version, setVersion] = useState(0)
+  const [state, setState] = useState({ status: 'loading', items: [], error: null })
+  const [summaries, setSummaries] = useState({})
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    api.listAll(
+      { status: statusFilter || undefined, page, limit: PAGE_LIMIT },
+      { accessToken: session.accessToken, signal: controller.signal },
+    )
+      .then((data) => {
+        if (!active) return
+        const items = Array.isArray(data) ? data : []
+        setState({ status: 'success', items, error: null })
+
+        // Enrich patient_name and created_at via medrec06 when missing from list items
+        const missingNameIds = items
+          .filter((item) => !item.patient_name && item.medical_record_id)
+          .map((item) => item.medical_record_id)
+
+        if (missingNameIds.length > 0) {
+          Promise.allSettled(
+            missingNameIds.map((id) =>
+              api.summary(id, { accessToken: session.accessToken, signal: controller.signal })
+                .then((summary) => [String(id), summary]),
+            ),
+          ).then((results) => {
+            if (!active) return
+            const next = {}
+            for (const res of results) {
+              if (res.status === 'fulfilled' && res.value?.[1]) {
+                next[res.value[0]] = res.value[1]
+              }
+            }
+            if (Object.keys(next).length > 0) {
+              setSummaries((current) => ({ ...current, ...next }))
+            }
+          })
+        }
+      })
+      .catch((error) => {
+        if (!active || error.name === 'AbortError') return
+        if (error.status === 401) {
+          onExpired?.(session.accessToken)
+          return
+        }
+        setState({ status: 'error', items: [], error })
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [statusFilter, page, version, session.accessToken, onExpired, api])
+
+  const activeFilterMeta = statusFilter ? getStatusMeta(statusFilter) : null
+  const canNextPage = state.items.length >= PAGE_LIMIT
+
+  return (
+    <div className="mr-page page-motion">
+      <nav className="breadcrumb" aria-label="Đường dẫn">
+        <span>{session.isAdmin ? 'Quản lý bệnh án' : 'Bệnh nhân & bệnh án'}</span>
+        <span aria-hidden="true">›</span>
+        <strong>Bệnh án</strong>
+      </nav>
+
+      <header className="mr-heading">
+        <div>
+          <h1>Bệnh án</h1>
+          <p>Theo dõi và xử lý hồ sơ khám trong toàn viện.</p>
+        </div>
+        <RouteLink className="button button-primary" to="/medical-records/new">
+          Tạo bệnh án
+        </RouteLink>
+      </header>
+
+      {flash && (
+        <div className={`mr-banner mr-banner-${flash.tone || 'success'}`} role="status">
+          <span>{flash.text}</span>
+          <button
+            className="mr-banner-close"
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setFlash(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div className="mr-filter-pills" role="group" aria-label="Lọc theo trạng thái">
+        {STATUS_FILTERS.map((filter) => (
+          <button
+            key={filter.value || 'all'}
+            type="button"
+            className={'mr-filter-pill' + (statusFilter === filter.value ? ' is-active' : '')}
+            onClick={() => {
+              setState((current) => ({ ...current, status: 'loading', error: null }))
+              setPage(1)
+              setStatusFilter(filter.value)
+            }}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
+      {state.status === 'loading' && (
+        <section className="mr-card mr-state-card" role="status">
+          <p>Đang tải danh sách bệnh án…</p>
+        </section>
+      )}
+
+      {state.status === 'error' && (
+        <section className="mr-card mr-state-card" role="alert">
+          <h2>Không thể tải danh sách bệnh án</h2>
+          <p>{medicalRecordErrorMessage(state.error)}</p>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={() => {
+              setState((current) => ({ ...current, status: 'loading', error: null }))
+              setVersion((v) => v + 1)
+            }}
+          >
+            Thử lại
+          </button>
+        </section>
+      )}
+
+      {state.status === 'success' && state.items.length === 0 && (
+        <section className="mr-card mr-state-card">
+          <h2>{statusFilter ? 'Không có bệnh án theo bộ lọc' : 'Chưa có bệnh án nào'}</h2>
+          <p>
+            {statusFilter
+              ? `Chưa có bệnh án ${activeFilterMeta?.label} trong danh sách hiện tại.`
+              : 'Hệ thống chưa ghi nhận hồ sơ bệnh án nào.'}
+          </p>
+          {statusFilter ? (
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => {
+                setState((current) => ({ ...current, status: 'loading', error: null }))
+                setPage(1)
+                setStatusFilter('')
+              }}
+            >
+              Xóa bộ lọc
+            </button>
+          ) : (
+            <RouteLink className="button button-primary" to="/medical-records/new">
+              Tạo bệnh án
+            </RouteLink>
+          )}
+        </section>
+      )}
+
+      {state.status === 'success' && state.items.length > 0 && (
+        <>
+          <section className="mr-table-card" aria-label="Bảng danh sách bệnh án">
+            <div className="mr-table-wrap">
+              <table className="mr-table">
+                <thead>
+                  <tr>
+                    <th>MÃ BỆNH ÁN</th>
+                    <th>BỆNH NHÂN</th>
+                    <th>TRẠNG THÁI</th>
+                    <th>BÁC SĨ PHỤ TRÁCH</th>
+                    <th>NGÀY TẠO</th>
+                    <th className="mr-table-actions-col"><span className="sr-only">Thao tác</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.items.map((record) => {
+                    const summary = summaries[String(record.medical_record_id)]
+                    const code = formatRecordCode(record.medical_record_id)
+                    const patientName = record.patient_name
+                      || summary?.patient_name
+                      || (record.patient_id ? `Bệnh nhân #${record.patient_id}` : '—')
+                    const doctorText = record.assigned_doctor_name
+                      || (record.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : 'Chưa có bác sĩ phụ trách')
+                    const createdDate = formatDateOnly(record.created_at || summary?.created_at)
+                    const isCompleted = String(record.status).toLowerCase() === 'completed'
+
+                    return (
+                      <tr key={record.medical_record_id}>
+                        <td>
+                          <RouteLink className="mr-code-link" to={`/medical-records/${record.medical_record_id}`}>
+                            {code}
+                          </RouteLink>
+                        </td>
+                        <td>{patientName}</td>
+                        <td><StatusBadge status={record.status} /></td>
+                        <td className={record.assigned_doctor_id ? '' : 'mr-muted'}>{doctorText}</td>
+                        <td>{createdDate}</td>
+                        <td className="mr-row-icons">
+                          <RouteLink
+                            className={'icon-button mr-icon-action' + (isCompleted ? ' is-muted' : '')}
+                            to={`/medical-records/${record.medical_record_id}/answers`}
+                            title={isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời'}
+                            aria-label={`Phiếu trả lời ${code}`}
+                          >
+                            <Icon name="edit" />
+                          </RouteLink>
+                          <RouteLink
+                            className="icon-button mr-icon-action"
+                            to={`/medical-records/${record.medical_record_id}`}
+                            title="Xem chi tiết bệnh án"
+                            aria-label={`Xem chi tiết ${code}`}
+                          >
+                            <svg className="mr-eye-svg" viewBox="0 0 24 24" aria-hidden="true">
+                              <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" strokeWidth="2" />
+                              <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+                            </svg>
+                          </RouteLink>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer className="mr-list-footer">
+            <span className="mr-muted">
+              {state.items.length} bệnh án •{' '}
+              {statusFilter
+                ? `Trạng thái: ${activeFilterMeta?.listLabel}`
+                : 'Chọn mã bệnh án để xem chi tiết'}
+            </span>
+            {(page > 1 || canNextPage) && (
+              <div className="patients-pagination-controls">
+                <button
+                  className="button button-secondary patients-page-btn"
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => {
+                    setState((current) => ({ ...current, status: 'loading', error: null }))
+                    setPage((p) => Math.max(1, p - 1))
+                  }}
+                >
+                  Trang trước
+                </button>
+                <span className="patients-page-indicator">Trang {page}</span>
+                <button
+                  className="button button-secondary patients-page-btn"
+                  type="button"
+                  disabled={!canNextPage}
+                  onClick={() => {
+                    setState((current) => ({ ...current, status: 'loading', error: null }))
+                    setPage((p) => p + 1)
+                  }}
+                >
+                  Trang sau
+                </button>
+              </div>
+            )}
+          </footer>
+        </>
+      )}
+    </div>
+  )
+}
