@@ -66,7 +66,6 @@ export function LoginPage({ notice, onSignIn }) {
   const [submission, setSubmission] = useState({ busy: false, error: '', info: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [accountType, setAccountType] = useState('')
   const [prefillPhone, setPrefillPhone] = useState('')
   const [help, setHelp] = useState(null)
 
@@ -196,22 +195,6 @@ export function LoginPage({ notice, onSignIn }) {
               <fieldset disabled={submission.busy}>
                 <legend className="sr-only">Thông tin đăng nhập</legend>
                 <div className="login-fields">
-                  <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="login-role">Loại tài khoản</label>
-                    <select
-                      id="login-role"
-                      name="account_type"
-                      value={accountType}
-                      onChange={(event) => setAccountType(event.target.value)}
-                    >
-                      <option value="">Chọn vai trò</option>
-                      <option value="patient">Bệnh nhân</option>
-                      <option value="doctor">Bác sĩ</option>
-                      <option value="admin">Quản trị viên</option>
-                    </select>
-                    <ChevronDown />
-                  </div>
                   <div className="login-control">
                     <img className="login-field-icon" src={userIcon} alt="" />
                     <label className="sr-only" htmlFor="login-phone">Tên hoặc số điện thoại</label>
