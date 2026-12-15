@@ -17,9 +17,14 @@ function rowIcon(section, row) {
   return 'department-row'
 }
 
+function branchText(value, fallback) {
+  const text = String(value ?? '').trim()
+  return text && text.toLowerCase() !== 'null' ? text : fallback
+}
+
 function RowName({ section, row }) {
   if (section.id === 'branches') {
-    return <RouteLink className="branch-name" to={recordPath(section, row.id)}>{row.name}</RouteLink>
+    return <RouteLink className="branch-name" to={recordPath(section, row.id)}>{branchText(row.name, 'Chưa có tên')}</RouteLink>
   }
   return (
     <RouteLink className="row-name" to={recordPath(section, row.id)}>
@@ -35,6 +40,7 @@ function RowName({ section, row }) {
 
 function TableValue({ column, row, section }) {
   if (column === 'name') return <RowName section={section} row={row} />
+  if (section.id === 'branches' && column === 'address') return branchText(row.address, 'Chưa cập nhật')
   if (column === 'branch') {
     return (
       <span className="branch-cell">

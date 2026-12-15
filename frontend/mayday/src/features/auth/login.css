@@ -170,3 +170,16 @@
 .login-welcome :focus-visible { outline-color: white; }
 
 @media (prefers-reduced-motion: reduce) { .login-page * { transition: none !important; } }
+
+.login-submit.is-muted { background: color-mix(in srgb, var(--login-primary) 14%, white); color: var(--login-primary); }
+.login-submit { transition: background-color .18s, color .18s; }
+form[aria-busy="true"] .login-submit::before {
+  content: ""; display: inline-block; width: .9em; height: .9em; vertical-align: -.12em;
+  margin-right: .6em; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: login-spin .75s linear infinite;
+}
+@keyframes login-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .login-submit { transition: none; }
+  form[aria-busy="true"] .login-submit::before { animation: none; }
+}

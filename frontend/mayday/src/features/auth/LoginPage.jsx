@@ -67,12 +67,14 @@ export function LoginPage({ notice, onSignIn }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [prefillPhone, setPrefillPhone] = useState('')
+  const [passwordReady, setPasswordReady] = useState(false)
   const [help, setHelp] = useState(null)
 
   const isRegister = mode === 'register'
 
   function switchMode(nextMode) {
     if (submission.busy) return
+    setPasswordReady(false)
     setMode(nextMode)
     setSubmission({ busy: false, error: '', info: '' })
     setShowPassword(false)
@@ -216,6 +218,7 @@ export function LoginPage({ notice, onSignIn }) {
                       name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
+                      onChange={(event) => setPasswordReady(event.target.value.length >= 6)}
                       placeholder="Mật khẩu"
                       required
                     />
@@ -230,7 +233,7 @@ export function LoginPage({ notice, onSignIn }) {
                 <button className="login-text-action login-forgot" type="button" onClick={() => setHelp('password')}>
                   Quên mật khẩu ?
                 </button>
-                <button className="login-pill login-submit" type="submit">
+                <button className={'login-pill login-submit' + (passwordReady ? '' : ' is-muted')} type="submit">
                   {submission.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
                 </button>
               </fieldset>

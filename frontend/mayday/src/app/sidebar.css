@@ -107,6 +107,7 @@
 .u040.is-wide .u040-name{opacity:1;transition:opacity .3s .15s}
 .u040-tog{position:absolute;right:-1px;top:16px;width:30px;height:36px;border:0;padding:0;border-radius:10px 0 0 10px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;display:grid;place-items:center;opacity:0;transition:opacity .2s}
 .u040-rail:hover .u040-tog,.u040-tog:focus-visible,.u040.is-wide .u040-tog{opacity:1}
+@media (hover:none){.u040-tog{opacity:1}}
 .u040-tog:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
 .u040-tog svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-spring)}
 .u040.is-wide .u040-tog svg{transform:rotate(180deg)}
@@ -135,7 +136,7 @@
 .u040-blk::after{content:"";position:absolute;left:14px;right:30%;bottom:18px;height:8px;border-radius:4px;background:var(--ux-line-2);box-shadow:0 -14px 0 -1px var(--ux-line)}
 
 /* Full-height app adaptation; wider labels accommodate Vietnamese resource names. */
-.u040{width:var(--rw);height:auto;gap:0;flex:none;font-family:inherit;--ux-ink:var(--brand);--ux-page:#fff;--ux-surface:var(--surface);--ux-line:var(--line);--ux-accent:#4bb8fa;--ux-grad:linear-gradient(120deg,var(--primary),#1591dc);transition:width .6s var(--ux-spring)}
+.u040{position:sticky;top:16px;z-index:20;width:76px;height:auto;gap:0;flex:none;font-family:inherit;--ux-ink:var(--brand);--ux-page:#fff;--ux-surface:var(--surface);--ux-line:var(--line);--ux-accent:#4bb8fa;--ux-grad:linear-gradient(120deg,var(--primary),#1591dc)}
 .u040.is-wide{--rw:280px}
 .u040 .u040-rail{height:calc(100svh - 32px);position:sticky;top:16px;display:flex;flex-direction:column;background:var(--brand);color:#fff}
 .u040 .u040-top{color:inherit;text-decoration:none;padding-right:24px}
@@ -145,38 +146,21 @@
 .u040 .u040-nav{flex:1;margin-top:14px;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}.u040 .u040-children{margin-top:4px;padding:0;list-style:none;gap:4px;flex:none}
 .u040 .u040-it{text-decoration:none}.u040 .u040-it img{width:22px;height:22px;flex:none;filter:brightness(0) invert(1)}
 .u040 .u040-it span{font-size:13px}.u040 .u040-it.is-child{padding-left:28px}
+.u040 .u040-it[aria-current="page"]{background:color-mix(in srgb,currentColor 15%,transparent)}
+.u040 .u040-it[aria-current="page"]::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--ux-grad)}
 .u040.is-wide .u040-it{min-width:0;gap:10px;padding-right:7px}
 .u040.is-wide .u040-label{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
 .u040 .u040-group-arrow{flex:none;margin-left:0;margin-right:2px}
 .u040:not(.is-wide) .u040-group-arrow{display:none}
 .u040 .u040-footer{border-top:1px solid #ffffff26;padding-top:12px;margin-top:20px}
-.u040 .u040-tog{opacity:1}
+.u040 .u040-tog{display:none}
+@media(any-pointer:coarse){.u040 .u040-tog{display:grid;opacity:1}}
 .app-shell.resource-shell{width:100%;padding:16px;display:flex;align-items:flex-start;gap:24px}.resource-shell .workspace-body{flex:1;min-width:0}
 .resource-shell .app-header{border-radius:20px;gap:12px}.resource-shell .app-main{min-width:0}
 .access-state{padding:48px 24px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
+@media(max-width:700px){.app-shell.resource-shell{padding:10px;gap:12px}.resource-shell .app-header{padding:12px}.resource-shell .account-copy{display:none}.u040{top:10px}.u040 .u040-rail{height:calc(100svh - 20px);top:10px;max-width:calc(100vw - 20px)}}
 @media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}
-/* Compact rail: give the logo and toggle separate slots, and center selected icons. */
-.u040:not(.is-wide) .u040-top{padding-right:0}
-.u040 .u040-top-expand{border:0;background:transparent;padding:0;width:100%;cursor:pointer}
-.u040:not(.is-wide) .u040-logo{width:36px;height:36px;margin-left:10px;border-radius:11px}
-.u040:not(.is-wide) .u040-logo img{width:24px;height:24px}
-.u040:not(.is-wide) .u040-name,.u040:not(.is-wide) .u040-label{display:none}
-.u040:not(.is-wide) .u040-it{justify-content:center;padding:0;gap:0}
-.u040:not(.is-wide) .u040-it[aria-current="page"]{background:rgb(255 255 255 / 15%)}
-.u040:not(.is-wide) .u040-tog{left:10px;right:auto;top:auto;bottom:88px;width:56px;height:42px;border-radius:12px;background:rgb(255 255 255 / 10%)}
-/* More room for content and less scrolling within the expanded sidebar. */
-.u040.is-wide{--rw:272px}
-.u040.is-wide .u040-it{height:42px}
-.u040.is-wide .u040-hl{height:42px}
-.u040.is-wide .u040-nav{gap:2px;margin-top:8px}
-.u040.is-wide .u040-children{gap:2px;margin-top:2px}
-.u040.is-wide .u040-children .u040-it{height:38px}
-.u040.is-wide .u040-it.is-child{padding-left:24px}
-.u040.is-wide .u040-it img{width:20px;height:20px}
-/* Motion for the shared resource rail and its groups. */
-.u040,.u040 .u040-rail{transition:width .34s cubic-bezier(.2,.8,.2,1)}
-.u040 .u040-children:not([hidden]){max-height:0;opacity:0;overflow:hidden;transform:translateY(-6px);margin-top:0;transition:max-height .32s cubic-bezier(.2,.8,.2,1),opacity .2s ease,transform .32s cubic-bezier(.2,.8,.2,1),margin-top .32s ease}
-.u040 .u040-children[data-open="true"]:not([hidden]){max-height:420px;opacity:1;transform:none;margin-top:2px}
-.u040 .u040-group-arrow{display:inline-flex;align-items:center;justify-content:center;transform:rotate(-90deg);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
-.u040 .u040-it[data-open="true"] .u040-group-arrow{transform:rotate(0)}
-@media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}
+
+@media (min-width: 701px) {
+  .u040 { width: var(--rw); transition: width .6s var(--ux-spring); }
+}

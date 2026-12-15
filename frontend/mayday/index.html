@@ -5,9 +5,31 @@
     <link rel="icon" type="image/svg+xml" href="/src/assets/figma/brand-mark.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DrMayDay</title>
+    <style>
+      .app-loading { position: fixed; inset: 0; margin: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #fff; color: #2c5ead; font-family: 'Be Vietnam Pro', sans-serif; }
+      /* Lucian UX/UI Prompt #084 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#084 */
+      .loading-wave { display: flex; align-items: center; gap: 12px; height: 64px; }
+      .loading-wave i {
+        width: 22px; height: 22px; border-radius: 50%;
+        background: linear-gradient(180deg, #2c5ead, #004684);
+        animation: loading-wave 1s cubic-bezier(.45, 0, .55, 1) infinite;
+        animation-delay: calc(var(--i) * .1s);
+      }
+      @keyframes loading-wave {
+        0%, 60%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-18px); }
+      }
+      @media (prefers-reduced-motion: reduce) { .loading-wave i { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="app-loading" role="status">
+      <img src="/src/assets/figma/brand-mark.svg" width="48" height="48" alt="" />
+      <span class="loading-wave" aria-hidden="true">
+        <i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i>
+      </span>
+      <span>Đang tải DrMayDay…</span>
+    </div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
