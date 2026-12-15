@@ -1,8 +1,10 @@
-import { useCallback, useState } from 'react'
-import { LoginPage } from './features/auth/LoginPage.jsx'
+import { lazy, useCallback, useState } from 'react'
+
 import { clearSession, restoreSession, saveSession } from './features/auth/session.js'
 import { FacilityWorkspace } from './features/facilities/FacilityWorkspace.jsx'
 import './App.css'
+
+const LoginPage = lazy(() => import('./features/auth/LoginPage.jsx').then(module => ({ default: module.LoginPage })))
 
 function App() {
   const [auth, setAuth] = useState(() => ({ session: restoreSession() }))

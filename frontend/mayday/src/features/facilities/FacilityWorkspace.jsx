@@ -1,25 +1,26 @@
 import { canAccess, dashboardLink, getHomePath, getResourceLink } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { usePathname } from '../../app/navigation.js'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { Icon } from '../../shared/ui/Icon.jsx'
-import { FacilityPage } from './FacilityPage.jsx'
 import { loadBranches, loadDepartments, loadRooms } from './api/catalog.js'
 import { QuickSearch } from './components/QuickSearch.jsx'
 import { RequestPanel } from './components/RequestPanel.jsx'
 import { useFacilityRequest } from './hooks/useFacilityRequest.js'
 import { createCatalog } from './model/rows.js'
 import { facilitySections, getFacilityRoute } from './model/sections.js'
-import { DashboardHome } from '../dashboard/DashboardHome.jsx'
-import { Uas7Page } from '../uas7/Uas7Page.jsx'
-import { PatientsPage } from '../patients/PatientsPage.jsx'
-import { MedicalRecordsPage } from '../medical-records/MedicalRecordsPage.jsx'
 import { parseMedicalRecordRoute } from '../medical-records/model/medicalRecords.js'
-import { RxLabPage } from '../rx-lab/RxLabPage.jsx'
 import { parseRxLabRoute } from '../rx-lab/model/rxLab.js'
 import './facilities.css'
+
+const FacilityPage = lazy(() => import('./FacilityPage.jsx').then(module => ({ default: module.FacilityPage })))
+const DashboardHome = lazy(() => import('../dashboard/DashboardHome.jsx').then(module => ({ default: module.DashboardHome })))
+const Uas7Page = lazy(() => import('../uas7/Uas7Page.jsx').then(module => ({ default: module.Uas7Page })))
+const PatientsPage = lazy(() => import('../patients/PatientsPage.jsx').then(module => ({ default: module.PatientsPage })))
+const MedicalRecordsPage = lazy(() => import('../medical-records/MedicalRecordsPage.jsx').then(module => ({ default: module.MedicalRecordsPage })))
+const RxLabPage = lazy(() => import('../rx-lab/RxLabPage.jsx').then(module => ({ default: module.RxLabPage })))
 
 const emptyCatalog = createCatalog([], [], [])
 
