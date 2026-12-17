@@ -104,7 +104,7 @@ export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit
       {section.id === 'departments' && <div className="toolbar-panel">{toolbar}</div>}
       <div className="facility-panel">
         {section.id === 'rooms' && toolbar}
-        <FacilityTable section={section} rows={visibleRows} fallback={fallback} onEdit={onEdit} onRemove={onRemove} />
+        <FacilityTable query={query} section={section} rows={visibleRows} fallback={fallback} onEdit={onEdit} onRemove={onRemove} />
         {ready && <ListFooter section={section} page={currentPage} pageCount={pageCount} filteredCount={matches.length} onPage={setPage} />}
       </div>
     </section>

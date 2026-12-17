@@ -2,7 +2,7 @@ import { ApiError, apiRequest } from '../../../shared/api/http.js'
 
 const basePath = '/v1/doctor/patients'
 
-function buildSearchQuery({ keyword, gender, minYear, maxYear, page = 1, limit = 10 } = {}) {
+function buildSearchQuery({ keyword, gender, minYear, maxYear, sortBy, sortDir, page = 1, limit = 10 } = {}) {
   const params = new URLSearchParams()
   if (keyword && keyword.trim()) params.set('keyword', keyword.trim())
   if (gender) params.set('gender', gender)
@@ -11,6 +11,10 @@ function buildSearchQuery({ keyword, gender, minYear, maxYear, page = 1, limit =
   }
   if (maxYear !== undefined && maxYear !== null && String(maxYear).trim() !== '') {
     params.set('max_year', String(maxYear).trim())
+  }
+  if (sortBy) {
+    params.set('sort_by', sortBy)
+    params.set('sort_dir', sortDir || 'asc')
   }
   params.set('page', String(page))
   params.set('limit', String(limit))
