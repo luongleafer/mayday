@@ -4,6 +4,7 @@ import userIcon from '../../assets/login/user.png'
 import keyIcon from '../../assets/login/key.png'
 import logo from '../../assets/login/logo.svg'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { MOCK_ADMIN_CREDENTIALS } from '../../shared/api/notifTmplMock.js'
 import { signIn, signUp } from './api.js'
 import './login.css'
 
@@ -235,6 +236,26 @@ export function LoginPage({ notice, onSignIn }) {
                 </button>
                 <button className={'login-pill login-submit' + (passwordReady ? '' : ' is-muted')} type="submit">
                   {submission.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+                </button>
+                <button
+                  className="login-text-action"
+                  type="button"
+                  style={{ marginTop: 10, width: '100%', textAlign: 'center' }}
+                  onClick={async () => {
+                    if (inFlight.current) return
+                    inFlight.current = true
+                    setSubmission({ busy: true, error: '', info: '' })
+                    try {
+                      const session = await signIn(MOCK_ADMIN_CREDENTIALS.phone, MOCK_ADMIN_CREDENTIALS.password)
+                      onSignIn(session)
+                    } catch (error) {
+                      setSubmission({ busy: false, info: '', error: error.message })
+                    } finally {
+                      inFlight.current = false
+                    }
+                  }}
+                >
+                  Dùng thử Admin — Test Thông báo &amp; Mẫu phiếu ({MOCK_ADMIN_CREDENTIALS.phone} / {MOCK_ADMIN_CREDENTIALS.password})
                 </button>
               </fieldset>
             </form>

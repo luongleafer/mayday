@@ -28,6 +28,7 @@ export function MedicalRecordAnswersView({
     error: null,
   })
   const [draftValues, setDraftValues] = useState({})
+  const [initialDraftValues, setInitialDraftValues] = useState({})
   const [fillingEmpty, setFillingEmpty] = useState(false)
   const [newQuestionId, setNewQuestionId] = useState('')
   const [newAnswerText, setNewAnswerText] = useState('')
@@ -95,6 +96,7 @@ export function MedicalRecordAnswersView({
         }
 
         setDraftValues(initialDraft)
+        setInitialDraftValues(initialDraft)
         setState({
           status: 'success',
           record,
@@ -178,6 +180,7 @@ export function MedicalRecordAnswersView({
         tone: 'success',
         text: 'Đã lưu câu trả lời. Mỗi câu hỏi đang hiển thị một câu trả lời hiện tại.',
       })
+      setInitialDraftValues({ ...draftValues })
       setVersion((v) => v + 1)
     } catch (error) {
       if (error.status === 401) {
@@ -391,11 +394,18 @@ export function MedicalRecordAnswersView({
             <RouteLink className="button button-secondary" to={detailPath}>
               Về chi tiết
             </RouteLink>
-            {editable && (
-              <button className="button button-primary" type="submit" disabled={saving}>
-                {saving ? 'Đang lưu…' : 'Lưu câu trả lời'}
-              </button>
-            )}
+            {editable && (() => {
+              const isUnchanged = JSON.stringify(draftValues) === JSON.stringify(initialDraftValues)
+              return (
+                <button
+                  className={`button ${isUnchanged ? 'button-secondary' : 'button-primary'}`}
+                  type="submit"
+                  disabled={saving || isUnchanged}
+                >
+                  {saving ? 'Đang lưu…' : 'Lưu câu trả lời'}
+                </button>
+              )
+            })()}
           </div>
         </form>
       )}

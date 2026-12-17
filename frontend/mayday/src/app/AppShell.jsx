@@ -1,12 +1,104 @@
+import { useEffect, useRef, useState } from 'react'
 import { ResourceSidebar } from './ResourceSidebar.jsx'
 import { usePathname } from './navigation.js'
 import { Icon } from '../shared/ui/Icon.jsx'
+import { Modal } from '../shared/ui/Modal.jsx'
 import { RouteLink } from './RouteLink.jsx'
-import { dashboardLink } from './permissions.js'
+import { canAccess, dashboardLink, notificationsLink } from './permissions.js'
 import { getRoleLabel } from '../features/auth/session.js'
+import { notificationsApi } from '../features/notifications/api/notifications.js'
+import { getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
+import { formatDateTime } from '../features/medical-records/model/medicalRecords.js'
 
 export function AppShell({ sections, activeSectionId, session, onSearch, onSignOut, children }) {
   const pathname = usePathname()
+  const [notifications, setNotifications] = useState([])
+  const [notifPopoverOpen, setNotifPopoverOpen] = useState(false)
+  const [selectedNotif, setSelectedNotif] = useState(null)
+  const [notifRefreshTick, setNotifRefreshTick] = useState(0)
+  const notifWrapRef = useRef(null)
+  const canViewNotif = canAccess(session, 'notifications:view')
+  const unreadCount = notifications.filter((n) => !isNotificationRead(n)).length
+
+  useEffect(() => {
+    function onNotificationsUpdated(event) {
+      const updatedItem = event?.detail?.item
+      if (updatedItem?.id !== undefined) {
+        setNotifications((prev) =>
+          prev.map((n) => (String(n.id) === String(updatedItem.id) ? updatedItem : n)),
+        )
+      }
+      setNotifRefreshTick((t) => t + 1)
+    }
+    window.addEventListener('mayday:notifications-updated', onNotificationsUpdated)
+    return () => window.removeEventListener('mayday:notifications-updated', onNotificationsUpdated)
+  }, [])
+
+  useEffect(() => {
+    if (!notifPopoverOpen) return
+    function onPointerDown(event) {
+      if (notifWrapRef.current && !notifWrapRef.current.contains(event.target)) {
+        setNotifPopoverOpen(false)
+      }
+    }
+    function onKeyDown(event) {
+      if (event.key === 'Escape') setNotifPopoverOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [notifPopoverOpen])
+
+  useEffect(() => {
+    if (!canViewNotif || !session?.accessToken) return
+    const controller = new AbortController()
+    let active = true
+    notificationsApi
+      .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
+      .then((data) => {
+        if (!active) return
+        const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
+        setNotifications(list)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [canViewNotif, session?.accessToken, pathname, notifRefreshTick])
+
+  function handleSelectNotif(item) {
+    setNotifPopoverOpen(false)
+    setSelectedNotif(item)
+  }
+
+  function handleCloseSelectedNotif() {
+    const current = selectedNotif
+    setSelectedNotif(null)
+    if (!current || isNotificationRead(current)) return
+
+    const nextItem = { ...current, is_read: 1, read_at: new Date().toISOString() }
+    setNotifications((prev) =>
+      prev.map((n) => (String(n.id) === String(current.id) ? nextItem : n)),
+    )
+    window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
+
+    if (session?.accessToken) {
+      notificationsApi
+        .markAsRead(current.id, { accessToken: session.accessToken })
+        .then((updated) => {
+          const resolved = updated?.id ? updated : nextItem
+          setNotifications((prev) =>
+            prev.map((n) => (String(n.id) === String(current.id) ? resolved : n)),
+          )
+          window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: resolved } }))
+        })
+        .catch(() => {})
+    }
+  }
   return (
     <div className="app-shell resource-shell">
       <ResourceSidebar sections={sections} activeSectionId={activeSectionId} pathname={pathname} session={session} onSignOut={onSignOut} />
@@ -16,6 +108,67 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
         <RouteLink className="brand" to={dashboardLink.path}><Icon name="brand-mark" /> DrMayDay</RouteLink>
 
         <div className="header-actions">
+          {canViewNotif && (
+            <div className="header-notif-wrap" ref={notifWrapRef}>
+              <button
+                type="button"
+                className="header-notif-link"
+                aria-label="Thông báo"
+                title="Thông báo"
+                aria-expanded={notifPopoverOpen}
+                onClick={() => setNotifPopoverOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                {unreadCount > 0 && <span className="header-notif-badge">{unreadCount}</span>}
+              </button>
+              {notifPopoverOpen && (
+                <div className="header-notif-popover" role="dialog" aria-label="Danh sách thông báo">
+                  <div className="header-notif-popover-head">
+                    <strong>Thông báo</strong>
+                    <span>{unreadCount > 0 ? `${unreadCount} chưa đọc` : 'Bạn đã xem hết thông báo'}</span>
+                  </div>
+                  <div className="header-notif-list">
+                    {notifications.length === 0 ? (
+                      <p className="header-notif-empty">Bạn đã xem hết thông báo</p>
+                    ) : (
+                      notifications.map((item) => {
+                        const unread = !isNotificationRead(item)
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={'header-notif-item' + (unread ? ' is-unread' : '')}
+                            onClick={() => handleSelectNotif(item)}
+                          >
+                            <div className="header-notif-item-top">
+                              <span className="header-notif-item-title">{item.title || 'Thông báo'}</span>
+                              {unread && <span className="header-notif-dot" aria-label="Chưa đọc" />}
+                            </div>
+                            {item.body && <p className="header-notif-item-body">{item.body}</p>}
+                            <span className="header-notif-item-meta">
+                              {getNotificationTypeMeta(item.type).label} • {formatDateTime(item.created_at)}
+                            </span>
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+                  <div className="header-notif-footer">
+                    <RouteLink
+                      className="header-notif-popover-link"
+                      to={notificationsLink.path}
+                      onClick={() => setNotifPopoverOpen(false)}
+                    >
+                      Xem hộp thư thông báo
+                    </RouteLink>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {activeSectionId && onSearch && (
             <button className="icon-button header-search" type="button" onClick={onSearch}
               aria-label="Tìm nhanh cơ sở vật chất" title="Tìm nhanh cơ sở vật chất">
@@ -43,6 +196,24 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
 
       <main className="app-main" id="main-content" tabIndex={-1}>{children}</main>
       </div>
+      {selectedNotif && (
+        <Modal title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseSelectedNotif}>
+          <div className="header-notif-detail">
+            <p className="header-notif-detail-meta">
+              {getNotificationTypeMeta(selectedNotif.type).label} • {formatDateTime(selectedNotif.created_at)}
+            </p>
+            <p className="header-notif-detail-body">{selectedNotif.body}</p>
+            {selectedNotif.reference_id && (
+              <p className="header-notif-detail-ref">Mã bản ghi liên quan: #{selectedNotif.reference_id}</p>
+            )}
+            <div className="header-notif-detail-actions">
+              <button type="button" className="button button-primary" onClick={handleCloseSelectedNotif}>
+                Đóng
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

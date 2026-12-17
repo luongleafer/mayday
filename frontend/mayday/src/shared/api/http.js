@@ -1,3 +1,5 @@
+import { handleNotifTmplMockRequest, isMockDemoLogin, isMockDemoToken } from './notifTmplMock.js'
+
 const defaultBaseUrl = '/api'
 
 function baseUrl() {
@@ -15,6 +17,10 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, { method = 'GET', body, headers, signal, accessToken, successCodes = ['1000'], returnEnvelope = false } = {}) {
+  if (isMockDemoLogin(path, method, body) || isMockDemoToken(accessToken)) {
+    return handleNotifTmplMockRequest(path, { method, body, returnEnvelope })
+  }
+
   const response = await fetch(`${baseUrl()}${path}`, {
     method,
     signal,
