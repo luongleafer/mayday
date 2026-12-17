@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { canAccess } from '../src/app/permissions.js'
 import { rxLabApi, rxLabErrorMessage } from '../src/features/rx-lab/api/rxLab.js'
 import {
+  eligibleSessions, resolveSessionId,
   formatLabStatusLabel,
   parseRecordIdInput,
   parseRxLabRoute,
@@ -26,14 +27,14 @@ test('rx01, lab01 and lab02 hit the exact endpoints, send DTOs, and accept 1000/
   }
   try {
     const rx = await rxLabApi.createPrescription('tok-rx', {
-      medicalRecordId: '3',
+      medicalRecordId: '3', medicalSessionId: '31',
       note: 'Uống sau ăn',
       items: [{ medicineName: 'Cetirizine 10mg', dosage: '1 viên', frequency: '1 lần/ngày', duration: '7 ngày', instruction: 'Tối' }],
     })
     const lab = await rxLabApi.createLabRequest('tok-lab', {
-      medicalRecordId: '2',
+      medicalRecordId: '2', medicalSessionId: '21',
       note: 'Đánh giá bạch cầu',
-      items: [{ testName: 'CBC', description: 'Lấy máu sáng' }],
+      items: [{ testCode: 'CBC', description: 'Lấy máu sáng' }],
     })
     const results = await rxLabApi.getLabResults('tok-pat', '2')
 
@@ -42,14 +43,14 @@ test('rx01, lab01 and lab02 hit the exact endpoints, send DTOs, and accept 1000/
     assert.equal(results[0].items[0].result_value, '180')
     assert.deepEqual(captured.map(call => call.url), ['/api/v1/prescriptions', '/api/v1/lab-requests', '/api/v1/lab-results/2'])
     assert.deepEqual(JSON.parse(captured[0].options.body), {
-      medical_record_id: '3',
+      medical_record_id: '3', medical_session_id: '31',
       note: 'Uống sau ăn',
       items: [{ medicine_name: 'Cetirizine 10mg', dosage: '1 viên', frequency: '1 lần/ngày', duration: '7 ngày', instruction: 'Tối' }],
     })
     assert.deepEqual(JSON.parse(captured[1].options.body), {
-      medical_record_id: '2',
+      medical_record_id: '2', medical_session_id: '21',
       note: 'Đánh giá bạch cầu',
-      items: [{ test_name: 'CBC', description: 'Lấy máu sáng' }],
+      items: [{ test_code: 'CBC', description: 'Lấy máu sáng' }],
     })
     assert.equal(captured[0].options.headers.Authorization, 'Bearer tok-rx')
   } finally { globalThis.fetch = original }
@@ -83,13 +84,13 @@ test('rx-lab validation, MR code parsing, route matching, and error mapping', ()
   assert.equal(validatePrescriptionForm({ recordId: 'MR005', items: [{ medicineName: 'Cetirizine 10mg' }] }).parsedRecordId, '5')
 
   assert.equal(validateLabRequestForm({ recordId: '1', items: [] }).valid, false)
-  assert.equal(validateLabRequestForm({ recordId: '1', items: [{ testName: '' }] }).errors.rowErrors[0], 'Vui lòng nhập tên xét nghiệm.')
+  assert.equal(validateLabRequestForm({ recordId: '1', items: [{ testCode: '' }] }).errors.rowErrors[0], 'Vui lòng chọn xét nghiệm.')
 
   for (const [code, expected] of [
     ['8001', 'Vui lòng chọn ít nhất một thuốc trong đơn.'],
     ['8002', 'Vui lòng nhập tên thuốc.'],
     ['8101', 'Vui lòng chọn ít nhất một xét nghiệm.'],
-    ['8102', 'Vui lòng nhập tên xét nghiệm.'],
+    ['8102', 'Vui lòng chọn xét nghiệm.'],
     ['3105', 'Bạn không được phân công cho bệnh án này.'],
     ['3106', 'Bạn không có quyền truy cập dữ liệu này.'],
     ['4001', 'Không tìm thấy bệnh án.'],
@@ -110,4 +111,14 @@ test('doctor/admin access all rx-lab views; patient only views lab-results; othe
     assert.equal(canAccess({ roles: [role] }, 'lab-requests:view'), canWrite)
     assert.equal(canAccess({ roles: [role] }, 'lab-results:view'), canWrite || role === 'patient')
   }
+})
+
+test('only a unique eligible session is automatic and choices belong to the current record', () => {
+  const sessions = [{ medical_session_id: 1 }, { medical_session_id: 2 }]
+  assert.deepEqual(eligibleSessions({ medical_record_id: 3, sessions }, '4'), [])
+  assert.equal(resolveSessionId([], ''), '')
+  assert.equal(resolveSessionId(sessions.slice(0, 1), ''), '1')
+  assert.equal(resolveSessionId(sessions, ''), '')
+  assert.equal(resolveSessionId(sessions, '3'), '')
+  assert.equal(resolveSessionId(sessions, '2'), '2')
 })
