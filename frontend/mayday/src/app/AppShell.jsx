@@ -9,7 +9,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   const pathname = usePathname()
   return (
     <div className="app-shell resource-shell">
-      <ResourceSidebar sections={sections} activeSectionId={activeSectionId} pathname={pathname} session={session} onSignOut={onSignOut} />
+      <ResourceSidebar sections={sections} activeSectionId={activeSectionId} pathname={pathname} session={session} />
       <div className="workspace-body">
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <header className="app-header">

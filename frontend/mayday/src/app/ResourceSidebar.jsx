@@ -5,9 +5,22 @@ import { canAccess, dashboardLink, getVisibleResourceGroups } from './permission
 import { Icon } from '../shared/ui/Icon.jsx'
 import './sidebar.css'
 
-export function ResourceSidebar({ sections, activeSectionId, pathname, session, onSignOut }) {
+export function ResourceSidebar({ sections, activeSectionId, pathname, session }) {
   const [openBy, setOpenBy] = useState(null)
-  const rail = openBy === null
+  const [pinned, setPinned] = useState(() => {
+    try { return sessionStorage.getItem('mayday.sidebar.pinned') === 'true' }
+    catch { return false }
+  })
+  const rail = !pinned && openBy === null
+  const toggleLabel = pinned ? 'Thu gọn thanh bên' : 'Ghim thanh bên'
+
+  function togglePin() {
+    setPinned(!pinned)
+    setOpenBy(null)
+    try { sessionStorage.setItem('mayday.sidebar.pinned', String(!pinned)) }
+    catch { /* Pinning still works when storage is unavailable. */ }
+  }
+
   const sidebar = useRef(null)
   const nav = useRef(null)
   const groups = getVisibleResourceGroups(session, sections)
@@ -75,11 +88,17 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session, 
           </li>
         })}
       </ul>
-      <div className="u040-footer"><button type="button" className="u040-it" aria-label="Đăng xuất" title="Đăng xuất" onClick={onSignOut}><Icon name="account" /><span className="u040-label" aria-hidden={rail}>Đăng xuất</span></button></div>
-      <button className="u040-tog" type="button" aria-controls="resource-navigation" aria-expanded={!rail}
-        aria-label={rail ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={() => setOpenBy(rail ? 'touch' : null)}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-      </button>
+      <div className="u040-footer">
+        <button type="button" className="u040-it" aria-label={toggleLabel} title={toggleLabel}
+          aria-controls="resource-navigation" onClick={togglePin}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d={pinned ? 'm16 9-3 3 3 3' : 'm14 9 3 3-3 3'} />
+          </svg>
+          <span className="u040-label" aria-hidden={rail}>{toggleLabel}</span>
+        </button>
+      </div>
     </aside>
   </div>
 }
