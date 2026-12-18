@@ -21,6 +21,7 @@ import './facilities.css'
 const FacilityPage = lazy(() => import('./FacilityPage.jsx').then(module => ({ default: module.FacilityPage })))
 const DashboardHome = lazy(() => import('../dashboard/DashboardHome.jsx').then(module => ({ default: module.DashboardHome })))
 const Uas7Page = lazy(() => import('../uas7/Uas7Page.jsx').then(module => ({ default: module.Uas7Page })))
+const MediaPage = lazy(() => import('../media/MediaPage.jsx').then(module => ({ default: module.MediaPage })))
 const PatientsPage = lazy(() => import('../patients/PatientsPage.jsx').then(module => ({ default: module.PatientsPage })))
 const MedicalRecordsPage = lazy(() => import('../medical-records/MedicalRecordsPage.jsx').then(module => ({ default: module.MedicalRecordsPage })))
 const RxLabPage = lazy(() => import('../rx-lab/RxLabPage.jsx').then(module => ({ default: module.RxLabPage })))
@@ -51,6 +52,9 @@ export function FacilityWorkspace(props) {
     if (pathname === '/' && home && home !== '/') navigate(home)
   }, [pathname, home])
   if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} onExpired={props.onExpired} />
+  if (['/media', '/media/answer-images'].includes(pathname) && canAccess(session, 'media:view')) {
+    return <MediaPage key={pathname} {...props} sections={facilitySections} answers={pathname.endsWith('/answer-images')} />
+  }
   if (/^\/uas7(?:\/.*)?$/.test(pathname) && canAccess(session, 'uas7:view')) return <Uas7Page {...props} sections={facilitySections} />
   if (/^\/patients\/?$/.test(pathname)) return <PatientsPage {...props} sections={facilitySections} />
   if (parseMedicalRecordRoute(pathname)) return <MedicalRecordsPage {...props} sections={facilitySections} />

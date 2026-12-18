@@ -5,12 +5,12 @@ const grants = {
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
     'templates:view', 'notifications:view',
-    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'templates:view', 'notifications:view',
+    'templates:view', 'notifications:view', 'media:view',
   ],
   receptionist: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
@@ -18,7 +18,7 @@ const grants = {
   ],
   patient: [
     'dashboard:view', 'my-medical-record:view', 'my-history:view',
-    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view',
+    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view', 'media:view',
   ],
 }
 
@@ -49,6 +49,7 @@ export const resourceGroups = [
       { id: 'medical-history', path: '/medical-history', label: 'Lịch sử khám', icon: 'nav-history' },
       { id: 'my-medical-record', path: '/my-medical-record', label: 'Bệnh án của tôi', icon: 'nav-records' },
       { id: 'my-history', path: '/my-history', label: 'Lịch sử của tôi', icon: 'nav-history' },
+      { id: 'media', path: '/media', label: 'Kho ảnh', icon: 'card-photo' },
     ],
   },
   {
