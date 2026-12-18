@@ -168,7 +168,7 @@ export function TemplatesListView({ session, onExpired }) {
           <p>Quản lý các mẫu phiếu dùng để tạo bệnh án mới.</p>
         </div>
         <button type="button" className="button button-primary" onClick={openCreateModal}>
-          + Tạo mẫu phiếu
+          Tạo mẫu phiếu
         </button>
       </header>
 
@@ -341,6 +341,7 @@ export function TemplatesListView({ session, onExpired }) {
 
       {formModal && (
         <Modal
+          className="modal-tight"
           title={formModal.mode === 'create' ? 'Tạo mẫu phiếu khám mới' : 'Chỉnh sửa thông tin mẫu phiếu'}
           onDismiss={() => !saving && setFormModal(null)}
         >
@@ -434,7 +435,7 @@ export function TemplatesListView({ session, onExpired }) {
       )}
 
       {deleteTarget && (
-        <Modal title="Xác nhận xóa mẫu phiếu" onDismiss={() => !deleting && setDeleteTarget(null)}>
+        <Modal className="modal-tight" title="Xác nhận xóa mẫu phiếu" onDismiss={() => !deleting && setDeleteTarget(null)}>
           <div className="tmpl-modal-form">
             <p>
               Bạn có chắc muốn xóa mẫu phiếu <strong>{deleteTarget.name}</strong> ({deleteTarget.code_template})?

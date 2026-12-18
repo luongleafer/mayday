@@ -5,7 +5,7 @@ const grants = {
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
     'templates:view', 'notifications:view',
-    'users:view', 'roles-permissions:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
@@ -82,7 +82,8 @@ export const resourceGroups = [
     icon: 'nav-patients',
     items: [
       { id: 'users', path: '/users', label: 'Quản lý người dùng', icon: 'account' },
-      { id: 'roles-permissions', path: '/roles-permissions', label: 'Vai trò & quyền hạn', icon: 'lock' },
+      { id: 'roles', path: '/roles', label: 'Quản lý vai trò', icon: 'nav-system' },
+      { id: 'permissions', path: '/permissions', label: 'Quản lý quyền hạn', icon: 'lock' },
     ],
   },
 ]

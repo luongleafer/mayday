@@ -423,7 +423,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
           </div>
 
           {selectedNotif && (
-            <Modal title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseNotification}>
+            <Modal className="modal-tight" title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseNotification}>
               <div className="notif-detail-modal">
                 <p className="notif-detail-meta">
                   {getNotificationTypeMeta(selectedNotif.type).label} • {formatDateTime(selectedNotif.created_at)}
@@ -442,7 +442,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
           )}
 
           {deleteTarget && (
-            <Modal title="Xác nhận xóa thông báo" onDismiss={() => !deleting && setDeleteTarget(null)}>
+            <Modal className="modal-tight" title="Xác nhận xóa thông báo" onDismiss={() => !deleting && setDeleteTarget(null)}>
               <div className="notif-detail-modal">
                 <p>Bạn có chắc muốn xóa thông báo &ldquo;{deleteTarget.title}&rdquo;? Thao tác này không thể hoàn tác.</p>
                 <div className="notif-modal-actions">
@@ -469,6 +469,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
 
           {pushConfirm && (
             <Modal
+              className="modal-tight"
               title={pushConfirm === 'enable' ? 'Xác nhận bật thông báo' : 'Xác nhận tắt thông báo'}
               onDismiss={() => !pushBusy && setPushConfirm(null)}
             >
