@@ -4,18 +4,21 @@ const grants = {
     'dashboard:view', 'branches:view', 'departments:view', 'rooms:view',
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
+    'templates:view', 'notifications:view',
     'users:view', 'roles-permissions:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
+    'templates:view', 'notifications:view',
   ],
   receptionist: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
+    'notifications:view',
   ],
   patient: [
     'dashboard:view', 'my-medical-record:view', 'my-history:view',
-    'uas7:view', 'uas7:create', 'lab-results:view',
+    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view',
   ],
 }
 
@@ -25,6 +28,14 @@ export function canAccess(session, permission) {
 
 export const dashboardLink = {
   id: 'dashboard', path: '/dashboard', label: 'Tổng quan', icon: 'dashboard',
+}
+
+export const templatesLink = {
+  id: 'templates', path: '/templates', label: 'Mẫu phiếu khám', icon: 'nav-records',
+}
+
+export const notificationsLink = {
+  id: 'notifications', path: '/notifications', label: 'Thông báo', icon: 'nav-bell',
 }
 
 export const resourceGroups = [
@@ -77,7 +88,11 @@ export const resourceGroups = [
 ]
 
 export function getResourceItems(sections = []) {
-  return resourceGroups.flatMap((group) => group.facility ? sections : group.items)
+  return [
+    ...resourceGroups.flatMap((group) => group.facility ? sections : group.items),
+    templatesLink,
+    notificationsLink,
+  ]
 }
 
 export function getVisibleResourceGroups(session, sections = []) {

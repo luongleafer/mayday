@@ -13,6 +13,8 @@ import { createCatalog } from './model/rows.js'
 import { facilitySections, getFacilityRoute } from './model/sections.js'
 import { parseMedicalRecordRoute } from '../medical-records/model/medicalRecords.js'
 import { parseRxLabRoute } from '../rx-lab/model/rxLab.js'
+import { parseNotificationsRoute } from '../notifications/model/notifications.js'
+import { parseTemplatesRoute } from '../templates/model/templates.js'
 import './facilities.css'
 
 const FacilityPage = lazy(() => import('./FacilityPage.jsx').then(module => ({ default: module.FacilityPage })))
@@ -21,6 +23,8 @@ const Uas7Page = lazy(() => import('../uas7/Uas7Page.jsx').then(module => ({ def
 const PatientsPage = lazy(() => import('../patients/PatientsPage.jsx').then(module => ({ default: module.PatientsPage })))
 const MedicalRecordsPage = lazy(() => import('../medical-records/MedicalRecordsPage.jsx').then(module => ({ default: module.MedicalRecordsPage })))
 const RxLabPage = lazy(() => import('../rx-lab/RxLabPage.jsx').then(module => ({ default: module.RxLabPage })))
+const NotificationsPage = lazy(() => import('../notifications/NotificationsPage.jsx').then(module => ({ default: module.NotificationsPage })))
+const TemplatesPage = lazy(() => import('../templates/TemplatesPage.jsx').then(module => ({ default: module.TemplatesPage })))
 
 const emptyCatalog = createCatalog([], [], [])
 
@@ -48,6 +52,8 @@ export function FacilityWorkspace(props) {
   if (/^\/patients\/?$/.test(pathname)) return <PatientsPage {...props} sections={facilitySections} />
   if (parseMedicalRecordRoute(pathname)) return <MedicalRecordsPage {...props} sections={facilitySections} />
   if (parseRxLabRoute(pathname)) return <RxLabPage {...props} sections={facilitySections} />
+  if (parseNotificationsRoute(pathname)) return <NotificationsPage {...props} sections={facilitySections} />
+  if (parseTemplatesRoute(pathname)) return <TemplatesPage {...props} sections={facilitySections} />
   if (section && allowed) return <FacilityContent {...props} />
   return <AppShell sections={facilitySections} session={session} onSignOut={onSignOut}>
     <section className="access-state" aria-labelledby="access-title">

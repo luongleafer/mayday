@@ -155,7 +155,15 @@ export function RecordEditor({ action, section, catalog, catalogRequest, accessT
   const neededRequest = needDetail && detailRequest.status !== 'success' ? detailRequest
     : !isBranch && catalogRequest.status !== 'success' ? catalogRequest : null
   const [submission, setSubmission] = useState(idle)
+  const [dirty, setDirty] = useState(false)
   const inFlight = useRef(false)
+  const isUnchangedEdit = edit && !dirty
+
+  function checkDirty(formEl) {
+    if (!edit || !record || !formEl) return
+    const values = formValues(new FormData(formEl), section.id)
+    setDirty(Object.keys(changedValues(values, record)).length > 0)
+  }
   const needsParent = isDepartment || (!isBranch && (!edit || mode === 'assign'))
   const missingParents = needsParent && parentOptions(section.id, catalog).length === 0
   const label = section.label.toLowerCase()
@@ -217,9 +225,9 @@ export function RecordEditor({ action, section, catalog, catalogRequest, accessT
       footer={(close, closing) => (
         <>
           <button className="button button-quiet" type="button" onClick={close} disabled={submission.busy || closing}>Hủy</button>
-          <button className={"button button-primary" + (submission.busy ? " facility-action-busy" : "")} type="submit" form={formId} aria-busy={submission.busy}
-            disabled={Boolean(neededRequest || missingParents || submission.busy || closing)}>
-            {!isBranch && !submission.busy && <Icon name={edit ? 'save' : isDepartment ? 'check-white' : 'room-add'} />}
+          <button className={"button " + (isUnchangedEdit ? "button-secondary" : "button-primary") + (submission.busy ? " facility-action-busy" : "")} type="submit" form={formId} aria-busy={submission.busy}
+            disabled={Boolean(neededRequest || missingParents || submission.busy || closing || isUnchangedEdit)}>
+            {!isBranch && !submission.busy && !isUnchangedEdit && <Icon name={edit ? 'save' : isDepartment ? 'check-white' : 'room-add'} />}
             {submission.busy ? 'Đang lưu…' : edit ? 'Lưu thay đổi' : 'Thêm ' + label}
           </button>
         </>
@@ -228,7 +236,7 @@ export function RecordEditor({ action, section, catalog, catalogRequest, accessT
         <RequestPanel request={neededRequest} onRetry={neededRequest === detailRequest
           ? () => setDetailVersion((version) => version + 1) : onRetry} />
       ) : (
-        <form id={formId} onSubmit={submit} noValidate>
+        <form id={formId} onSubmit={submit} onInput={(e) => checkDirty(e.currentTarget)} onChange={(e) => checkDirty(e.currentTarget)} noValidate>
           <fieldset className="editor-fields" disabled={submission.busy}>
             {submission.error && <p className="notice notice-error" role="alert">{submission.error}</p>}
             <EditorFields fieldIds={fields} section={section} mode={mode} record={record} catalog={catalog}
