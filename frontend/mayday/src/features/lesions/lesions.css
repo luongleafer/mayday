@@ -1,0 +1,79 @@
+body:has(.lesion-page){min-width:320px}
+.lesion-page{max-width:1240px;margin:auto;padding:12px 0 40px}
+.lesion-breadcrumb{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-bottom:28px}
+.lesion-breadcrumb a{text-decoration:none}
+.lesion-page h1{font-size:30px;letter-spacing:-.8px;margin:0}
+.lesion-page h2{font-size:18px;margin:0}
+.lesion-page .page-heading{align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+.lesion-page .page-heading p,.lesion-section-heading p{color:var(--muted);margin:8px 0 0;font-size:13px}
+.lesion-page .button-primary{border-radius:11px;padding:12px 18px;box-shadow:0 4px 12px #2c5eae18}
+.lesion-panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px}
+.lesion-toolbar{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.lesion-toolbar form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.lesion-toolbar label,.lesion-fields label{display:grid;gap:8px;font-size:12px;color:var(--muted);min-width:0}
+.lesion-toolbar .text-input{min-height:42px}
+.lesion-fields{border:0;padding:0;margin:0;display:grid;gap:18px;min-width:0}
+.lesion-fields .text-input{width:100%;color:var(--ink)}
+.lesion-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lesion-context{border-top:1px solid var(--line);padding-top:16px}
+.lesion-context summary{cursor:pointer;font-size:13px;font-weight:600;margin-bottom:16px}
+.lesion-editor{max-width:740px;width:calc(100% - 32px)}
+.lesion-editor .u032{margin:auto}
+.lesion-sliders{display:grid;justify-items:center;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:16px}
+.lesion-sliders .u017{--ux-page:var(--surface);--ux-shadow-strong:rgba(40,30,80,.3);min-width:0}
+.lesion-source{display:flex;background:#eff3f9;border-radius:10px;padding:4px;gap:4px}
+.lesion-source button{flex:1;background:transparent;border:0;padding:10px;border-radius:8px;color:var(--muted);font-size:12px}
+.lesion-source button[aria-pressed=true]{background:white;color:var(--brand);box-shadow:0 2px 5px #12223a0c}
+.lesion-empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.lesion-empty h2,.lesion-empty h3{color:var(--ink)}
+.lesion-empty p{font-size:13px;line-height:1.8}
+.lesion-empty>.icon{width:36px;height:36px;margin-bottom:18px}
+.lesion-empty-orb{display:grid;place-items:center;width:76px;height:76px;background:#edf2ff;border-radius:24px;margin:0 auto 24px;color:var(--primary)}
+.lesion-empty-orb .icon{width:36px;height:36px}
+.lesion-episode-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:20px}
+.lesion-episode-card{position:relative;transition:box-shadow .25s ease,transform .25s ease}
+.lesion-episode-card:hover{box-shadow:0 10px 28px #15346512;transform:translateY(-3px)}
+.lesion-card-mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#eef2ff;color:var(--primary);margin-bottom:22px}
+.lesion-episode-card>small{font-size:11px;color:var(--muted)}
+.lesion-episode-card h2{margin:8px 0 12px;overflow-wrap:anywhere}
+.lesion-episode-card a{text-decoration:none}
+.lesion-episode-card>p{font-size:13px;color:var(--muted);line-height:1.8;white-space:pre-wrap}
+.lesion-episode-card footer{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px;margin-top:24px;font-size:11px;color:var(--muted)}
+.lesion-episode-card footer a{font-weight:600}
+.lesion-back{display:inline-block;margin-bottom:24px;text-decoration:none;font-size:13px}
+.lesion-section-heading{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lesion-eyebrow{display:block;color:var(--primary);font-size:11px;margin-bottom:10px}
+.lesion-episode-header{margin-bottom:24px}
+.lesion-description{color:var(--muted);white-space:pre-wrap;font-size:13px}
+.lesion-metadata{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:18px;margin:24px 0 0}
+.lesion-metadata dt{color:var(--muted);font-size:11px}
+.lesion-metadata dd{margin:6px 0 0;font-size:13px;overflow-wrap:anywhere}
+.lesion-actions{display:flex;gap:16px;flex-wrap:wrap}
+.lesion-actions button{font-size:12px}
+.lesion-detail-layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:24px;align-items:start}
+.lesion-location-content{display:grid;gap:24px;min-width:0}
+.lesion-locations{padding:20px}
+.lesion-location-list{display:grid;gap:10px;margin-top:24px}
+.lesion-location-list a{display:flex;gap:12px;align-items:center;padding:14px 12px;border:1px solid transparent;border-radius:12px;text-decoration:none;color:var(--ink)}
+.lesion-location-list a[aria-current]{border-color:#c6d6f0;background:#f1f6ff}
+.lesion-location-list a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.lesion-location-list strong{display:block;font-size:13px}
+.lesion-location-list small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+.lesion-location-mark{display:grid;place-items:center;width:32px;height:38px;border-radius:10px;background:#eef2ff;color:var(--primary);flex:none}
+.lesion-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:18px;margin-top:24px}
+.lesion-photo{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.lesion-photo-image{width:100%;height:220px;border:0;background:#f1f5fa;padding:12px;cursor:zoom-in}
+.lesion-photo-image img{width:100%;height:100%;object-fit:contain;border-radius:8px}
+.lesion-photo-caption{padding:18px}
+.lesion-photo-caption>p{font-size:11px;color:var(--muted)}
+.lesion-milestone{display:inline-flex;font-size:11px;padding:5px 9px;background:#eef2ff;border-radius:6px;color:#435bb5}
+.lesion-milestone.is-peak{background:#fff0e9;color:#a04d20}
+.lesion-milestone.is-normal{background:#e9f7f1;color:#23734f}
+.lesion-scores{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
+.lesion-scores dt{font-size:11px;color:var(--muted)}
+.lesion-scores dd{margin:5px 0 0;font-size:22px;font-weight:600}
+.lesion-scores small{font-size:10px;color:var(--muted);font-weight:400}
+.lesion-photo-caption .lesion-actions{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+@media(max-width:1000px){.lesion-detail-layout{grid-template-columns:1fr}.lesion-location-list{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+@media(max-width:600px){.lesion-panel{padding:18px}.lesion-page h1{font-size:25px}.lesion-form-grid,.lesion-sliders{grid-template-columns:1fr}.lesion-toolbar form{width:100%}.lesion-toolbar label{flex:1;min-width:120px}.lesion-editor{width:calc(100% - 20px)}}
+@media(prefers-reduced-motion:reduce){.lesion-episode-card{transition:none}.lesion-episode-card:hover{transform:none}.u017-bub{transform:translateX(-50%)!important}}

@@ -17,11 +17,13 @@ import { parseNotificationsRoute } from '../notifications/model/notifications.js
 import { parseTemplatesRoute } from '../templates/model/templates.js'
 import { parseAdminRoute } from '../admin/model/admin.js'
 import './facilities.css'
+import { parseLesionRoute } from '../lesions/api.js'
 
 const FacilityPage = lazy(() => import('./FacilityPage.jsx').then(module => ({ default: module.FacilityPage })))
 const DashboardHome = lazy(() => import('../dashboard/DashboardHome.jsx').then(module => ({ default: module.DashboardHome })))
 const Uas7Page = lazy(() => import('../uas7/Uas7Page.jsx').then(module => ({ default: module.Uas7Page })))
 const MediaPage = lazy(() => import('../media/MediaPage.jsx').then(module => ({ default: module.MediaPage })))
+const LesionsPage = lazy(() => import('../lesions/LesionsPage.jsx').then(module => ({ default: module.LesionsPage })))
 const PatientsPage = lazy(() => import('../patients/PatientsPage.jsx').then(module => ({ default: module.PatientsPage })))
 const MedicalRecordsPage = lazy(() => import('../medical-records/MedicalRecordsPage.jsx').then(module => ({ default: module.MedicalRecordsPage })))
 const RxLabPage = lazy(() => import('../rx-lab/RxLabPage.jsx').then(module => ({ default: module.RxLabPage })))
@@ -52,6 +54,8 @@ export function FacilityWorkspace(props) {
     if (pathname === '/' && home && home !== '/') navigate(home)
   }, [pathname, home])
   if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} onExpired={props.onExpired} />
+  const lesionRoute = parseLesionRoute(pathname)
+  if (lesionRoute && canAccess(session, 'lesions:view')) return <LesionsPage key={pathname} {...props} route={lesionRoute} sections={facilitySections} />
   if (['/media', '/media/answer-images'].includes(pathname) && canAccess(session, 'media:view')) {
     return <MediaPage key={pathname} {...props} sections={facilitySections} answers={pathname.endsWith('/answer-images')} />
   }

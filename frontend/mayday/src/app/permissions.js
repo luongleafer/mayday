@@ -5,12 +5,12 @@ const grants = {
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
     'templates:view', 'notifications:view',
-    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view', 'lesions:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'templates:view', 'notifications:view', 'media:view',
+    'templates:view', 'notifications:view', 'media:view', 'lesions:view',
   ],
   receptionist: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
@@ -18,7 +18,7 @@ const grants = {
   ],
   patient: [
     'dashboard:view', 'my-medical-record:view', 'my-history:view',
-    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view', 'media:view',
+    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view', 'media:view', 'lesions:view',
   ],
 }
 
@@ -65,6 +65,7 @@ export const resourceGroups = [
     icon: 'nav-treatment',
     items: [
       { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'department-allergy' },
+      { id: 'lesions', path: '/lesions', label: 'Tổn thương da', icon: 'department-allergy' },
     ],
   },
   {
