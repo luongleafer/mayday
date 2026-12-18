@@ -197,7 +197,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
       <main className="app-main" id="main-content" tabIndex={-1}>{children}</main>
       </div>
       {selectedNotif && (
-        <Modal title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseSelectedNotif}>
+        <Modal className="modal-tight" title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseSelectedNotif}>
           <div className="header-notif-detail">
             <p className="header-notif-detail-meta">
               {getNotificationTypeMeta(selectedNotif.type).label} • {formatDateTime(selectedNotif.created_at)}

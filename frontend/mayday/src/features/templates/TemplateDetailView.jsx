@@ -505,7 +505,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       )}
 
       {editTmplOpen && (
-        <Modal title="Sửa thông tin mẫu phiếu" onDismiss={() => !busy && setEditTmplOpen(false)}>
+        <Modal className="modal-tight" title="Sửa thông tin mẫu phiếu" onDismiss={() => !busy && setEditTmplOpen(false)}>
           <form className="tmpl-modal-form" onSubmit={handleSaveTemplate} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
@@ -567,6 +567,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {sectionModal && (
         <Modal
+          className="modal-tight"
           title={sectionModal.mode === 'create' ? 'Thêm phần nội dung' : 'Sửa thông tin phần'}
           onDismiss={() => !busy && setSectionModal(null)}
         >
@@ -633,6 +634,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {questionModal && (
         <Modal
+          className="modal-tight"
           title={questionModal.mode === 'create' ? 'Thêm câu hỏi mới' : 'Chỉnh sửa câu hỏi'}
           onDismiss={() => !busy && setQuestionModal(null)}
         >
@@ -811,6 +813,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {deleteConfirm && (
         <Modal
+          className="modal-tight"
           title={deleteConfirm.kind === 'section' ? 'Xác nhận xóa phần nội dung' : 'Xác nhận xóa câu hỏi'}
           onDismiss={() => !busy && setDeleteConfirm(null)}
         >
@@ -832,7 +835,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       )}
 
       {previewOpen && (
-        <Modal title={`Xem trước: ${template.name}`} onDismiss={() => setPreviewOpen(false)}>
+        <Modal className="modal-tight" title={`Xem trước: ${template.name}`} onDismiss={() => setPreviewOpen(false)}>
           <div className="tmpl-preview-body">
             {sections.map((sec) => {
               const visibleQuestions = (sec.questions || []).filter((q) => shouldShowQuestion(q, previewAnswers))

@@ -839,6 +839,14 @@ body:has(dialog[open]) {
   overscroll-behavior: contain;
 }
 
+.modal-tight .modal-header {
+  padding: 16px 24px 8px;
+}
+
+.modal-tight .modal-body {
+  padding: 8px 24px 20px;
+}
+
 .modal-footer {
   justify-content: end;
   border-top: 1px solid var(--line);

@@ -15,6 +15,7 @@ import { parseMedicalRecordRoute } from '../medical-records/model/medicalRecords
 import { parseRxLabRoute } from '../rx-lab/model/rxLab.js'
 import { parseNotificationsRoute } from '../notifications/model/notifications.js'
 import { parseTemplatesRoute } from '../templates/model/templates.js'
+import { parseAdminRoute } from '../admin/model/admin.js'
 import './facilities.css'
 
 const FacilityPage = lazy(() => import('./FacilityPage.jsx').then(module => ({ default: module.FacilityPage })))
@@ -25,6 +26,8 @@ const MedicalRecordsPage = lazy(() => import('../medical-records/MedicalRecordsP
 const RxLabPage = lazy(() => import('../rx-lab/RxLabPage.jsx').then(module => ({ default: module.RxLabPage })))
 const NotificationsPage = lazy(() => import('../notifications/NotificationsPage.jsx').then(module => ({ default: module.NotificationsPage })))
 const TemplatesPage = lazy(() => import('../templates/TemplatesPage.jsx').then(module => ({ default: module.TemplatesPage })))
+const UsersPage = lazy(() => import('../admin/UsersPage.jsx').then(module => ({ default: module.UsersPage })))
+const RolesPermissionsPage = lazy(() => import('../admin/RolesPermissionsPage.jsx').then(module => ({ default: module.RolesPermissionsPage })))
 
 const emptyCatalog = createCatalog([], [], [])
 
@@ -54,6 +57,17 @@ export function FacilityWorkspace(props) {
   if (parseRxLabRoute(pathname)) return <RxLabPage {...props} sections={facilitySections} />
   if (parseNotificationsRoute(pathname)) return <NotificationsPage {...props} sections={facilitySections} />
   if (parseTemplatesRoute(pathname)) return <TemplatesPage {...props} sections={facilitySections} />
+  const adminRoute = parseAdminRoute(pathname)
+  if (adminRoute?.section === 'users') return <UsersPage {...props} route={adminRoute} sections={facilitySections} />
+  if (adminRoute?.section === 'roles') {
+    return <RolesPermissionsPage {...props} initialTab="roles" activeSectionId="roles" sections={facilitySections} />
+  }
+  if (adminRoute?.section === 'permissions') {
+    return <RolesPermissionsPage {...props} initialTab="permissions" activeSectionId="permissions" sections={facilitySections} />
+  }
+  if (adminRoute?.section === 'roles-permissions') {
+    return <RolesPermissionsPage {...props} initialTab="roles" activeSectionId="roles-permissions" showTabs sections={facilitySections} />
+  }
   if (section && allowed) return <FacilityContent {...props} />
   return <AppShell sections={facilitySections} session={session} onSignOut={onSignOut}>
     <section className="access-state" aria-labelledby="access-title">
