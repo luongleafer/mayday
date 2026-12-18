@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
@@ -20,6 +21,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
   const [minYearFilter, setMinYearFilter] = useState('')
   const [maxYearFilter, setMaxYearFilter] = useState('')
   const [showFilters, setShowFilters] = useState(false)
+  const [sort, setSort] = useState(null)
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
@@ -38,6 +40,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
         maxYear: maxYearFilter,
         page,
         limit: PAGE_LIMIT,
+        sortBy: sort?.key, sortDir: sort?.dir,
       },
       { accessToken: session.accessToken, signal: controller.signal },
     )
@@ -58,7 +61,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
       active = false
       controller.abort()
     }
-  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, page, version, session.accessToken, onExpired, api])
+  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, sort, page, version, session.accessToken, onExpired, api])
 
   const forbiddenByServer = state.status === 'error' && (String(state.error?.code) === '3103' || state.error?.status === 403)
 
@@ -66,6 +69,8 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
     event.preventDefault()
     setState((current) => ({ ...current, status: 'loading', error: null }))
     setPage(1)
+    setSort(null)
+    setVersion(v => v + 1)
     setAppliedKeyword(keywordInput.trim())
   }
 
@@ -295,8 +300,17 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
               <table className="patients-table">
                 <thead>
                   <tr>
-                    <th>HỌ TÊN</th>
-                    <th>SỐ ĐIỆN THOẠI</th>
+                    {[['full_name', 'Họ tên'], ['phone', 'Số điện thoại']].map(([key, label]) => {
+                      const active = sort?.key === key
+                      return <th key={key} scope="col" aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        <button type="button" className="patients-sort" onClick={() => {
+                          setPage(1)
+                          setSort({ key, dir: active && sort.dir === 'asc' ? 'desc' : 'asc' })
+                        }}>
+                          {label}<span aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : '↕'}</span>
+                        </button>
+                      </th>
+                    })}
                     <th>THAO TÁC</th>
                   </tr>
                 </thead>
@@ -309,10 +323,10 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                           type="button"
                           onClick={() => goToHistory(patient)}
                         >
-                          {patient.full_name || `Bệnh nhân #${patient.user_id}`}
+                          <MatchText query={appliedKeyword}>{patient.full_name || `Bệnh nhân #${patient.user_id}`}</MatchText>
                         </button>
                       </td>
-                      <td className="patients-phone-cell">{formatPhoneDisplay(patient.phone)}</td>
+                      <td className="patients-phone-cell"><MatchText query={appliedKeyword}>{formatPhoneDisplay(patient.phone)}</MatchText></td>
                       <td className="patients-actions-cell">
                         <button
                           className="patients-row-action"

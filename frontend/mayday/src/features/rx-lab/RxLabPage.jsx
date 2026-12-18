@@ -42,13 +42,13 @@ export function RxLabPage({ session, sections, onSignOut, onExpired }) {
           </button>
         </div>
       ) : route.view === 'prescriptions' ? (
-        <PrescriptionsView
+        <PrescriptionsView key={route.recordId}
           session={session}
           routeRecordId={route.recordId}
           onExpired={onExpired}
         />
       ) : route.view === 'lab-requests' ? (
-        <LabRequestsView
+        <LabRequestsView key={route.recordId}
           session={session}
           routeRecordId={route.recordId}
           onExpired={onExpired}
