@@ -383,12 +383,12 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
               <div>
                 <h2 id="notif-push-title">Thông báo đẩy</h2>
                 <p className="notif-card-sub">
-                  Nhận nhắc lịch khám và báo kết quả xét nghiệm ngay trên trình duyệt này.
+                  Nhận thông báo hệ thống, nhắc lịch khám, báo kết quả xét nghiệm, ...
                 </p>
               </div>
 
               <div className="notif-device-row">
-                <span className="notif-device-label">Trình duyệt này</span>
+                <span className="notif-device-label">Thông báo của tài khoản này</span>
                 <span className={`notif-pill ${pushRegistered ? 'notif-pill-ok' : 'notif-pill-muted'}`}>
                   {pushRegistered ? 'Đã bật' : 'Chưa bật'}
                 </span>

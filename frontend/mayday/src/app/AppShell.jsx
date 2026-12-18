@@ -128,7 +128,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
                 <div className="header-notif-popover" role="dialog" aria-label="Danh sách thông báo">
                   <div className="header-notif-popover-head">
                     <strong>Thông báo</strong>
-                    <span>{unreadCount > 0 ? `${unreadCount} chưa đọc` : 'Bạn đã xem hết thông báo'}</span>
+                    {unreadCount > 0 && <span>{unreadCount} chưa đọc</span>}
                   </div>
                   <div className="header-notif-list">
                     {notifications.length === 0 ? (
