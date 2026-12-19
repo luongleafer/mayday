@@ -8,11 +8,11 @@
   --ux-line-2: #c0cddd;
   --ux-accent: var(--primary);
   --ux-ease: cubic-bezier(.2,.8,.2,1);
-  --ux-spring: cubic-bezier(.34,1.45,.64,1);
+  --ux-spring: var(--ease-out);
   font-family: inherit;
   color: var(--ux-ink);
   -webkit-font-smoothing: antialiased;
-  letter-spacing: -.01em;
+  letter-spacing: 0;
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: break-word;
 }
@@ -25,12 +25,12 @@
 .u032-dash rect{fill:none;stroke:var(--ux-line-2);stroke-width:2;stroke-dasharray:8 7;transition:stroke .3s var(--ux-ease)}
 .u032-zone:hover .u032-dash rect,.u032.is-over .u032-dash rect{stroke:var(--ux-accent);animation:u032-march .9s linear infinite}
 @keyframes u032-march{to{stroke-dashoffset:-30}}
-.u032.is-over .u032-zone{transform:scale(1.03);background:color-mix(in srgb,var(--ux-accent) 7%,var(--ux-surface))}
-.u032-orb{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,#5B8CFF,#8B6CFF);box-shadow:0 16px 28px -14px rgba(91,108,255,.8);transition:transform .5s var(--ux-spring)}
+.u032.is-over .u032-zone{background:color-mix(in srgb,var(--ux-accent) 5%,var(--ux-surface))}
+.u032-orb{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:var(--ux-accent);background:var(--soft-blue);transition:background-color 160ms var(--ux-ease)}
 .u032-orb svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.u032-zone:hover .u032-orb{transform:translateY(-4px)}
-.u032.is-over .u032-orb{transform:translateY(-8px) scale(1.1) rotate(-6deg)}
-.u032-zone b{margin-top:14px;font-size:15.5px;font-weight:720;letter-spacing:-.02em}
+.u032-zone:hover .u032-orb{background:var(--background)}
+.u032.is-over .u032-orb{background:var(--surface)}
+.u032-zone b{margin-top:16px;font-size:14px;font-weight:500;letter-spacing:0}
 .u032-zone b em{font-style:normal;color:var(--ux-accent)}
 .u032-zone small{margin-top:4px;font-size:12.5px;color:var(--ux-ink-3)}
 .u032-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}

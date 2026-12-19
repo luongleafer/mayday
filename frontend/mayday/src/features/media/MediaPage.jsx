@@ -3,6 +3,8 @@ import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { Icon } from '../../shared/ui/Icon.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
+import { StatusImage } from '../../shared/ui/StatusImage.jsx'
 import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
 import { displayDate } from '../facilities/model/rows.js'
 import { mediaApi, mediaError } from './api.js'
@@ -26,11 +28,14 @@ function ImageCard({ row, answers, canDelete, onAction }) {
   return <article className="media-card">
     <button className="media-thumbnail" type="button" disabled={!url} aria-label={'Xem ' + name}
       onClick={() => onAction({ mode: 'preview', item, name })}>
-      {url ? <img src={url} loading="lazy" alt={name} /> : <Icon name="card-photo" />}
+      <StatusImage key={url} src={url} alt={name} />
     </button>
     <div className="media-caption">
       <div className="media-file-title"><span className="media-file-icon"><Icon name="card-photo" /></span><h3>{name}</h3></div>
       <small>{answers ? row.option_value : [item.file_type, item.created_at && displayDate(item.created_at)].filter(Boolean).join(' · ')}</small>
+      {(answers || item.medical_record_id) && <div className="entity-state-row" style={{ marginTop: 8 }}>
+        <EntityStatus tone="info">{answers ? 'Đã gắn vào câu trả lời' : 'Có liên kết bệnh án'}</EntityStatus>
+      </div>}
       {item.description && <p>{item.description}</p>}
       <div className="media-actions">
         {!answers && <button className="row-action" onClick={() => onAction({ mode: 'link', item })}>Gắn vào câu trả lời</button>}
@@ -72,7 +77,7 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
         <div><div className="media-breadcrumb">Bệnh nhân &amp; bệnh án <span>/</span> Kho ảnh</div><h1>{answers ? 'Ảnh theo câu trả lời' : 'Kho ảnh'}</h1>
           <p>{answers ? 'Tra cứu và quản lý ảnh đính kèm trên phiếu khám.' : 'Quản lý ảnh đã tải lên và đính kèm ảnh vào phiếu khám.'}</p>
         </div>
-        {(!answers || target && request.status === 'success') && <button className="button button-primary"
+        {(!answers || target && request.status === 'success') && !(request.status === 'success' && Array.isArray(rows) && !rows.length) && <button className="button button-primary"
           onClick={() => setAction({ mode: answers ? 'link' : 'upload' })}><Icon name="add" />{answers ? 'Gắn ảnh' : 'Tải ảnh lên'}</button>}
       </header>
       <nav className="media-nav" aria-label="Quản lý ảnh">
@@ -101,7 +106,7 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
       </div>
     </section>
     {action?.mode === 'preview' ? <Modal title={action.name} onDismiss={() => setAction(null)}>
-      <img className="media-preview" alt={action.name} src={picture(action.item)} />
+      <StatusImage className="media-preview" alt={action.name} src={picture(action.item)} loading="eager" />
     </Modal> : action && <MediaDialog action={action} session={session} answerId={answers ? target : ''}
       onExpired={onExpired} onDismiss={() => setAction(null)} onSaved={saved} />}
   </AppShell>

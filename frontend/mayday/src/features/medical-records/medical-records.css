@@ -14,8 +14,8 @@
   margin: 0;
   color: var(--ink);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -.03em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -39,14 +39,14 @@
 .mr-card h2 {
   margin: 0 0 6px;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .mr-card h3 {
   margin: 0 0 8px;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -196,8 +196,8 @@
   border-bottom: 1px solid var(--line);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .mr-table tbody tr {
@@ -215,7 +215,7 @@
 
 .mr-code-link {
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -292,7 +292,7 @@
 }
 
 .mr-meta-strong {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Action bar & Tabs */
@@ -381,7 +381,7 @@
 
 .mr-stepper .is-active {
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .mr-stepper .is-done {

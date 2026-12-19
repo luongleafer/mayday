@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
+import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
@@ -325,8 +326,11 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                         >
                           <MatchText query={appliedKeyword}>{patient.full_name || `Bệnh nhân #${patient.user_id}`}</MatchText>
                         </button>
+                        <small className="entity-secondary">Mã bệnh nhân {patient.user_id}</small>
                       </td>
-                      <td className="patients-phone-cell"><MatchText query={appliedKeyword}>{formatPhoneDisplay(patient.phone)}</MatchText></td>
+                      <td className="patients-phone-cell">{patient.phone
+                        ? <MatchText query={appliedKeyword}>{formatPhoneDisplay(patient.phone)}</MatchText>
+                        : <EntityStatus tone="warning">Chưa có số liên hệ</EntityStatus>}</td>
                       <td className="patients-actions-cell">
                         <button
                           className="patients-row-action"

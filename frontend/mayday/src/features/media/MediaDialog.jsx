@@ -69,7 +69,7 @@ export function MediaDialog({ action, session, answerId, onExpired, onDismiss, o
     <form id={formId} onSubmit={submit}>
       <fieldset className="media-fields" disabled={busy}>
         {mode === 'upload' && <>
-          <LucianUpload busy={busy} />
+          <LucianUpload busy={busy} error={error} onSelect={() => setError('')} />
           <details><summary>Thông tin bổ sung</summary><div className="media-fields">
             <label>Mã hồ sơ bệnh án<input className="text-input" name="medical_record_id" /></label>
             <label>Mã câu hỏi<input className="text-input" name="question_id" /></label>

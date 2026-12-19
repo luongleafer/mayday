@@ -1,8 +1,5 @@
 import { useRef, useState } from 'react'
-import cloud from '../../assets/login/cloud.png'
-import userIcon from '../../assets/login/user.png'
-import keyIcon from '../../assets/login/key.png'
-import logo from '../../assets/login/logo.svg'
+import logo from '../../assets/figma/brand-mark.svg'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { signIn, signUp } from './api.js'
 import './login.css'
@@ -163,17 +160,15 @@ export function LoginPage({ notice, onSignIn }) {
   return (
     <main className={'login-page' + (isRegister ? ' is-register' : '')}>
       <aside className="login-welcome" aria-labelledby="login-welcome-title">
-        <img className="login-cloud login-cloud-top" src={cloud} alt="" aria-hidden="true" />
-        <img className="login-cloud login-cloud-bottom" src={cloud} alt="" aria-hidden="true" />
         <a className="login-brand" href="/" aria-label="DrMayDay — Trang chủ">
           <img src={logo} alt="" /> <span>DrMayDay</span>
         </a>
         <div className="login-welcome-copy">
-          <h2 id="login-welcome-title">{isRegister ? 'Chào mừng trở lại!' : 'Xin chào!'}</h2>
+          <h2 id="login-welcome-title">Khám bệnh &amp;<br />theo dõi mề đay</h2>
           <p>
             {isRegister
-              ? 'Để giữ kết nối với chúng tôi, vui lòng đăng nhập bằng thông tin cá nhân của bạn.'
-              : 'Nhập thông tin cá nhân và bắt đầu hành trình cùng chúng tôi.'}
+              ? 'Đã có tài khoản DrMayDay? Đăng nhập để tiếp tục theo dõi hồ sơ của bạn.'
+              : 'Lưu hồ sơ khám, ghi nhận triệu chứng và theo dõi tiến triển điều trị tại DrMayDay.'}
           </p>
           <button
             className="login-pill login-welcome-switch"
@@ -198,8 +193,7 @@ export function LoginPage({ notice, onSignIn }) {
                 <legend className="sr-only">Thông tin đăng nhập</legend>
                 <div className="login-fields">
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="login-phone">Tên hoặc số điện thoại</label>
+                    <label htmlFor="login-phone">Tên hoặc số điện thoại</label>
                     <input
                       id="login-phone"
                       name="phone"
@@ -211,8 +205,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={keyIcon} alt="" />
-                    <label className="sr-only" htmlFor="login-password">Mật khẩu</label>
+                    <label htmlFor="login-password">Mật khẩu</label>
                     <input
                       id="login-password"
                       name="password"
@@ -231,7 +224,7 @@ export function LoginPage({ notice, onSignIn }) {
                 </div>
                 {submission.error && <p className="notice notice-error login-error" role="alert">{submission.error}</p>}
                 <button className="login-text-action login-forgot" type="button" onClick={() => setHelp('password')}>
-                  Quên mật khẩu ?
+                  Quên mật khẩu?
                 </button>
                 <button className={'login-pill login-submit' + (passwordReady ? '' : ' is-muted')} type="submit">
                   {submission.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
@@ -244,8 +237,7 @@ export function LoginPage({ notice, onSignIn }) {
                 <legend className="sr-only">Thông tin đăng ký</legend>
                 <div className="login-fields">
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-full-name">Họ và tên</label>
+                    <label htmlFor="register-full-name">Họ và tên</label>
                     <input
                       id="register-full-name"
                       name="full_name"
@@ -256,8 +248,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-phone">Số điện thoại</label>
+                    <label htmlFor="register-phone">Số điện thoại</label>
                     <input
                       id="register-phone"
                       name="phone"
@@ -269,8 +260,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-gender">Giới tính</label>
+                    <label htmlFor="register-gender">Giới tính</label>
                     <select id="register-gender" name="gender" defaultValue="">
                       <option value="">Giới tính (không bắt buộc)</option>
                       <option value="male">Nam</option>
@@ -280,8 +270,7 @@ export function LoginPage({ notice, onSignIn }) {
                     <ChevronDown />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={keyIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-password">Mật khẩu</label>
+                    <label htmlFor="register-password">Mật khẩu</label>
                     <input
                       id="register-password"
                       name="password"
@@ -297,8 +286,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={keyIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-confirm-password">Xác nhận mật khẩu</label>
+                    <label htmlFor="register-confirm-password">Xác nhận mật khẩu</label>
                     <input
                       id="register-confirm-password"
                       name="confirm_password"

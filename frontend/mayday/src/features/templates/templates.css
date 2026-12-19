@@ -15,8 +15,8 @@
   margin: 0;
   color: var(--ink);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -.03em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -106,8 +106,8 @@
   border-bottom: 1px solid var(--line);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
 }
 
@@ -133,7 +133,7 @@
   padding: 0;
   background: none;
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   cursor: pointer;

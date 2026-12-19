@@ -4,6 +4,8 @@ import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { Icon } from '../../shared/ui/Icon.jsx'
+import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
+import { StatusImage } from '../../shared/ui/StatusImage.jsx'
 import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
 import { displayDate } from '../facilities/model/rows.js'
 import { LesionEditor } from './LesionEditor.jsx'
@@ -53,8 +55,11 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
           const url = safeImage(row.attachment?.file_url ?? row.file_url)
           return <article className="lesion-photo" key={entityId(row, 'photo_id')}>
             <button className="lesion-photo-image" disabled={!url} onClick={() => setPreview(row)} aria-label="Xem ảnh tiến triển">
-              {url ? <img src={url} alt={milestones[row.milestone] ?? 'Ảnh tiến triển'} loading="lazy" /> : <Icon name="card-photo" />}</button>
-            <div className="lesion-photo-caption"><span className={'lesion-milestone is-' + row.milestone}>{milestones[row.milestone] ?? row.milestone}</span>
+              <StatusImage key={url} src={url} alt={milestones[row.milestone] ?? 'Ảnh tiến triển'} /></button>
+            <div className="lesion-photo-caption"><EntityStatus tone={{ start: 'info', peak: 'warning', normal: 'success' }[row.milestone] ?? 'neutral'}>
+              {milestones[row.milestone] ?? 'Mốc chưa xác định'}</EntityStatus>
+              {['itch_score', 'pain_score', 'burn_score'].some((key) => row[key] == null || row[key] === '') &&
+                <div className="entity-state-row" style={{ marginTop: 8 }}><EntityStatus>Chưa ghi đủ điểm triệu chứng</EntityStatus></div>}
               <p>{displayDate(row.taken_at ?? row.created_at)}</p>
               <dl className="lesion-scores">{[['Ngứa', 'itch_score'], ['Đau', 'pain_score'], ['Rát', 'burn_score']].map(([label, key]) =>
                 <div key={key}><dt>{label}</dt><dd>{row[key] ?? '—'}<small>/10</small></dd></div>)}</dl>
@@ -65,7 +70,7 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
         })}</div>}
     </RequestState>
     {preview && <Modal title="Ảnh tiến triển" onDismiss={() => setPreview(null)}>
-      <img className="media-preview" src={safeImage(preview.attachment?.file_url ?? preview.file_url)} alt="Ảnh tổn thương" />
+      <StatusImage className="media-preview" src={safeImage(preview.attachment?.file_url ?? preview.file_url)} alt="Ảnh tổn thương" loading="eager" />
       {safeImage(preview.annotated_url) && <><h3>Ảnh chú thích</h3><img className="media-preview" src={safeImage(preview.annotated_url)} alt="Ảnh có chú thích" /></>}
       <p>{milestones[preview.milestone]} · {displayDate(preview.taken_at)}</p>
     </Modal>}

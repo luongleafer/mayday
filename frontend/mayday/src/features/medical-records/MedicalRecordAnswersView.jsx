@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
+import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
+import { InlineNotice } from '../../shared/ui/InlineNotice.jsx'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import {
   buildTemplateQuestionMap,
@@ -43,7 +45,7 @@ export function MedicalRecordAnswersView({
     Promise.all([
       api.detail(recordId, { accessToken: session.accessToken, signal: controller.signal }),
       api.summary(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
-      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => []),
+      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }),
     ])
       .then(async ([record, summary, rawAnswers]) => {
         if (!active) return
@@ -233,6 +235,8 @@ export function MedicalRecordAnswersView({
 
   const editable = !lockedByServer && canEditAnswers(session, status)
   const isCompleted = lockedByServer || status === 'completed'
+  const changed = JSON.stringify(draftValues) !== JSON.stringify(initialDraftValues)
+  const filled = rows.filter((row) => String(draftValues[row.question_id] ?? '').trim()).length
 
   let infoNotice = 'Phiếu trả lời đang ở chế độ chỉ đọc.'
   if (isCompleted) {
@@ -268,23 +272,19 @@ export function MedicalRecordAnswersView({
         </div>
       </header>
 
-      {banner ? (
-        <div className={`mr-banner mr-banner-${banner.tone || 'info'}`} role={banner.tone === 'error' ? 'alert' : 'status'}>
-          <span>{banner.text}</span>
-          <button
-            className="mr-banner-close"
-            type="button"
-            aria-label="Đóng thông báo"
-            onClick={() => setBanner(null)}
-          >
-            ×
-          </button>
+      <div className="entity-state-summary" aria-live="polite">
+        <div className="entity-state-row">
+          <EntityStatus tone={editable ? 'info' : 'neutral'}>{editable ? 'Có thể chỉnh sửa' : 'Chỉ đọc'}</EntityStatus>
+          <EntityStatus tone={saving ? 'info' : changed ? 'warning' : hasSavedAnswers ? 'success' : 'neutral'}>
+            {saving ? 'Đang lưu' : changed ? 'Có thay đổi chưa lưu' : hasSavedAnswers ? 'Đã lưu trên hệ thống' : 'Chưa có câu trả lời đã lưu'}
+          </EntityStatus>
         </div>
-      ) : (
-        <div className="mr-banner mr-banner-info">
-          {infoNotice}
-        </div>
-      )}
+        <small>{filled}/{rows.length} mục có câu trả lời</small>
+      </div>
+      <InlineNotice title={isCompleted ? 'Phiếu trả lời đã khóa' : 'Quyền cập nhật phiếu'}
+        tone={isCompleted ? 'warning' : 'info'}>{infoNotice}</InlineNotice>
+      {banner && <InlineNotice title={banner.tone === 'error' ? 'Chưa lưu được thay đổi' : 'Kết quả lưu phiếu'}
+        tone={banner.tone || 'info'} onDismiss={() => setBanner(null)}>{banner.text}</InlineNotice>}
 
       {showEmptyPrompt ? (
         <section className="mr-card mr-state-card">
@@ -395,7 +395,7 @@ export function MedicalRecordAnswersView({
               Về chi tiết
             </RouteLink>
             {editable && (() => {
-              const isUnchanged = JSON.stringify(draftValues) === JSON.stringify(initialDraftValues)
+              const isUnchanged = !changed
               return (
                 <button
                   className={`button ${isUnchanged ? 'button-secondary' : 'button-primary'}`}

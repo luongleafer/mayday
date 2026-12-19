@@ -22,7 +22,7 @@
   color: var(--brand);
   text-decoration: none;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -54,7 +54,7 @@
 
 .header-notif-popover-head strong {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -127,7 +127,7 @@
 }
 
 .header-notif-item.is-unread .header-notif-item-title {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .header-notif-dot {
@@ -222,7 +222,7 @@
   background: var(--brand);
   color: #ffffff;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .app-header {
@@ -264,8 +264,8 @@
   flex: none;
   color: var(--brand);
   font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -.04em;
+  font-weight: 600;
+  letter-spacing: 0;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -307,7 +307,7 @@
 .facility-nav-item.is-active {
   color: var(--brand);
   background: var(--active-blue);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .header-actions {
@@ -538,7 +538,7 @@
   background: rgb(255 255 255 / 79%);
   color: var(--brand);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 3px 12px rgb(35 70 94 / 6%);
 }
 
@@ -551,7 +551,7 @@
   margin: 0 0 10px;
   color: #143451;
   font-size: clamp(32px, 4vw, 48px);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -.045em;
   line-height: 1.12;
 }
@@ -569,8 +569,8 @@
 .sign-in h1 {
   margin: 0 0 4px;
   font-size: 34px;
-  font-weight: 700;
-  letter-spacing: -.04em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -829,7 +829,7 @@ body:has(dialog[open]) {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .modal-body {

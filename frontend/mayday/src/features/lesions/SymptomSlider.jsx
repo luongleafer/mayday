@@ -6,29 +6,24 @@ import './symptom-slider.css'
 export function SymptomSlider({ name, label, initialValue }) {
   const [value, setValue] = useState(Number(initialValue ?? 0))
   const [drag, setDrag] = useState(false)
-  const [tilt, setTilt] = useState(0)
   const thumb = useRef(null)
-  const previous = useRef(0)
   function position(event) {
     const rect = event.currentTarget.getBoundingClientRect()
     setValue(Math.round(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * 10))
   }
-  return <div className={'ux u017' + (drag ? ' is-drag' : '')} style={{ '--v': value / 10, '--tilt': tilt + 'deg' }}>
+  return <div className={'ux u017' + (drag ? ' is-drag' : '')} style={{ '--v': value / 10 }}>
     <input type="hidden" name={name} value={value} />
     <div className="u017-head"><b>{label}</b><span>Thang điểm 0–10</span></div>
     <div className="u017-track" onPointerDown={(event) => {
       if (event.button !== 0) return
       event.currentTarget.setPointerCapture(event.pointerId)
-      previous.current = event.clientX
       setDrag(true)
       position(event)
       thumb.current.focus()
     }} onPointerMove={(event) => {
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-      setTilt(Math.max(-22, Math.min(22, (previous.current - event.clientX) * 2)))
-      previous.current = event.clientX
       position(event)
-    }} onPointerUp={() => { setDrag(false); setTilt(0) }} onPointerCancel={() => { setDrag(false); setTilt(0) }}>
+    }} onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
       <span className="u017-fill" aria-hidden="true" />
       <span className="u017-bub" aria-hidden="true"><span>{value}</span></span>
       <span ref={thumb} className="u017-thumb" role="slider" tabIndex={0} aria-label={label}
