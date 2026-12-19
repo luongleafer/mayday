@@ -86,7 +86,8 @@
 
 .patients-table th,
 .patients-table td {
-  padding: 16px 24px;
+  padding: 12px 24px;
+  vertical-align: middle;
 }
 
 .patients-table th {
@@ -134,12 +135,32 @@
   white-space: nowrap;
 }
 
-.patients-actions-cell {
+.patients-row-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 16px;
   align-items: center;
 }
+
+.patients-create-record {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #bfd0e3;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+.patients-create-record:hover { background: var(--soft-blue); border-color: var(--primary); }
+.patient-detail-name { margin: 0 0 20px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.patient-detail-fields { display: grid; gap: 16px; margin: 0; }
+.patient-detail-fields > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+.patient-detail-fields dt { color: var(--muted); font-size: 13px; }
+.patient-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
 
 .patients-row-action {
   padding: 0;

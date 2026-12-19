@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
+import { Modal } from '../../shared/ui/Modal.jsx'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
 import { canAccess, getHomePath } from '../../app/permissions.js'
 import { patientErrorMessage, patientsApi } from './api/patients.js'
 import { CreatePatientModal } from './components/CreatePatientModal.jsx'
-import { formatPhoneDisplay, paginationBounds } from './model/patients.js'
+import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
 const PAGE_LIMIT = 10
@@ -27,6 +28,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
+  const [selectedPatient, setSelectedPatient] = useState(null)
   const [state, setState] = useState({ status: 'loading', items: [], totalRecords: 0, error: null })
 
   useEffect(() => {
@@ -332,7 +334,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                         </button>
                       </th>
                     })}
-                    <th>THAO TÁC</th>
+                    <th scope="col">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -342,7 +344,8 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                         <button
                           className="patients-name-link"
                           type="button"
-                          onClick={() => goToHistory(patient)}
+                          onClick={() => setSelectedPatient(patient)}
+                          aria-haspopup="dialog"
                         >
                           <MatchText query={appliedKeyword}>{patient.full_name || `Bệnh nhân #${patient.user_id}`}</MatchText>
                         </button>
@@ -352,20 +355,22 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                         ? <MatchText query={appliedKeyword}>{formatPhoneDisplay(patient.phone)}</MatchText>
                         : <EntityStatus tone="warning">Chưa có số liên hệ</EntityStatus>}</td>
                       <td className="patients-actions-cell">
-                        <button
-                          className="patients-row-action"
-                          type="button"
-                          onClick={() => goToCreateRecord(patient)}
-                        >
-                          Tạo bệnh án
-                        </button>
-                        <button
-                          className="patients-row-action"
-                          type="button"
-                          onClick={() => goToHistory(patient)}
-                        >
-                          Xem lịch sử
-                        </button>
+                        <div className="patients-row-actions">
+                          <button
+                            className="patients-create-record"
+                            type="button"
+                            onClick={() => goToCreateRecord(patient)}
+                          >
+                            Tạo bệnh án
+                          </button>
+                          <button
+                            className="patients-row-action"
+                            type="button"
+                            onClick={() => goToHistory(patient)}
+                          >
+                            Xem lịch sử
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -421,6 +426,22 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             </footer>
           </section>
         )}
+
+        {selectedPatient && <Modal title="Thông tin bệnh nhân" compact onDismiss={() => setSelectedPatient(null)}
+          footer={(_close, closing) => <>
+            <button className="patients-row-action" type="button" disabled={closing}
+              onClick={() => goToHistory(selectedPatient)}>Xem lịch sử</button>
+            <button className="button button-primary" type="button" disabled={closing}
+              onClick={() => goToCreateRecord(selectedPatient)}>Tạo bệnh án</button>
+          </>}>
+          <h3 className="patient-detail-name">{selectedPatient.full_name || 'Chưa có họ tên'}</h3>
+          <dl className="patient-detail-fields">
+            <div><dt>Mã bệnh nhân</dt><dd>{selectedPatient.user_id}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : 'Chưa có thông tin'}</dd></div>
+            <div><dt>Giới tính</dt><dd>{formatGenderLabel(selectedPatient.gender) === '—' ? 'Chưa có thông tin' : formatGenderLabel(selectedPatient.gender)}</dd></div>
+            <div><dt>Năm sinh</dt><dd>{selectedPatient.year_of_birth || 'Chưa có thông tin'}</dd></div>
+          </dl>
+        </Modal>}
 
         {createOpen && (
           <CreatePatientModal
