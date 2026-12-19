@@ -28,6 +28,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -262,6 +263,29 @@ public class LesionEpisodeService {
         DotTonThuongDa saved = dotTonThuongDaRepository.saveAndFlush(episode);
         entityManager.refresh(saved);
         return ApiResponseEnum.OK.withData(toLesionEpisodeItem(saved));
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<Map<String, Object>> deleteLesionEpisode(
+            String episodeId,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        Long parsedEpisodeId = parseEpisodeId(episodeId);
+
+        DotTonThuongDa episode = dotTonThuongDaRepository.findById(parsedEpisodeId)
+                .orElseThrow(() -> new NotFoundException("lesion episode", parsedEpisodeId));
+
+        if (episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion episode");
+        }
+
+        dotTonThuongDaRepository.delete(episode);
+        dotTonThuongDaRepository.flush();
+        return ApiResponseEnum.OK.withData(Map.of());
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {
