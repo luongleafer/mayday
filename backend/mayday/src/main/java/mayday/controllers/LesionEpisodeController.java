@@ -5,14 +5,19 @@ import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateLesionEpisodeResponseDto;
+import mayday.dto.responses.LesionEpisodeItemDto;
 import mayday.services.LesionEpisodeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/lesion-episodes")
@@ -28,5 +33,13 @@ public class LesionEpisodeController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(lesionEpisodeService.createLesionEpisode(request, authentication));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<LesionEpisodeItemDto>>> getMyLesionEpisodes(
+            @RequestParam(name = "medical_record_id", required = false) String medicalRecordId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(lesionEpisodeService.getMyLesionEpisodes(medicalRecordId, authentication));
     }
 }

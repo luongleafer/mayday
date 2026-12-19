@@ -8,6 +8,7 @@ import mayday.dto.requests.CreateLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.CreateLesionEpisodeResponseDto;
+import mayday.dto.responses.LesionEpisodeItemDto;
 import mayday.entities.lesion.DotTonThuongDa;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.BenhNhan;
@@ -27,6 +28,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -104,7 +106,57 @@ public class LesionEpisodeService {
                 .updatedAt(format(saved.getThoiDiemCapNhat()))
                 .build();
 
-        return new ApiResponse<>("1001", "Tạo đợt tổn thương thành công", responseData);
+        return ApiResponseEnum.OK.withData(responseData);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<List<LesionEpisodeItemDto>> getMyLesionEpisodes(
+            String medicalRecordId,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        if (!benhNhanRepository.existsById(patientId)) {
+            throw new NotFoundException("patient", patientId);
+        }
+
+        List<DotTonThuongDa> episodes;
+        if (medicalRecordId != null && !medicalRecordId.isBlank()) {
+            Long recordId = parseMedicalRecordId(medicalRecordId);
+            HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(recordId)
+                    .orElseThrow(() -> new NotFoundException("medical record", recordId));
+
+            if (!patientId.equals(medicalRecord.getMaBenhNhan())) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's record");
+            }
+
+            if (medicalRecord.getBenhAnMayDayMan() == null || isClosed(medicalRecord)) {
+                return ApiResponseEnum.NO_DATA.withData(null);
+            }
+
+            episodes = dotTonThuongDaRepository
+                    .findByBenhNhan_MaBenhNhanAndBenhAnMayDayMan_MaHoSoOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(
+                            patientId, recordId);
+        } else {
+            boolean hasActiveChronicRecord = hoSoBenhAnRepository.findByBenhNhan_MaBenhNhan(patientId).stream()
+                    .anyMatch(record -> record.getBenhAnMayDayMan() != null && !isClosed(record));
+            if (!hasActiveChronicRecord) {
+                return ApiResponseEnum.NO_DATA.withData(null);
+            }
+
+            episodes = dotTonThuongDaRepository
+                    .findByBenhNhan_MaBenhNhanOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(patientId);
+        }
+
+        if (episodes.isEmpty()) {
+            return ApiResponseEnum.NO_DATA.withData(null);
+        }
+
+        List<LesionEpisodeItemDto> data = episodes.stream()
+                .map(this::toLesionEpisodeItem)
+                .toList();
+        return ApiResponse.ok(data);
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {
@@ -174,6 +226,34 @@ public class LesionEpisodeService {
 
     private String normalizeOptionalText(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private boolean isClosed(HoSoBenhAn medicalRecord) {
+        return "completed".equalsIgnoreCase(medicalRecord.getTrangThai())
+                || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai());
+    }
+
+    private LesionEpisodeItemDto toLesionEpisodeItem(DotTonThuongDa episode) {
+        return LesionEpisodeItemDto.builder()
+                .episodeId(String.valueOf(episode.getMaDotTonThuongDa()))
+                .medicalRecordId(episode.getBenhAnMayDayMan() == null
+                        ? null : String.valueOf(episode.getBenhAnMayDayMan().getMaHoSo()))
+                .patientId(String.valueOf(episode.getBenhNhan().getMaBenhNhan()))
+                .name(episode.getTenDotTonThuongDa())
+                .occurredAt(format(episode.getThoiDiemXuatHien()))
+                .contextTags(formatContextTag(episode.getHoanCanhXuatHien()))
+                .contextOther(episode.getHoanCanhXuatHienKhac())
+                .medicationName(episode.getTenThuocDungGanThoiDiemXuatHien())
+                .medicationTakenAgo(episode.getThoiGianDungThuocTruocKhiXuatHien())
+                .medicationUnit(episode.getDonViThoiGian())
+                .description(episode.getChiTietDotTonThuong())
+                .createdAt(format(episode.getThoiDiemTao()))
+                .updatedAt(format(episode.getThoiDiemCapNhat()))
+                .build();
+    }
+
+    private String formatContextTag(String contextTag) {
+        return "Khac".equalsIgnoreCase(contextTag) ? "[\"Khac\"]" : contextTag;
     }
 
     private void validateContext(String contextTag, String contextOther) {
