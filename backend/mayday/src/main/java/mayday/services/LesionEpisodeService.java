@@ -1,8 +1,6 @@
 package mayday.services;
 
 import jakarta.persistence.EntityManager;
-import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
@@ -159,6 +157,27 @@ public class LesionEpisodeService {
         return ApiResponse.ok(data);
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<LesionEpisodeItemDto> getLesionEpisode(
+            String episodeId,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        Long parsedEpisodeId = parseEpisodeId(episodeId);
+
+        DotTonThuongDa episode = dotTonThuongDaRepository.findById(parsedEpisodeId)
+                .orElseThrow(() -> new NotFoundException("lesion episode", parsedEpisodeId));
+
+        if (episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
+        }
+
+        return ApiResponseEnum.OK.withData(toLesionEpisodeItem(episode));
+    }
+
     private Long resolveAuthenticatedPatientId(Authentication authentication) {
         if (authentication == null || authentication.getName() == null || authentication.getName().isBlank()) {
             throw new ApiException(HttpStatus.FORBIDDEN,
@@ -186,6 +205,23 @@ public class LesionEpisodeService {
         } catch (NumberFormatException exception) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     ApiResponseEnum.INVALID_PARAMETER_TYPE, "Medical record id must be a positive number");
+        }
+    }
+
+    private Long parseEpisodeId(String episodeId) {
+        if (episodeId == null || episodeId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Episode id is required");
+        }
+        try {
+            long id = Long.parseLong(episodeId.strip());
+            if (id <= 0) {
+                throw new NumberFormatException("ID must be positive");
+            }
+            return id;
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_TYPE, "Episode id must be a positive number");
         }
     }
 

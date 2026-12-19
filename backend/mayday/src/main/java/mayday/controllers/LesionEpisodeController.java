@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,5 +42,13 @@ public class LesionEpisodeController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(lesionEpisodeService.getMyLesionEpisodes(medicalRecordId, authentication));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<LesionEpisodeItemDto>> getLesionEpisode(
+            @PathVariable("id") String episodeId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(lesionEpisodeService.getLesionEpisode(episodeId, authentication));
     }
 }
