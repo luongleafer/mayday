@@ -133,7 +133,11 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
   }
   return <AppShell sections={sections} activeSectionId="lesions" session={session} onSignOut={onSignOut}>
     <section className="lesion-page">
-      <nav className="lesion-breadcrumb" aria-label="Điều hướng"><RouteLink to="/lesions">Theo dõi tổn thương</RouteLink>{episodeId && <><span>/</span><span>Chi tiết đợt</span></>}</nav>
+      <nav className="breadcrumb" aria-label="Đường dẫn">
+        <span>Theo dõi điều trị</span>
+        <span aria-hidden="true">›</span>
+        {episodeId ? <><RouteLink to="/lesions">Tổn thương da</RouteLink><span aria-hidden="true">›</span><strong>Chi tiết đợt</strong></> : <strong>Tổn thương da</strong>}
+      </nav>
       {!episodeId && <header className="page-heading"><div><h1>Theo dõi tổn thương da</h1><p>Ghi lại đợt bùng phát và quan sát sự thay đổi theo thời gian.</p></div>
         {patient && <button className="button button-primary" onClick={() => setAction({ kind: 'Episode' })}><Icon name="add" />Tạo đợt tổn thương</button>}</header>}
       {episodeId && <RouteLink className="lesion-back" to="/lesions">← Danh sách đợt tổn thương</RouteLink>}

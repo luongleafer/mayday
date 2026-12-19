@@ -73,8 +73,14 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
   const rows = request.data
   return <AppShell sections={sections} activeSectionId="media" session={session} onSignOut={onSignOut}>
     <section className="media-page">
+      <nav className="breadcrumb" aria-label="Đường dẫn">
+        <span>Bệnh nhân &amp; bệnh án</span>
+        <span aria-hidden="true">›</span>
+        <strong>{answers ? 'Ảnh theo câu trả lời' : 'Kho ảnh'}</strong>
+      </nav>
       <header className="page-heading">
-        <div><div className="media-breadcrumb">Bệnh nhân &amp; bệnh án <span>/</span> Kho ảnh</div><h1>{answers ? 'Ảnh theo câu trả lời' : 'Kho ảnh'}</h1>
+        <div>
+          <h1>{answers ? 'Ảnh theo câu trả lời' : 'Kho ảnh'}</h1>
           <p>{answers ? 'Tra cứu và quản lý ảnh đính kèm trên phiếu khám.' : 'Quản lý ảnh đã tải lên và đính kèm ảnh vào phiếu khám.'}</p>
         </div>
         {(!answers || target && request.status === 'success') && !(request.status === 'success' && Array.isArray(rows) && !rows.length) && <button className="button button-primary"

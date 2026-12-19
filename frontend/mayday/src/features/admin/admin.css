@@ -469,6 +469,7 @@
 .admin-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 
 .admin-field-full {
@@ -626,6 +627,7 @@
 }
 
 .admin-modal {
+  width: min(720px, calc(100% - 32px));
   overflow: visible;
 }
 
@@ -641,10 +643,12 @@
 .admin-dropdown {
   position: relative;
   width: 100%;
+  min-width: 0;
 }
 
 .admin-dropdown-trigger {
   width: 100%;
+  min-width: 0;
   height: 40px;
   padding: 0 12px;
   border-radius: 8px;
@@ -668,6 +672,7 @@
 }
 
 .admin-dropdown-trigger span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

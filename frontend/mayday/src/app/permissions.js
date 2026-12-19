@@ -64,7 +64,7 @@ export const resourceGroups = [
     label: 'Theo dõi điều trị',
     icon: 'nav-treatment',
     items: [
-      { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'department-allergy' },
+      { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'card-status' },
       { id: 'lesions', path: '/lesions', label: 'Tổn thương da', icon: 'department-allergy' },
     ],
   },

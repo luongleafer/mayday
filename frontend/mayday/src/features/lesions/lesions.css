@@ -1,15 +1,13 @@
-.lesion-page{max-width:1240px;margin:auto;padding:12px 0 40px}
-.lesion-breadcrumb{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-bottom:28px}
-.lesion-breadcrumb a{text-decoration:none}
-.lesion-page h1{font-size:28px;font-weight:500;letter-spacing:0;margin:0}
-.lesion-page h2{font-size:18px;margin:0}
-.lesion-page .page-heading{align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
-.lesion-page .page-heading p,.lesion-section-heading p{color:var(--muted);margin:8px 0 0;font-size:13px}
-.lesion-page .button-primary{border-radius:8px;padding:12px 20px;box-shadow:none}
-.lesion-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px}
-.lesion-toolbar{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}
-.lesion-toolbar form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
-.lesion-toolbar label,.lesion-fields label{display:grid;gap:8px;font-size:12px;color:var(--muted);min-width:0}
+.lesion-page{display:grid;gap:18px;width:100%;padding:0 0 40px}
+.lesion-page h1{font-size:28px;font-weight:600;color:var(--ink);letter-spacing:0;line-height:1.25;margin:0}
+.lesion-page h2{font-size:18px;font-weight:600;color:var(--ink);margin:0}
+.lesion-page .page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0}
+.lesion-page .page-heading p{color:var(--muted);margin:4px 0 0}
+.lesion-section-heading p{color:var(--muted);margin:4px 0 0;font-size:13px}
+.lesion-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 24px;box-shadow:var(--elevation)}
+.lesion-toolbar{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:0}
+.lesion-toolbar form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.lesion-toolbar label,.lesion-fields label{display:grid;gap:8px;font-size:13px;font-weight:600;color:var(--ink);min-width:0}
 .lesion-toolbar .text-input{min-height:42px}
 .lesion-fields{border:0;padding:0;margin:0;display:grid;gap:18px;min-width:0}
 .lesion-fields .text-input{width:100%;color:var(--ink)}
