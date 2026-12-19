@@ -18,6 +18,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
   const [keywordInput, setKeywordInput] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
+  const [composing, setComposing] = useState(false)
   const [genderFilter, setGenderFilter] = useState('')
   const [minYearFilter, setMinYearFilter] = useState('')
   const [maxYearFilter, setMaxYearFilter] = useState('')
@@ -27,6 +28,18 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [state, setState] = useState({ status: 'loading', items: [], totalRecords: 0, error: null })
+
+  useEffect(() => {
+    const keyword = keywordInput.trim()
+    if (!allowed || composing || keyword === appliedKeyword) return
+    const timeout = window.setTimeout(() => {
+      setState((current) => ({ ...current, status: 'loading', error: null }))
+      setPage(1)
+      setSort(null)
+      setAppliedKeyword(keyword)
+    }, 300)
+    return () => window.clearTimeout(timeout)
+  }, [allowed, keywordInput, appliedKeyword, composing])
 
   useEffect(() => {
     if (!allowed) return
@@ -68,6 +81,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
   function handleSearchSubmit(event) {
     event.preventDefault()
+    if (composing) return
     setState((current) => ({ ...current, status: 'loading', error: null }))
     setPage(1)
     setSort(null)
@@ -83,6 +97,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
     setState((current) => ({ ...current, status: 'loading', error: null }))
     setPage(1)
     setAppliedKeyword('')
+    setVersion((value) => value + 1)
   }
 
   function handleLookupExisting(phone) {
@@ -167,6 +182,11 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                 placeholder="Nhập tên hoặc số điện thoại bệnh nhân"
                 value={keywordInput}
                 onChange={(event) => setKeywordInput(event.target.value)}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={(event) => {
+                  setKeywordInput(event.currentTarget.value)
+                  setComposing(false)
+                }}
               />
               <button className="button button-primary" type="submit">
                 Tìm kiếm
