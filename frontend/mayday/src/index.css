@@ -1,11 +1,12 @@
+.search-match { background: #fff0a8; color: inherit; border-radius: 2px; }
 :root {
   font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
-  --ink: #0f1e34;
-  --muted: #607493;
+  --ink: #202832;
+  --muted: #66717e;
   --surface: #fff;
-  --background: #f5f8fc;
-  --line: #e5eaf1;
-  --soft-blue: #eef2ff;
+  --background: #f6f7f8;
+  --line: #e2e5e9;
+  --soft-blue: #eef3f8;
   --icon-blue: #dbe7ff;
   --active-blue: #c4e2f5;
   --primary: #2c5eae;
@@ -14,8 +15,8 @@
   --danger-soft: #fef2f1;
   --warning: #765700;
   --cream: #fff9d2;
-  --elevation: 0 2px 7px rgb(37 52 73 / 7%);
-  --ease-out: cubic-bezier(.2, .65, .3, 1);
+  --elevation: 0 1px 2px rgb(20 28 38 / 4%);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
   color: var(--ink);
   background: var(--background);
   font-size: 14px;
@@ -29,7 +30,7 @@
 }
 
 body {
-  min-width: 1200px;
+  min-width: 320px;
   margin: 0;
 }
 

@@ -11,7 +11,10 @@ export function useFacilityRequest(load, { id, version, accessToken, onExpired }
     const controller = new AbortController()
     const request = { load, id, version, accessToken }
 
-    load(id, { accessToken, signal: controller.signal })
+    // Skip a request if React already cleaned up this effect before dispatch.
+    Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return load(id, { accessToken, signal: controller.signal })
+    })
       .then((data) => {
         if (!controller.signal.aborted) {
           setResult({ ...request, status: 'success', data })

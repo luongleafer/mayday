@@ -14,8 +14,8 @@
   margin: 0;
   color: var(--ink);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -.03em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -86,7 +86,8 @@
 
 .patients-table th,
 .patients-table td {
-  padding: 16px 24px;
+  padding: 12px 24px;
+  vertical-align: middle;
 }
 
 .patients-table th {
@@ -95,10 +96,17 @@
   border-bottom: 1px solid var(--line);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
+.patients-sort {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .25rem 0;
+  border: 0; background: transparent; color: inherit; font: inherit;
+  text-transform: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.patients-sort span { opacity: .6; }
+.patients-sort:hover, th[aria-sort] .patients-sort { color: var(--primary); }
 .patients-table tbody tr {
   border-bottom: 1px solid var(--line);
   transition: background-color 150ms var(--ease-out);
@@ -127,12 +135,32 @@
   white-space: nowrap;
 }
 
-.patients-actions-cell {
+.patients-row-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 16px;
   align-items: center;
 }
+
+.patients-create-record {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #bfd0e3;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+.patients-create-record:hover { background: var(--soft-blue); border-color: var(--primary); }
+.patient-detail-name { margin: 0 0 20px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.patient-detail-fields { display: grid; gap: 16px; margin: 0; }
+.patient-detail-fields > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+.patient-detail-fields dt { color: var(--muted); font-size: 13px; }
+.patient-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
 
 .patients-row-action {
   padding: 0;
@@ -204,7 +232,7 @@
 .patients-empty-card h2 {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .patients-empty-card p {

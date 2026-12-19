@@ -3,20 +3,17 @@ import { RouteLink } from '../../../app/RouteLink.jsx'
 import { Icon } from '../../../shared/ui/Icon.jsx'
 import { Modal } from '../../../shared/ui/Modal.jsx'
 import { getRows } from '../model/rows.js'
-import { normalizeSearch } from '../model/searchRows.js'
+import { MatchText } from '../../../shared/ui/MatchText.jsx'
+import { rankedResults } from '../../../shared/search.js'
 import { facilitySections, recordPath } from '../model/sections.js'
 import { RequestPanel } from './RequestPanel.jsx'
 
 function suggestions(catalog, query) {
-  const term = normalizeSearch(query.trim())
-  if (!term) return []
-  return facilitySections.flatMap((section) => getRows(section.id, catalog).flatMap((row) => {
-    const name = normalizeSearch(row.name)
-    const context = [row.department, row.branch, row.address].filter(Boolean).join(' · ')
-    const rank = name.startsWith(term) ? 0 : name.includes(term) ? 1 : 2
-    if (rank === 2 && !normalizeSearch(context).includes(term)) return []
-    return [{ section, row, context, rank }]
-  })).toSorted((left, right) => left.rank - right.rank).slice(0, 8)
+  if (!query.trim()) return []
+  const candidates = facilitySections.flatMap(section => getRows(section.id, catalog).map(row => ({
+    section, row, context: [row.department, row.branch, row.address].filter(Boolean).join(' · '),
+  })))
+  return rankedResults(candidates, query, item => [item.row.name, item.context]).slice(0, 8)
 }
 
 export function QuickSearch({ catalog, request, onRetry, onDismiss }) {
@@ -36,7 +33,7 @@ export function QuickSearch({ catalog, request, onRetry, onDismiss }) {
             <li key={section.id + '/' + row.id}>
               <RouteLink to={recordPath(section, row.id)} className="suggestion-link" onClick={onDismiss}>
                 <span className="row-mark"><Icon name={section.icon} /></span>
-                <span><strong>{row.name}</strong>{context && <small>{context}</small>}</span>
+                <span><strong><MatchText query={query}>{row.name}</MatchText></strong>{context && <small><MatchText query={query}>{context}</MatchText></small>}</span>
                 <span className="tag tag-blue">{section.label}</span>
               </RouteLink>
             </li>

@@ -4,18 +4,21 @@ const grants = {
     'dashboard:view', 'branches:view', 'departments:view', 'rooms:view',
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'users:view', 'roles-permissions:view',
+    'templates:view', 'notifications:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view', 'lesions:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
+    'templates:view', 'notifications:view', 'media:view', 'lesions:view',
   ],
   receptionist: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
+    'notifications:view',
   ],
   patient: [
     'dashboard:view', 'my-medical-record:view', 'my-history:view',
-    'uas7:view', 'uas7:create', 'lab-results:view',
+    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view', 'media:view', 'lesions:view',
   ],
 }
 
@@ -25,6 +28,14 @@ export function canAccess(session, permission) {
 
 export const dashboardLink = {
   id: 'dashboard', path: '/dashboard', label: 'Tổng quan', icon: 'dashboard',
+}
+
+export const templatesLink = {
+  id: 'templates', path: '/templates', label: 'Mẫu phiếu khám', icon: 'nav-records',
+}
+
+export const notificationsLink = {
+  id: 'notifications', path: '/notifications', label: 'Thông báo', icon: 'nav-bell',
 }
 
 export const resourceGroups = [
@@ -38,6 +49,7 @@ export const resourceGroups = [
       { id: 'medical-history', path: '/medical-history', label: 'Lịch sử khám', icon: 'nav-history' },
       { id: 'my-medical-record', path: '/my-medical-record', label: 'Bệnh án của tôi', icon: 'nav-records' },
       { id: 'my-history', path: '/my-history', label: 'Lịch sử của tôi', icon: 'nav-history' },
+      { id: 'media', path: '/media', label: 'Kho ảnh', icon: 'card-photo' },
     ],
   },
   {
@@ -53,6 +65,7 @@ export const resourceGroups = [
     icon: 'nav-treatment',
     items: [
       { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'department-allergy' },
+      { id: 'lesions', path: '/lesions', label: 'Tổn thương da', icon: 'department-allergy' },
     ],
   },
   {
@@ -71,13 +84,18 @@ export const resourceGroups = [
     icon: 'nav-patients',
     items: [
       { id: 'users', path: '/users', label: 'Quản lý người dùng', icon: 'account' },
-      { id: 'roles-permissions', path: '/roles-permissions', label: 'Vai trò & quyền hạn', icon: 'lock' },
+      { id: 'roles', path: '/roles', label: 'Quản lý vai trò', icon: 'nav-system' },
+      { id: 'permissions', path: '/permissions', label: 'Quản lý quyền hạn', icon: 'lock' },
     ],
   },
 ]
 
 export function getResourceItems(sections = []) {
-  return resourceGroups.flatMap((group) => group.facility ? sections : group.items)
+  return [
+    ...resourceGroups.flatMap((group) => group.facility ? sections : group.items),
+    templatesLink,
+    notificationsLink,
+  ]
 }
 
 export function getVisibleResourceGroups(session, sections = []) {

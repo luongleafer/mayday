@@ -23,10 +23,12 @@ public class BenhNhanController {
             @RequestParam(name = "min_year", required = false) Integer minYear,
             @RequestParam(name = "max_year", required = false) Integer maxYear,
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "limit", defaultValue = "20") int limit
+            @RequestParam(name = "limit", defaultValue = "20") int limit,
+            @RequestParam(name = "sort_by", required = false) String sortBy,
+            @RequestParam(name = "sort_dir", defaultValue = "asc") String sortDir
     ) {
         PatientSearchResponseDto response = benhnhanService.searchPatients(
-                keyword, gender, minYear, maxYear, page, limit
+                keyword, gender, minYear, maxYear, page, limit, sortBy, sortDir
         );
         return ResponseEntity.ok(response);
     }
