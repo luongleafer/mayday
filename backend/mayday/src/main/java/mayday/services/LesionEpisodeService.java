@@ -3,6 +3,7 @@ package mayday.services;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionEpisodeRequestDto;
+import mayday.dto.requests.EditLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.CreateLesionEpisodeResponseDto;
@@ -176,6 +177,91 @@ public class LesionEpisodeService {
         }
 
         return ApiResponseEnum.OK.withData(toLesionEpisodeItem(episode));
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<LesionEpisodeItemDto> editLesionEpisode(
+            String episodeId,
+            EditLesionEpisodeRequestDto request,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        Long parsedEpisodeId = parseEpisodeId(episodeId);
+
+        DotTonThuongDa episode = dotTonThuongDaRepository.findById(parsedEpisodeId)
+                .orElseThrow(() -> new NotFoundException("lesion episode", parsedEpisodeId));
+
+        if (episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot edit another patient's lesion episode");
+        }
+
+        if (episode.getBenhAnMayDayMan() == null) {
+            throw new NotFoundException("chronic medical record", parsedEpisodeId);
+        }
+        HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(
+                        episode.getBenhAnMayDayMan().getMaHoSo())
+                .orElseThrow(() -> new NotFoundException(
+                        "medical record", episode.getBenhAnMayDayMan().getMaHoSo()));
+        if (isClosed(medicalRecord)) {
+            return ApiResponseEnum.ACTION_DONE.withData(null);
+        }
+
+        boolean hasUpdate = request.getName() != null
+                || request.getOccurredAt() != null
+                || request.getContextTags() != null
+                || request.getContextOther() != null
+                || request.getMedicationName() != null
+                || request.getMedicationTakenAgo() != null
+                || request.getMedicationUnit() != null
+                || request.getDescription() != null;
+        if (!hasUpdate) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "At least one field is required");
+        }
+
+        if (request.getName() != null) {
+            if (request.getName().isBlank()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Episode name cannot be blank");
+            }
+            episode.setTenDotTonThuongDa(request.getName().strip());
+        }
+        if (request.getOccurredAt() != null) {
+            episode.setThoiDiemXuatHien(parseOccurredAt(request.getOccurredAt()));
+        }
+        if (request.getMedicationName() != null) {
+            episode.setTenThuocDungGanThoiDiemXuatHien(normalizeOptionalText(request.getMedicationName()));
+        }
+        if (request.getMedicationTakenAgo() != null) {
+            episode.setThoiGianDungThuocTruocKhiXuatHien(normalizeOptionalText(request.getMedicationTakenAgo()));
+        }
+        if (request.getMedicationUnit() != null) {
+            episode.setDonViThoiGian(normalizeOptionalText(request.getMedicationUnit()));
+        }
+        if (request.getDescription() != null) {
+            episode.setChiTietDotTonThuong(normalizeOptionalText(request.getDescription()));
+        }
+
+        String contextTag = request.getContextTags() == null
+                ? episode.getHoanCanhXuatHien()
+                : normalizeContextTag(request.getContextTags());
+        String contextOther = request.getContextOther() == null
+                ? episode.getHoanCanhXuatHienKhac()
+                : normalizeOptionalText(request.getContextOther());
+        if (request.getContextTags() != null && !"Khac".equalsIgnoreCase(contextTag)
+                && request.getContextOther() == null) {
+            contextOther = null;
+        }
+        validateContext(contextTag, contextOther);
+        episode.setHoanCanhXuatHien(contextTag);
+        episode.setHoanCanhXuatHienKhac(contextOther);
+
+        DotTonThuongDa saved = dotTonThuongDaRepository.saveAndFlush(episode);
+        entityManager.refresh(saved);
+        return ApiResponseEnum.OK.withData(toLesionEpisodeItem(saved));
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {

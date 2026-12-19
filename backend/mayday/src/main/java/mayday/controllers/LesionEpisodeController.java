@@ -3,6 +3,7 @@ package mayday.controllers;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionEpisodeRequestDto;
+import mayday.dto.requests.EditLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateLesionEpisodeResponseDto;
 import mayday.dto.responses.LesionEpisodeItemDto;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,5 +52,15 @@ public class LesionEpisodeController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(lesionEpisodeService.getLesionEpisode(episodeId, authentication));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<ApiResponse<LesionEpisodeItemDto>> editLesionEpisode(
+            @PathVariable("id") String episodeId,
+            @Valid @RequestBody EditLesionEpisodeRequestDto request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                lesionEpisodeService.editLesionEpisode(episodeId, request, authentication));
     }
 }
