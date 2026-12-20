@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.persistence.*;
 import lombok.*;
+import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.nguoi.BenhNhan;
 import mayday.entities.phienkham.PhienKham;
 import org.hibernate.annotations.EmbeddedColumnNaming;
@@ -67,5 +68,12 @@ public class HoSoBenhAn {
     @EmbeddedColumnNaming("%s")
     @JsonUnwrapped
     private GenericRecordInformation genericRecordInformation;
+
+    @Column(insertable = false, updatable = false)
+    private Long maMauBanDau;
+
+    @ManyToOne
+    @JoinColumn(name = "maMauBanDau", referencedColumnName = "maMau")
+    private MauBieu mauBanDau;
 
 }

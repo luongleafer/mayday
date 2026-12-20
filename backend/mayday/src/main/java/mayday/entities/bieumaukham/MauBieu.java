@@ -1,10 +1,15 @@
 package mayday.entities.bieumaukham;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+import mayday.dto.requests.CreateTemplateRequest;
+import mayday.exceptions.api.InvalidParameterValueException;
 import org.hibernate.annotations.CurrentTimestamp;
 import org.hibernate.annotations.SourceType;
 
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 /**
  * Biểu diễn một biểu mẫu trong hệ thống
@@ -13,10 +18,11 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(name = "maubieu",
         uniqueConstraints = {
-                @UniqueConstraint(columnNames = "loaiMau"),
+                @UniqueConstraint(columnNames = {"maMau", "loaiMau"}),
                 @UniqueConstraint(columnNames = {"maCode", "phienBan"})
         }
 )
+@Getter
 public class MauBieu {
 
     @Id
@@ -26,6 +32,7 @@ public class MauBieu {
     @Column(length = 50)
     private String maCode;
 
+    @Setter
     private Integer phienBan;
 
     @Column(length = 30, updatable = false, insertable = false)
@@ -33,14 +40,18 @@ public class MauBieu {
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "loaiMau", referencedColumnName = "maLoaiMau")
+    @Setter
     private DanhMucLoaiMau loaiMauTheoDanhMuc;
 
     @Column(length = 200)
+    @Setter
     private String tenMau;
 
+    @Setter
     private String moTa;
 
     @Enumerated(EnumType.STRING)
+    @Setter
     private TrangThaiMauType trangThai;
 
     private Long maNguoiTao;
@@ -52,9 +63,35 @@ public class MauBieu {
     @CurrentTimestamp(source = SourceType.DB)
     private OffsetDateTime thoiDiemCapNhat;
 
-    @CurrentTimestamp(source = SourceType.DB)
     private OffsetDateTime thoiDiemPhatHanh;
 
     @Enumerated(EnumType.STRING)
     private PhamViChiaSeType phamViChiaSe;
+
+    public static MauBieu fromRequest(CreateTemplateRequest request, Long doctorId) {
+        MauBieu newTemplate = new MauBieu();
+        newTemplate.maCode = request.codeTemplate().trim();
+        newTemplate.tenMau = request.name().trim();
+        newTemplate.moTa = request.description();
+        newTemplate.maNguoiTao = doctorId;
+        newTemplate.phamViChiaSe = PhamViChiaSeType.RIENG_TU;
+        try {
+            if (request.version() == null || request.version().isBlank()) {
+                newTemplate.phienBan = 1;
+            } else {
+                newTemplate.phienBan = Integer.parseInt(request.version().trim());
+            }
+
+            if (request.isActive() == null || request.isActive().isBlank()) {
+                newTemplate.trangThai = TrangThaiMauType.NHAP;
+            } else {
+                newTemplate.trangThai = TrangThaiMauType.valueOf(
+                        request.isActive().trim()
+                );
+            }
+        } catch (IllegalArgumentException _) {
+            throw new InvalidParameterValueException();
+        }
+        return newTemplate;
+    }
 }
