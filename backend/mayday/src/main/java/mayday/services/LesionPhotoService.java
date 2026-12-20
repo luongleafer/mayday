@@ -3,6 +3,7 @@ package mayday.services;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionPhotoRequestDto;
+import mayday.dto.requests.EditLesionPhotoMilestoneRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.CreateLesionPhotoResponseDto;
@@ -34,6 +35,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -172,6 +174,132 @@ public class LesionPhotoService {
                 .map(this::toLesionPhotoItem)
                 .toList();
         return ApiResponseEnum.OK.withData(data);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<CreateLesionPhotoResponseDto> editLesionPhotoMilestone(
+            String photoIdValue,
+            EditLesionPhotoMilestoneRequestDto request,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        Long photoId = parsePositiveId(photoIdValue, "id");
+        AnhChupTonThuong photo = anhChupTonThuongRepository.findById(photoId)
+                .orElseThrow(() -> new NotFoundException("lesion photo", photoId));
+
+        DotTonThuongDa episode = photo.getDotTonThuongDa();
+        if (episode == null || episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot edit another patient's lesion photo");
+        }
+        if (episode.getBenhAnMayDayMan() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Lesion episode must belong to a chronic medical record");
+        }
+
+        Long medicalRecordId = episode.getBenhAnMayDayMan().getMaHoSo();
+        HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(medicalRecordId)
+                .orElseThrow(() -> new NotFoundException("medical record", medicalRecordId));
+        if ("completed".equalsIgnoreCase(medicalRecord.getTrangThai())
+                || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
+            return ApiResponseEnum.ACTION_DONE.withData(null);
+        }
+
+        boolean hasUpdate = request.getMilestone() != null
+                || request.getItchScore() != null
+                || request.getPainScore() != null
+                || request.getBurnScore() != null
+                || request.getHivesCount() != null
+                || request.getLocalAuas() != null
+                || request.getAnnotatedUrl() != null;
+        if (!hasUpdate) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "At least one field is required");
+        }
+
+        if (request.getMilestone() != null) {
+            photo.setMocTienTrien(request.getMilestone().strip().toLowerCase(Locale.ROOT));
+        }
+        if (request.getItchScore() != null) {
+            photo.setDiemNguaNrs(parseScore(request.getItchScore(), "itch_score"));
+        }
+        if (request.getPainScore() != null) {
+            photo.setDiemDauNrs(parseScore(request.getPainScore(), "pain_score"));
+        }
+        if (request.getBurnScore() != null) {
+            photo.setDiemBongRatNrs(parseScore(request.getBurnScore(), "burn_score"));
+        }
+        if (request.getHivesCount() != null) {
+            photo.setSoLuongNotSan(parseHivesCount(request.getHivesCount()));
+        }
+        if (request.getLocalAuas() != null) {
+            photo.setChiSoAuasCucBo(parseLocalAuas(request.getLocalAuas()));
+        }
+        if (request.getAnnotatedUrl() != null) {
+            photo.setUrlAnh(normalizeOptionalText(request.getAnnotatedUrl()));
+        }
+
+        AnhChupTonThuong saved = anhChupTonThuongRepository.saveAndFlush(photo);
+        entityManager.refresh(saved);
+
+        CreateLesionPhotoResponseDto responseData = CreateLesionPhotoResponseDto.builder()
+                .photoId(String.valueOf(saved.getMaAnh()))
+                .episodeId(String.valueOf(episode.getMaDotTonThuongDa()))
+                .locationId(saved.getViTriTonThuong() == null
+                        ? null : String.valueOf(saved.getViTriTonThuong().getMaViTriTonThuong()))
+                .attachmentId(saved.getTepDinhKem() == null
+                        ? null : String.valueOf(saved.getTepDinhKem().getMaTepDinhKem()))
+                .takenAt(format(saved.getThoiDiemChup()))
+                .milestone(saved.getMocTienTrien())
+                .itchScore(format(saved.getDiemNguaNrs()))
+                .painScore(format(saved.getDiemDauNrs()))
+                .burnScore(format(saved.getDiemBongRatNrs()))
+                .hivesCount(format(saved.getSoLuongNotSan()))
+                .localAuas(format(saved.getChiSoAuasCucBo()))
+                .annotatedUrl(saved.getUrlAnh())
+                .createdAt(format(saved.getThoiDiemTao()))
+                .updatedAt(format(saved.getThoiDiemCapNhat()))
+                .build();
+        return ApiResponseEnum.OK.withData(responseData);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<Map<String, Object>> deleteLesionPhoto(
+            String photoIdValue,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        Long photoId = parsePositiveId(photoIdValue, "id");
+        AnhChupTonThuong photo = anhChupTonThuongRepository.findById(photoId)
+                .orElseThrow(() -> new NotFoundException("lesion photo", photoId));
+
+        DotTonThuongDa episode = photo.getDotTonThuongDa();
+        if (episode == null || episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion photo");
+        }
+        if (episode.getBenhAnMayDayMan() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Lesion episode must belong to a chronic medical record");
+        }
+
+        Long medicalRecordId = episode.getBenhAnMayDayMan().getMaHoSo();
+        HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(medicalRecordId)
+                .orElseThrow(() -> new NotFoundException("medical record", medicalRecordId));
+        if ("completed".equalsIgnoreCase(medicalRecord.getTrangThai())
+                || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
+            return ApiResponseEnum.ACTION_DONE.withData(null);
+        }
+
+        anhChupTonThuongRepository.delete(photo);
+        anhChupTonThuongRepository.flush();
+        return ApiResponseEnum.OK.withData(Map.of());
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {
