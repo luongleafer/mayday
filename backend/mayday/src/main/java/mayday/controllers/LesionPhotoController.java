@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionPhotoRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateLesionPhotoResponseDto;
+import mayday.dto.responses.LesionPhotoItemDto;
 import mayday.services.LesionPhotoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,7 +13,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/lesion-photos")
@@ -28,5 +33,13 @@ public class LesionPhotoController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(lesionPhotoService.createLesionPhoto(request, authentication));
+    }
+
+    @GetMapping("/location/{location_id}")
+    public ResponseEntity<ApiResponse<List<LesionPhotoItemDto>>> getLesionPhotosByLocation(
+            @PathVariable("location_id") String locationId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(lesionPhotoService.getLesionPhotosByLocation(locationId, authentication));
     }
 }

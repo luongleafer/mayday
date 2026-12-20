@@ -6,6 +6,7 @@ import mayday.dto.requests.CreateLesionPhotoRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.CreateLesionPhotoResponseDto;
+import mayday.dto.responses.LesionPhotoItemDto;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.lesion.AnhChupTonThuong;
 import mayday.entities.lesion.DotTonThuongDa;
@@ -32,6 +33,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -141,6 +143,35 @@ public class LesionPhotoService {
                 .build();
 
         return ApiResponseEnum.OK.withData(responseData);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<List<LesionPhotoItemDto>> getLesionPhotosByLocation(
+            String locationIdValue,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        if (!benhNhanRepository.existsById(patientId)) {
+            throw new NotFoundException("patient", patientId);
+        }
+
+        Long locationId = parsePositiveId(locationIdValue, "location_id");
+        ViTriTonThuong location = viTriTonThuongRepository.findById(locationId)
+                .orElseThrow(() -> new NotFoundException("lesion location", locationId));
+        DotTonThuongDa episode = location.getDotTonThuongDa();
+        if (episode == null || episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion photos");
+        }
+
+        List<LesionPhotoItemDto> data = anhChupTonThuongRepository
+                .findByViTriTonThuong_MaViTriTonThuongOrderByThoiDiemChupAscMaAnhAsc(locationId)
+                .stream()
+                .map(this::toLesionPhotoItem)
+                .toList();
+        return ApiResponseEnum.OK.withData(data);
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {
@@ -254,5 +285,34 @@ public class LesionPhotoService {
 
     private String format(BigDecimal value) {
         return value == null ? null : value.stripTrailingZeros().toPlainString();
+    }
+
+    private LesionPhotoItemDto toLesionPhotoItem(AnhChupTonThuong photo) {
+        TepDinhKem attachment = photo.getTepDinhKem();
+        Long episodeId = photo.getDotTonThuongDa() == null
+                ? null : photo.getDotTonThuongDa().getMaDotTonThuongDa();
+        Long locationId = photo.getViTriTonThuong() == null
+                ? null : photo.getViTriTonThuong().getMaViTriTonThuong();
+
+        return LesionPhotoItemDto.builder()
+                .photoId(String.valueOf(photo.getMaAnh()))
+                .episodeId(episodeId == null ? null : String.valueOf(episodeId))
+                .locationId(locationId == null ? null : String.valueOf(locationId))
+                .attachmentId(attachment == null ? null : String.valueOf(attachment.getMaTepDinhKem()))
+                .takenAt(format(photo.getThoiDiemChup()))
+                .milestone(photo.getMocTienTrien())
+                .itchScore(format(photo.getDiemNguaNrs()))
+                .painScore(format(photo.getDiemDauNrs()))
+                .burnScore(format(photo.getDiemBongRatNrs()))
+                .hivesCount(format(photo.getSoLuongNotSan()))
+                .localAuas(format(photo.getChiSoAuasCucBo()))
+                .annotatedUrl(photo.getUrlAnh())
+                .createdAt(format(photo.getThoiDiemTao()))
+                .updatedAt(format(photo.getThoiDiemCapNhat()))
+                .attachment(attachment == null ? null : LesionPhotoItemDto.AttachmentItemDto.builder()
+                        .attachmentId(String.valueOf(attachment.getMaTepDinhKem()))
+                        .fileUrl(attachment.getDuongDanUrl())
+                        .build())
+                .build();
     }
 }
