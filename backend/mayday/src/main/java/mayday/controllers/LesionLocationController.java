@@ -16,10 +16,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/lesion-locations")
@@ -54,5 +56,14 @@ public class LesionLocationController {
     ) {
         return ResponseEntity.ok(lesionLocationService.editLesionLocation(
                 locationId, request, authentication));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> deleteLesionLocation(
+            @PathVariable("id") String locationId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(lesionLocationService.deleteLesionLocation(
+                locationId, authentication));
     }
 }

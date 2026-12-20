@@ -28,6 +28,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Map;
 import java.util.List;
 
 @Service
@@ -218,6 +219,41 @@ public class LesionLocationService {
         ViTriTonThuong saved = viTriTonThuongRepository.saveAndFlush(location);
         entityManager.refresh(saved);
         return ApiResponseEnum.OK.withData(toLesionLocationItem(saved));
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<Map<String, Object>> deleteLesionLocation(
+            String locationIdValue,
+            Authentication authentication
+    ) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        Long locationId = parsePositiveId(locationIdValue, "id");
+        ViTriTonThuong location = viTriTonThuongRepository.findById(locationId)
+                .orElseThrow(() -> new NotFoundException("lesion location", locationId));
+
+        DotTonThuongDa episode = location.getDotTonThuongDa();
+        if (episode == null || episode.getBenhNhan() == null
+                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion location");
+        }
+
+        if (episode.getBenhAnMayDayMan() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE, "Lesion episode must belong to a chronic medical record");
+        }
+        Long medicalRecordId = episode.getBenhAnMayDayMan().getMaHoSo();
+        HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(medicalRecordId)
+                .orElseThrow(() -> new NotFoundException("medical record", medicalRecordId));
+        if ("completed".equalsIgnoreCase(medicalRecord.getTrangThai())
+                || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
+            return ApiResponseEnum.ACTION_DONE.withData(null);
+        }
+
+        viTriTonThuongRepository.delete(location);
+        viTriTonThuongRepository.flush();
+        return ApiResponseEnum.OK.withData(Map.of());
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {
