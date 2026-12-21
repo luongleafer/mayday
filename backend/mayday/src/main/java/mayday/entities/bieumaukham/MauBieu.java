@@ -9,6 +9,7 @@ import org.hibernate.annotations.CurrentTimestamp;
 import org.hibernate.annotations.SourceType;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -94,4 +95,7 @@ public class MauBieu {
         }
         return newTemplate;
     }
+
+    @OneToMany(mappedBy = "template")
+    private List<PhanMau> sections;
 }

@@ -1,19 +1,14 @@
 package mayday.forms;
 
 import com.jayway.jsonpath.JsonPath;
+import mayday.DoctorFunctionalityBaseTest;
 import mayday.dto.requests.CreateTemplateRequest;
 import mayday.dto.requests.EditTemplateRequest;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.entities.bieumaukham.PhamViChiaSeType;
 import mayday.entities.bieumaukham.TrangThaiMauType;
-import mayday.entities.nguoi.TaiKhoan;
 import mayday.repositories.MauBieuRepository;
-import mayday.repositories.NhanVienRepository;
-import mayday.repositories.TaiKhoanRepository;
-import mayday.repositories.VaiTroRepository;
-import mayday.security.AccountDetails;
-import mayday.services.JwtService;
-import org.junit.jupiter.api.BeforeAll;
+import mayday.utils.TextUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +16,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
@@ -41,68 +33,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ContextConfiguration
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-public class TemplateControllerTest {
+public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
 
-    @Autowired
-    private WebApplicationContext context;
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private VaiTroRepository vaiTroRepository;
-
-    @Autowired
-    private TaiKhoanRepository taiKhoanRepository;
-
-    @Autowired
     private MauBieuRepository mauBieuRepository;
-
-
-    @Autowired
-    private JwtService jwtService;
 
     @Autowired
     private ObjectMapper objectMapper;
-
-
-    private Long testDoctorId;
-
-    private TaiKhoan testDoctor;
-
-    private String testDoctorJwtToken;
-    @Autowired
-    private NhanVienRepository nhanVienRepository;
-
-    private String testPatientJwtToken;
-
-
-    @BeforeAll
-    @Transactional
-    @WithMockUser(roles = {"admin"})
-    public void setup() {
-        // Setup a new doctor
-        String DEFAULT_DOCTOR_ROLE_NAME = "bac_si";
-        String DEFAULT_PATIENT_ROLE_NAME = "benh_nhan";
-        var defaultDoctorRole = vaiTroRepository.findByTenVaiTro(DEFAULT_DOCTOR_ROLE_NAME);
-        var defaultPatientRole = vaiTroRepository.findByTenVaiTro(DEFAULT_PATIENT_ROLE_NAME);
-        assertTrue(defaultDoctorRole.isPresent(),
-                   "Database must have a doctor role with role name: " + defaultDoctorRole + ".");
-        assertTrue(defaultPatientRole.isPresent(),
-                   "Database must have a patient role with role name: " + defaultPatientRole + ".");
-        var testDoctor = taiKhoanRepository.findFirstByMaVaiTro(defaultDoctorRole.get().getMaVaiTro());
-        assertTrue(testDoctor.isPresent(), "Database must have a doctor.");
-        var testPatient = taiKhoanRepository.findFirstByMaVaiTro(defaultPatientRole.get().getMaVaiTro());
-        assertTrue(testPatient.isPresent(), "Database must have a patient");
-        this.testDoctor = testDoctor.get();
-        testDoctorId = testDoctor.get().getMaNguoi();
-        testDoctorJwtToken = jwtService.generateJwtForAccount(
-                new AccountDetails(testDoctor.get())
-        );
-        testPatientJwtToken = jwtService.generateJwtForAccount(
-                new AccountDetails(testPatient.get())
-        );
-    }
 
 
     @Test
@@ -220,7 +161,7 @@ public class TemplateControllerTest {
         );
         mockMvc.perform(
                 post("/api/templates")
-                        .header("Authorization", "Bearer " + testPatientJwtToken)
+                        .header("Authorization", "Bearer " + getTestPatientJwtToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request))
         ).andExpect(
@@ -268,7 +209,7 @@ public class TemplateControllerTest {
         return mockMvc.perform(
                 post("/api/templates")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + testDoctorJwtToken)
+                        .header("Authorization", "Bearer " + getTestDoctorJwtToken())
                         .content(objectMapper.writeValueAsString(request))
         );
     }
@@ -277,30 +218,26 @@ public class TemplateControllerTest {
         return mockMvc.perform(
                 put("/api/templates/{id}", templateId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + testDoctorJwtToken)
+                        .header("Authorization", "Bearer " + getTestDoctorJwtToken())
                         .content(objectMapper.writeValueAsString(request))
         );
     }
 
     private void deleteTemplate(long templateId) throws Exception {
         mockMvc.perform(delete("/api/templates/{id}", templateId)
-                                .header("Authorization", "Bearer " + testDoctorJwtToken)
+                                .header("Authorization", "Bearer " + getTestDoctorJwtToken())
                 ).andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(ApiResponseEnum.OK.getCode()));
     }
 
 
     private void buildJwtForDoctor(Jwt.Builder builder) {
-        builder.subject(testDoctorId.toString()).claim("role", "bac_si")
+        builder.subject(getTestDoctorId().toString()).claim("role", "bac_si")
                 .issuedAt(Instant.now());
     }
 
-    private long getTimestamp() {
-        return Instant.now().getEpochSecond();
-    }
-
     private String getUniqueName(String prefix) {
-        return prefix + getTimestamp();
+        return TextUtils.getUniqueName(prefix);
     }
 
 }
