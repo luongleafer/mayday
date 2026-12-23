@@ -38,7 +38,7 @@ public class TaiKhoan {
     )
     private Nguoi nguoi;
 
-    @Column(updatable = false, insertable = false)
+    @Column(updatable = false, insertable = false, unique = true)
     private Long maNguoi;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
