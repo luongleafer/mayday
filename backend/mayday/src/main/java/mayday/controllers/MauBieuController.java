@@ -8,9 +8,8 @@ import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
 import mayday.dto.responses.TemplateDTO;
-import mayday.services.MauBieuService;
+import mayday.services.phieukhamdong.MauBieuService;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 

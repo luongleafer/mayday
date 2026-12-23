@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Positive;
 import mayday.dto.requests.CreateSectionRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateSectionResponse;
-import mayday.services.PhanMauService;
+import mayday.services.phieukhamdong.PhanMauService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,7 +26,7 @@ public class PhanMauController {
             Authentication authentication
     ) {
         Long doctorId = Long.parseLong(authentication.getName());
-        return ApiResponse.ok(phanMauService.createSection(doctorId, templateId, data));
+        return ApiResponse.ok(phanMauService.createSection(templateId, data, doctorId));
     }
 
     @PutMapping("/api/templates/sections/{sectionId}")
@@ -36,7 +36,7 @@ public class PhanMauController {
             Authentication authentication
     ) {
         Long doctorId = Long.parseLong(authentication.getName());
-        return ApiResponse.ok(phanMauService.editSection(doctorId, sectionId, data));
+        return ApiResponse.ok(phanMauService.editSection(sectionId, data, doctorId));
     }
 
     @DeleteMapping("/api/templates/sections/{sectionId}")
@@ -45,7 +45,7 @@ public class PhanMauController {
             Authentication authentication
     ) {
         Long doctorId = Long.parseLong(authentication.getName());
-        phanMauService.deleteSection(doctorId, sectionId);
+        phanMauService.deleteSection(sectionId, doctorId);
         return ApiResponse.ok(null);
     }
 }

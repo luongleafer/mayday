@@ -1,5 +1,6 @@
-package mayday.services;
+package mayday.services.phieukhamdong;
 
+import mayday.annotations.SetDoctor;
 import mayday.dto.requests.CreateTemplateRequest;
 import mayday.dto.requests.EditTemplateRequest;
 import mayday.dto.responses.CreateTemplateResponse;
@@ -14,7 +15,6 @@ import mayday.exceptions.api.UserExistsException;
 import mayday.repositories.DanhMucLoaiMauRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.MauBieuRepository;
-import mayday.repositories.NhanVienRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -27,15 +27,13 @@ import java.util.Optional;
 public class MauBieuService {
 
     private final MauBieuRepository mauBieuRepository;
-    private final NhanVienRepository nhanVienRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final DanhMucLoaiMauRepository danhMucLoaiMauRepository;
 
     private final String DEFAULT_TEMPLATE_NAME = "BENH_AN";
 
-    public MauBieuService(MauBieuRepository mauBieuRepository, NhanVienRepository nhanVienRepository, HoSoBenhAnRepository hoSoBenhAnRepository, DanhMucLoaiMauRepository danhMucLoaiMauRepository) {
+    public MauBieuService(MauBieuRepository mauBieuRepository, HoSoBenhAnRepository hoSoBenhAnRepository, DanhMucLoaiMauRepository danhMucLoaiMauRepository) {
         this.mauBieuRepository = mauBieuRepository;
-        this.nhanVienRepository = nhanVienRepository;
         this.hoSoBenhAnRepository = hoSoBenhAnRepository;
         this.danhMucLoaiMauRepository = danhMucLoaiMauRepository;
     }
@@ -48,13 +46,13 @@ public class MauBieuService {
 
     @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
     @Transactional
+    @SetDoctor
     public CreateTemplateResponse createTemplate(CreateTemplateRequest request, Long doctorId) {
         if (mauBieuRepository.existsMauBieuByMaCodeAndPhienBan(request.codeTemplate(),
                                                                Integer.parseInt(Optional.ofNullable(request.version()).orElse("1"))
         )
         )
             throw new UserExistsException();
-        nhanVienRepository.setSessionDoctor(doctorId);
         var catalog = danhMucLoaiMauRepository.findById(DEFAULT_TEMPLATE_NAME)
                 .orElseThrow(() -> new NotFoundException("Template catalog", DEFAULT_TEMPLATE_NAME));
         var template = MauBieu.fromRequest(request, doctorId);
@@ -65,8 +63,8 @@ public class MauBieuService {
 
     @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
     @Transactional
+    @SetDoctor
     public EditTemplateResponse editTemplate(Long id, EditTemplateRequest request, Long doctorId) {
-        nhanVienRepository.setSessionDoctor(doctorId);
         MauBieu template = mauBieuRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("template", id));
         if (request.name() != null &&
@@ -99,10 +97,10 @@ public class MauBieuService {
 
     @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
     @Transactional
+    @SetDoctor
     public void deleteTemplate(Long templateId, Long doctorId) {
         if (hoSoBenhAnRepository.existsHoSoBenhAnByMaMauBanDau(templateId))
             throw new NotAccessException("Template being used by medical records can't be deleted");
-        nhanVienRepository.setSessionDoctor(doctorId);
         mauBieuRepository.deleteById(templateId);
     }
 

@@ -1,5 +1,6 @@
-package mayday.services;
+package mayday.services.phieukhamdong;
 
+import mayday.annotations.SetDoctor;
 import mayday.dto.requests.CreateSectionRequest;
 import mayday.dto.responses.CreateSectionResponse;
 import mayday.entities.bieumaukham.NguoiTraLoiType;
@@ -29,23 +30,23 @@ public class PhanMauService {
     }
 
     @Transactional
-    public CreateSectionResponse createSection(Long doctorId, Long templateId, CreateSectionRequest data) {
+    @SetDoctor
+    public CreateSectionResponse createSection(Long templateId, CreateSectionRequest data, Long doctorId) {
         var template = mauBieuRepository.findById(templateId)
                 .orElseThrow(() -> new NotFoundException("template", templateId));
-        nhanVienRepository.setSessionDoctor(doctorId);
         var section = new PhanMau(template, data);
         var savedSection = phanMauRepository.save(section);
         return new CreateSectionResponse(savedSection);
     }
 
     @Transactional
-    public CreateSectionResponse editSection(Long doctorId, Long sectionId, CreateSectionRequest data) {
+    @SetDoctor
+    public CreateSectionResponse editSection(Long sectionId, CreateSectionRequest data, Long doctorId) {
         var oldSection = phanMauRepository.findById(sectionId)
                 .orElseThrow(() -> new NotFoundException("section", sectionId));
         if (oldSection.getTemplate().getTrangThai() != TrangThaiMauType.NHAP) {
             throw new InvalidParameterValueException("Can't edit a non-draft template");
         }
-        nhanVienRepository.setSessionDoctor(doctorId);
         if (TextUtils.validString(data.title()) && !data.title().trim().equals(oldSection.getTieuDe())) {
             oldSection.setTieuDe(data.title().trim());
         }
@@ -63,13 +64,13 @@ public class PhanMauService {
     }
 
     @Transactional
-    public void deleteSection(Long doctorId, Long sectionid) {
+    @SetDoctor
+    public void deleteSection(Long sectionid, Long doctorId) {
         var sectionToDelete = phanMauRepository.findById(sectionid)
                 .orElseThrow(() -> new NotFoundException("section", sectionid));
         if (sectionToDelete.getTemplate().getTrangThai() != TrangThaiMauType.NHAP) {
             throw new InvalidParameterValueException("Can't edit a non-draft template");
         }
-        nhanVienRepository.setSessionDoctor(doctorId);
         phanMauRepository.deleteById(sectionid);
     }
 }
