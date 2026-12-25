@@ -1,0 +1,1 @@
+create table tokenhethan(token text primary key);
