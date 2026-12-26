@@ -107,7 +107,6 @@ function FacilityContent({ session, onExpired, onSignOut }) {
       ? [branchRequest, departmentRequest]
       : [branchRequest, departmentRequest, roomRequest]
   const catalogRequest = requestStatus(requiredRequests)
-  const searchRequest = requestStatus([branchRequest, departmentRequest, roomRequest])
   const refresh = () => setVersion((current) => current + 1)
 
   useEffect(() => {
@@ -143,7 +142,7 @@ function FacilityContent({ session, onExpired, onSignOut }) {
             back={<RouteLink className="button button-primary" to={facilitySections[0].path}>Về danh sách chi nhánh</RouteLink>} />
         </div>
       )}
-      {searchOpen && <QuickSearch catalog={catalog} request={searchRequest} onRetry={refresh} onDismiss={() => setSearchOpen(false)} />}
+      {searchOpen && <QuickSearch accessToken={accessToken} onExpired={onExpired} onDismiss={() => setSearchOpen(false)} />}
     </AppShell>
   )
 }
