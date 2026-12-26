@@ -145,12 +145,12 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
       {episodeId ? <EpisodeDetail {...{ episodeId, locationId, version, session, onExpired, retry }} onAction={setAction} /> : <>
         <div className="lesion-panel lesion-toolbar">
           {patient && <form onSubmit={(event) => { event.preventDefault(); setFilter(String(new FormData(event.currentTarget).get('record')).trim()); retry() }}>
-            <label>Lọc theo hồ sơ bệnh án<input className="text-input" name="record" placeholder="Tất cả hồ sơ" /></label><button className="button button-secondary">Lọc</button></form>}
+            <label>Lọc theo hồ sơ bệnh án<input className="text-input" name="record" inputMode="numeric" pattern="[1-9][0-9]*" placeholder="Tất cả hồ sơ" /></label><button className="button button-secondary">Lọc</button></form>}
           <form onSubmit={(event) => { event.preventDefault(); const id = String(new FormData(event.currentTarget).get('episode')).trim(); if (id) navigate(path(id)) }}>
-            <label>Mở đợt theo mã<input className="text-input" name="episode" required placeholder="Nhập mã đợt" /></label><button className="button button-secondary">Mở đợt</button></form>
+            <label>Mở đợt theo mã<input className="text-input" name="episode" inputMode="numeric" pattern="[1-9][0-9]*" required placeholder="Nhập mã đợt" /></label><button className="button button-secondary">Mở đợt</button></form>
         </div>
         <RequestState request={request} retry={retry}>
-          {!rows.length ? <div className="lesion-panel lesion-empty"><span className="lesion-empty-orb"><Icon name="department-allergy" /></span><h2>Chưa có đợt tổn thương</h2><p>Tạo đợt đầu tiên để ghi nhận vị trí và ảnh tiến triển.</p></div>
+          {!rows.length ? <div className="lesion-panel lesion-empty"><span className="lesion-empty-orb"><Icon name="department-allergy" /></span><h2>Chưa có đợt tổn thương phù hợp</h2><p>Kiểm tra hồ sơ mề đay mạn tính đang hoạt động trước khi tạo đợt tổn thương.</p></div>
             : <div className="lesion-episode-grid">{rows.map((row) => <article className="lesion-panel lesion-episode-card" key={entityId(row, 'episode_id')}>
               <span className="lesion-card-mark"><Icon name="department-allergy" /></span><small>Hồ sơ {row.medical_record_id}</small>
               <h2><RouteLink to={path(entityId(row, 'episode_id'))}>{row.name}</RouteLink></h2><p>{row.description || 'Chưa có mô tả.'}</p>

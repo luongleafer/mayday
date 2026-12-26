@@ -9,15 +9,21 @@
 .lesion-toolbar form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
 .lesion-toolbar label,.lesion-fields label{display:grid;gap:8px;font-size:13px;font-weight:600;color:var(--ink);min-width:0}
 .lesion-toolbar .text-input{min-height:42px}
-.lesion-fields{border:0;padding:0;margin:0;display:grid;gap:18px;min-width:0}
+.lesion-fields{border:0;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;min-width:0}
 .lesion-fields .text-input{width:100%;color:var(--ink)}
-.lesion-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lesion-field-help{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.lesion-score-toggle{display:flex!important;align-items:center;gap:8px!important;font-size:12px!important;margin-bottom:14px}
+.lesion-score-toggle input{width:16px;height:16px;accent-color:var(--primary)}
+.u017.is-inactive .u017-track{opacity:.4;cursor:default}
+.lesion-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .lesion-context{border-top:1px solid var(--line);padding-top:16px}
 .lesion-context summary{cursor:pointer;font-size:13px;font-weight:600;margin-bottom:16px}
 .lesion-editor{max-width:740px;width:calc(100% - 32px)}
 .lesion-editor .u032{margin:auto}
-.lesion-sliders{display:grid;justify-items:center;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:16px}
+.lesion-sliders{display:grid;justify-items:center;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;max-width:100%;border:1px solid var(--line);border-radius:16px}
 .lesion-sliders .u017{--ux-page:var(--surface);--ux-shadow-strong:rgba(40,30,80,.3);min-width:0}
+.lesion-sliders .u017{width:100%;height:auto;min-height:180px;padding:20px}
+.lesion-sliders .u017-head{gap:8px;flex-wrap:wrap}
 .lesion-source{display:flex;background:#eff3f9;border-radius:10px;padding:4px;gap:4px}
 .lesion-source button{flex:1;background:transparent;border:0;padding:10px;border-radius:8px;color:var(--muted);font-size:12px}
 .lesion-source button[aria-pressed=true]{background:white;color:var(--brand);box-shadow:0 2px 5px #12223a0c}

@@ -5,12 +5,12 @@ const grants = {
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
     'templates:view', 'notifications:view',
-    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view', 'lesions:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'templates:view', 'notifications:view', 'media:view', 'lesions:view',
+    'templates:view', 'notifications:view', 'media:view',
   ],
   receptionist: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',

@@ -1,15 +1,17 @@
 import { apiRequest } from '../../shared/api/http.js'
 
-const base = '/v1'
+const base = import.meta.env?.VITE_API_BASE_URL?.replace(/\/+$/, '').endsWith('/v1') ? '' : '/v1'
 const id = encodeURIComponent
-const created = { method: 'POST', successCodes: ['1000', '1001'] }
+// feature/lesion uses 1000 for successful writes; 1001 means a DB error.
+const created = { method: 'POST', successCodes: ['1000'] }
 export function parseLesionRoute(pathname) {
-  const match = /^\/lesions(?:\/([^/]+))?(?:\/([^/]+))?\/?$/.exec(pathname)
+  const match = /^\/lesions(?:\/([1-9]\d*))?(?:\/([1-9]\d*))?\/?$/.exec(pathname)
   if (!match) return null
   try { return { episodeId: match[1] && decodeURIComponent(match[1]), locationId: match[2] && decodeURIComponent(match[2]) } } catch { return null }
 }
 export const lesionsApi = {
-  list: (record, options) => apiRequest(base + '/lesion-episodes/my' + (record ? '?medical_record_id=' + id(record) : ''), options),
+  list: (record, options) => apiRequest(base + '/lesion-episodes/my' + (record ? '?medical_record_id=' + id(record) : ''),
+    { ...options, successCodes: ['1000', '9994'] }).then(data => data ?? []),
   detail: (episode, options) => apiRequest(base + '/lesion-episodes/' + id(episode), options),
   createEpisode: (body, options) => apiRequest(base + '/lesion-episodes', { ...options, ...created, body }),
   updateEpisode: (episode, body, options) => apiRequest(base + '/lesion-episodes/' + id(episode), { ...options, method: 'PATCH', body }),
@@ -27,9 +29,10 @@ export const lesionsApi = {
 export const milestones = { start: 'Khởi phát', peak: 'Cao điểm', normal: 'Trở lại bình thường' }
 export function lesionError(error) {
   return ({
+    '1001': 'Máy chủ chưa kết nối được cơ sở dữ liệu. Vui lòng thử lại sau.',
     '1002': 'Vui lòng điền đủ thông tin bắt buộc.',
     '1003': 'Định dạng dữ liệu chưa hợp lệ.',
-    '1004': 'Giá trị chưa hợp lệ. Điểm triệu chứng phải từ 0 đến 10.',
+    '1004': 'Dữ liệu chưa hợp lệ. Kiểm tra bệnh án mạn tính, bối cảnh và các giá trị đã nhập.',
     '1009': 'Bạn không có quyền truy cập dữ liệu này.',
     '1010': 'Bệnh án đã đóng hoặc thao tác đã được thực hiện.',
     '9992': 'Dữ liệu này không còn tồn tại.',
@@ -38,8 +41,10 @@ export function lesionError(error) {
   })[error?.code] || (error?.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.')
 }
 export function tags(value) {
-  if (Array.isArray(value)) return value
-  try { const result = JSON.parse(value || '[]'); return Array.isArray(result) ? result : [] } catch { return [] }
+  if (Array.isArray(value)) return value.map(String)
+  if (value == null || !String(value).trim()) return []
+  try { const result = JSON.parse(value); return Array.isArray(result) ? result.map(String) : [String(result)] }
+  catch { return [String(value)] }
 }
 export function safeImage(value) {
   if (!value) return undefined
