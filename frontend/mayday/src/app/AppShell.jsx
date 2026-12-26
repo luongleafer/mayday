@@ -9,6 +9,7 @@ import { getRoleLabel } from '../features/auth/session.js'
 import { notificationsApi } from '../features/notifications/api/notifications.js'
 import { getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
 import { formatDateTime } from '../features/medical-records/model/medicalRecords.js'
+import './header-notifications.css'
 
 export function AppShell({ sections, activeSectionId, session, onSearch, onSignOut, children }) {
   const pathname = usePathname()
@@ -118,9 +119,9 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
                 aria-expanded={notifPopoverOpen}
                 onClick={() => setNotifPopoverOpen((open) => !open)}
               >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
+                  <path d="M10 21h4M12 2V1" />
                 </svg>
                 {unreadCount > 0 && <span className="header-notif-badge">{unreadCount}</span>}
               </button>

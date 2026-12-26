@@ -156,5 +156,15 @@
 @media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}
 
 @media (min-width: 701px) {
-  .u040 { width: var(--rw); transition: width .2s var(--ux-ease); }
+  .u040 { width: var(--rw); }
+}
+.u040.is-wide { width: var(--rw); }
+.u040 .u040-rail, .u040.is-wide .u040-name, .u040.is-wide .u040-it span { transition: none; }
+.u040 .u040-it { opacity: .85; }
+.u040 .u040-it:hover, .u040 .u040-it[aria-current="page"] { opacity: 1; }
+@media(max-width:700px) {
+  .app-shell.resource-shell { flex-direction: column; }
+  .resource-shell .workspace-body { width: 100%; }
+  .u040.is-wide { --rw:100%; position:relative; top:0; width:100%; }
+  .u040 .u040-rail { position:relative; top:0; height:auto; }
 }

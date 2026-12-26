@@ -1,22 +1,55 @@
-.search-match { background: #fff0a8; color: inherit; border-radius: 2px; }
 :root {
   font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
-  --ink: #202832;
-  --muted: #66717e;
+  --ink: #0f1e34;
+  --muted: #607493;
   --surface: #fff;
-  --background: #f6f7f8;
-  --line: #e2e5e9;
-  --soft-blue: #eef3f8;
+  --background: #f5f8fc;
+  --line: #e5eaf1;
+  --soft-blue: #eef2ff;
   --icon-blue: #dbe7ff;
   --active-blue: #c4e2f5;
   --primary: #2c5eae;
   --brand: #004589;
+  --on-brand: #fff;
   --danger: #b42318;
   --danger-soft: #fef2f1;
   --warning: #765700;
   --cream: #fff9d2;
-  --elevation: 0 1px 2px rgb(20 28 38 / 4%);
-  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --sidebar-border: #b5cee5;
+  --sidebar-divider: rgb(255 255 255 / 15%);
+  --sidebar-active: rgb(255 255 255 / 15%);
+  --sidebar-accent: #1591dc;
+  --sidebar-focus: #8ed7ff;
+  --role-bg: #e9f2fc;
+  --role-line: #dceaf9;
+  --metric-blue: #eaf3fc;
+  --metric-indigo: #f0effb;
+  --metric-amber: #fff5df;
+  --metric-green: #e9f5ef;
+  --surface-subtle: #f4f7fb;
+  --surface-hover: #edf4fc;
+  --surface-module: #f1f6fc;
+  --line-subtle: #f1f4f8;
+  --text-secondary: #52657b;
+  --text-tertiary: #75869b;
+  --text-link-muted: #60748c;
+  --text-link-arrow: #90a0b2;
+  --elevation: 0 2px 7px rgb(37 52 73 / 7%);
+  --shadow-card: 0 3px 12px rgb(28 65 103 / 2%);
+  --shadow-sidebar: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 8px 24px rgb(0 69 137 / 8%);
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --space-4: 16px;
+  --ease-out: cubic-bezier(.2, .65, .3, 1);
+  --ss-surface: var(--surface);
+  --ss-line: var(--line);
+  --ss-radius-md: var(--radius-md);
+  --ss-radius-lg: var(--radius-lg);
+  --ss-shadow-card: var(--shadow-card);
+  --ss-shadow-satellite: var(--elevation);
+  --ss-ink-1: var(--soft-blue);
   color: var(--ink);
   background: var(--background);
   font-size: 14px;
@@ -61,3 +94,6 @@ a {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.app-loading { position:fixed; inset:0; margin:0; display:grid; place-content:center; justify-items:center; gap:12px; background:var(--surface); color:var(--primary); }
+.loading-wave { display:none; }
