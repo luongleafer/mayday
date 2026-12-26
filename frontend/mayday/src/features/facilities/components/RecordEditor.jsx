@@ -32,7 +32,7 @@ function Field({ id, label, required, optional, helper, error, children }) {
   )
 }
 
-function EditorFields({ fieldIds, section, mode, record, catalog, fields, clearField }) {
+function EditorFields({ fieldIds, section, mode, record, catalog, fields, clearField, onParentChange }) {
   const isBranch = section.id === 'branches'
   const isDepartment = section.id === 'departments'
   const isRoom = section.id === 'rooms'
@@ -106,7 +106,10 @@ function EditorFields({ fieldIds, section, mode, record, catalog, fields, clearF
                 icon={isDepartment ? 'branch-row' : 'department-input'} initialValue={record?.[isDepartment ? 'branch_id' : 'department_id']}
                 placeholder={noParents ? 'Chưa có ' + group + ' để chọn' : unassigned ? 'Chưa được gán khoa' : 'Chọn ' + group + ' trực thuộc…'}
                 required={requiredParent} invalid={input['aria-invalid']} describedBy={input['aria-describedby']}
-                disabled={noParents} onChange={() => clearField(parentField)}
+                disabled={noParents} onChange={() => {
+                  clearField(parentField)
+                  onParentChange()
+                }}
               />
             )}
           </Field>
@@ -156,6 +159,7 @@ export function RecordEditor({ action, section, catalog, catalogRequest, accessT
     : !isBranch && catalogRequest.status !== 'success' ? catalogRequest : null
   const [submission, setSubmission] = useState(idle)
   const [dirty, setDirty] = useState(false)
+  const formRef = useRef(null)
   const inFlight = useRef(false)
   const isUnchangedEdit = edit && !dirty
 
@@ -236,11 +240,13 @@ export function RecordEditor({ action, section, catalog, catalogRequest, accessT
         <RequestPanel request={neededRequest} onRetry={neededRequest === detailRequest
           ? () => setDetailVersion((version) => version + 1) : onRetry} />
       ) : (
-        <form id={formId} onSubmit={submit} onInput={(e) => checkDirty(e.currentTarget)} onChange={(e) => checkDirty(e.currentTarget)} noValidate>
+        <form ref={formRef} id={formId} onSubmit={submit} onInput={(e) => checkDirty(e.currentTarget)} onChange={(e) => checkDirty(e.currentTarget)} noValidate>
           <fieldset className="editor-fields" disabled={submission.busy}>
             {submission.error && <p className="notice notice-error" role="alert">{submission.error}</p>}
             <EditorFields fieldIds={fields} section={section} mode={mode} record={record} catalog={catalog}
-              fields={submission.fields} clearField={clearField} />
+              fields={submission.fields} clearField={clearField} onParentChange={() => {
+                requestAnimationFrame(() => checkDirty(formRef.current))
+              }} />
           </fieldset>
         </form>
       )}

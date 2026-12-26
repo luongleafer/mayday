@@ -1,5 +1,5 @@
 // Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#040
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RouteLink } from './RouteLink.jsx'
 import { canAccess, dashboardLink, getVisibleResourceGroups, notificationsLink, templatesLink } from './permissions.js'
 import { Icon } from '../shared/ui/Icon.jsx'
@@ -11,6 +11,10 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session }
   const activeGroupId = groups.find((group) => group.items.some((item) => item.id === activeSectionId || item.path === pathname))?.id
   const [selection, setSelection] = useState(null)
   const openGroup = selection?.pathname === pathname ? selection.group : activeGroupId
+
+  useEffect(() => {
+    setSelection(null)
+  }, [pathname])
 
   function item(link, child = false, index = 0) {
     const active = child
@@ -38,7 +42,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session }
           const active = group.items.some((link) => activeSectionId === link.id || pathname === link.path)
           const listId = 'resource-group-' + group.id
           return <li key={group.id}>
-            <button type="button" className="u040-it" style={{ '--i': 0 }} title={group.label} aria-label={group.label}
+            <button type="button" className={'u040-it u040-group-trigger' + (expanded ? ' is-expanded' : '') + (active ? ' has-active-child' : '')} style={{ '--i': 0 }} title={group.label} aria-label={group.label}
               aria-current={active && !expanded ? 'page' : undefined}
               aria-expanded={expanded} aria-controls={listId}
               onClick={() => {
@@ -59,7 +63,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session }
           const active = group.items.some((link) => activeSectionId === link.id || pathname === link.path)
           const listId = 'resource-group-' + group.id
           return <li key={group.id}>
-            <button type="button" className="u040-it" style={{ '--i': 0 }} title={group.label} aria-label={group.label}
+            <button type="button" className={'u040-it u040-group-trigger' + (expanded ? ' is-expanded' : '') + (active ? ' has-active-child' : '')} style={{ '--i': 0 }} title={group.label} aria-label={group.label}
               aria-current={active && !expanded ? 'page' : undefined}
               aria-expanded={expanded} aria-controls={listId}
               onClick={() => {
@@ -74,6 +78,10 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session }
           </li>
         })}
       </ul>
+      <div className="u040-footer" aria-label="Thông tin ứng dụng">
+        <span className="u040-footer-mark"><Icon name="brand-mark" /></span>
+        <span className="u040-footer-copy"><b>DrMayDay</b><small>v1.0</small></span>
+      </div>
     </aside>
   </div>
 }

@@ -109,20 +109,23 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
         <RouteLink className="brand" to={dashboardLink.path}><Icon name="brand-mark" /> DrMayDay</RouteLink>
 
         <div className="header-actions">
+          {activeSectionId && onSearch && (
+            <button className="icon-button header-search" type="button" onClick={onSearch}
+              aria-label="Tìm nhanh cơ sở vật chất" title="Tìm nhanh cơ sở vật chất">
+              <Icon name="search" />
+            </button>
+          )}
           {canViewNotif && (
             <div className="header-notif-wrap" ref={notifWrapRef}>
               <button
                 type="button"
-                className="header-notif-link"
+                className="icon-button header-notif-link"
                 aria-label="Thông báo"
                 title="Thông báo"
                 aria-expanded={notifPopoverOpen}
                 onClick={() => setNotifPopoverOpen((open) => !open)}
               >
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
-                  <path d="M10 21h4M12 2V1" />
-                </svg>
+                <Icon name="nav-bell" />
                 {unreadCount > 0 && <span className="header-notif-badge">{unreadCount}</span>}
               </button>
               {notifPopoverOpen && (
@@ -169,12 +172,6 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
                 </div>
               )}
             </div>
-          )}
-          {activeSectionId && onSearch && (
-            <button className="icon-button header-search" type="button" onClick={onSearch}
-              aria-label="Tìm nhanh cơ sở vật chất" title="Tìm nhanh cơ sở vật chất">
-              <Icon name="search" />
-            </button>
           )}
           <details className="account-menu" onKeyDown={(event) => {
             if (event.key !== 'Escape' || !event.currentTarget.open) return

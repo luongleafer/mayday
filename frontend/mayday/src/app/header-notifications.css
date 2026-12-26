@@ -1,13 +1,16 @@
 .resource-shell .app-header { position:relative; z-index:30; }
 .header-notif-wrap { display:flex; align-items:center; }
 .header-notif-link {
-  position:relative; display:grid; place-items:center; width:42px; height:42px;
-  padding:0; border:1px solid #dce7f3; border-radius:50%;
-  background:#f0f5fc; color:var(--brand); cursor:pointer;
-  transition:background-color 160ms, border-color 160ms, box-shadow 160ms;
+  position:relative;
+  cursor:pointer;
+}
+.header-search .icon,
+.header-notif-link .icon {
+  width:20px;
+  height:20px;
 }
 .header-notif-link:hover, .header-notif-link[aria-expanded="true"] {
-  background:#e2edfa; border-color:#b2cce8; box-shadow:0 2px 8px #00458912;
+  background:var(--soft-blue);
 }
 .header-notif-link:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 .header-notif-badge {

@@ -305,6 +305,12 @@ export function MedicalRecordDetailView({
           Xem lịch sử
         </RouteLink>
 
+        {canAccess(session, 'uas7:view') && record?.patient_id && (
+          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}`}>
+            Theo dõi UAS7
+          </RouteLink>
+        )}
+
         {showEditAnswers && (
           <RouteLink className="button button-secondary" to={answersPath}>
             Sửa phiếu trả lời

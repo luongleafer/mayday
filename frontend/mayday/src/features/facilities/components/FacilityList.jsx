@@ -20,7 +20,7 @@ function ListSearch({ section, query, onSearch, count, total, enabled }) {
       </div>
       {enabled && (section.id === 'rooms'
         ? <span className="list-count">Hiển thị <strong>{count} / {total} phòng</strong></span>
-        : <span className="tag summary-tag"><span className="status-dot" />{count} khoa</span>
+        : <span className="tag summary-tag"><span className="status-dot" />{count} {section.label.toLowerCase()}</span>
       )}
     </div>
   )
@@ -46,17 +46,18 @@ function EmptyList({ section, query, onAdd, onClear }) {
 
 function ListFooter({ section, page, pageCount, filteredCount, onPage }) {
   const isRoom = section.id === 'rooms'
-  if (section.id === 'branches' && pageCount <= 1) return null
-
   const first = filteredCount ? (page - 1) * pageSize + 1 : 0
   const last = Math.min(page * pageSize, filteredCount)
+  const hasPagination = pageCount > 1
+
+  if (isRoom && !hasPagination) {
+    return <div className="list-footer room-footer"><p><Icon name="badge-info" /> Phòng kế thừa chi nhánh từ khoa phụ trách.</p></div>
+  }
+  if (!hasPagination) return null
+
   return (
-    <div className={'list-footer' + (isRoom ? ' room-footer' : '')}>
-      {isRoom ? (
-        <p><Icon name="badge-info" /> Phòng kế thừa chi nhánh từ khoa phụ trách.</p>
-      ) : (
-        <p>Hiển thị {first} đến {last} trong tổng số {filteredCount} {section.label.toLowerCase()}</p>
-      )}
+    <div className="list-footer">
+      <p>Hiển thị {first} đến {last} trong tổng số {filteredCount} {section.label.toLowerCase()}</p>
       <nav className="pagination" aria-label="Phân trang">
         <button className="icon-button" type="button" disabled={page <= 1} aria-label="Trang trước" onClick={() => onPage(page - 1)}>
           <Icon name="previous" />

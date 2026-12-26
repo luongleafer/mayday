@@ -119,6 +119,10 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
     navigate(`/medical-history/${patient.user_id}`, { patient })
   }
 
+  function goToUas7(patient) {
+    navigate(`/uas7/patient/${patient.user_id}`, { patient })
+  }
+
   if (!allowed || forbiddenByServer) {
     return (
       <AppShell sections={sections} activeSectionId="patients" session={session} onSignOut={onSignOut}>
@@ -370,6 +374,15 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                           >
                             Xem lịch sử
                           </button>
+                          {canAccess(session, 'uas7:view') && (
+                            <button
+                              className="patients-row-action"
+                              type="button"
+                              onClick={() => goToUas7(patient)}
+                            >
+                              Theo dõi UAS7
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -431,6 +444,8 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
           footer={(_close, closing) => <>
             <button className="patients-row-action" type="button" disabled={closing}
               onClick={() => goToHistory(selectedPatient)}>Xem lịch sử</button>
+            {canAccess(session, 'uas7:view') && <button className="patients-row-action" type="button" disabled={closing}
+              onClick={() => goToUas7(selectedPatient)}>Theo dõi UAS7</button>}
             <button className="button button-primary" type="button" disabled={closing}
               onClick={() => goToCreateRecord(selectedPatient)}>Tạo bệnh án</button>
           </>}>

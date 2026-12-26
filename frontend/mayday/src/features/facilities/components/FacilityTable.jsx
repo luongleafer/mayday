@@ -43,10 +43,15 @@ function TableValue({ column, row, section, query }) {
   if (column === 'name') return <RowName query={query} section={section} row={row} />
   if (section.id === 'branches' && column === 'address') return <MatchText query={query}>{branchText(row.address, 'Chưa cập nhật')}</MatchText>
   if (column === 'branch') {
+    const branch = facilitySections[0]
+    const branchLink = row.branch_id != null ? recordPath(branch, row.branch_id) : null
     return (
       <span className="branch-cell">
-        <Icon name="branch-row" /> <MatchText query={query}>{row.branch}</MatchText>
-        {row.branchAddress && <small>(<MatchText query={query}>{row.branchAddress}</MatchText>)</small>}
+        <Icon name="branch-row" />{' '}
+        {branchLink
+          ? <RouteLink className="branch-link" to={branchLink} title={'Xem chi tiết ' + row.branch}><MatchText query={query}>{row.branch}</MatchText></RouteLink>
+          : <span>{row.branch}</span>}
+        {row.branchAddress && <small className="branch-address" title={row.branchAddress}>(<MatchText query={query}>{row.branchAddress}</MatchText>)</small>}
       </span>
     )
   }

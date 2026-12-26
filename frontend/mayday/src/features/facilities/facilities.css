@@ -282,14 +282,31 @@
   display: inline;
 }
 
+.branch-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.branch-link:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
 .branch-cell .icon {
   display: inline-block;
   vertical-align: -.15em;
 }
 
 .branch-cell small {
+  display: inline-block;
+  max-width: min(34ch, 42%);
   margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
 }
+
 
 .row-actions {
   display: flex;

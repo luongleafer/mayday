@@ -55,11 +55,16 @@
 .dashboard-page .overview-shortcuts{min-width:0}
 .dashboard-page .overview-shortcuts h2{font-size:13px;margin-bottom:9px}
 .dashboard-page .overview-shortcut-list{display:flex;flex-wrap:wrap;gap:8px}
-.dashboard-page .overview-shortcut-list a{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:500;text-decoration:none;white-space:nowrap;transition:border-color .18s,background-color .18s}
-.dashboard-page .overview-shortcut-list a:hover{border-color:#b7d3eb;background:#f0f7fd;color:var(--brand)}
+.dashboard-page .overview-shortcut-list a{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:500;text-decoration:none;white-space:nowrap;box-shadow:0 1px 2px rgba(24,63,102,.04);transition:transform .2s cubic-bezier(.22,1,.36,1),border-color .2s ease,background-color .2s ease,box-shadow .2s ease,color .2s ease}
+.dashboard-page .overview-shortcut-list a:hover{transform:translateY(-3px);border-color:#9fc7e8;background:#f6fbff;color:var(--brand);box-shadow:0 8px 18px rgba(32,92,145,.16),0 2px 4px rgba(32,92,145,.08)}
+.dashboard-page .overview-shortcut-list a:active{transform:translateY(-1px);box-shadow:0 4px 10px rgba(32,92,145,.12)}
+.dashboard-page .overview-shortcut-list a:hover .icon{transform:scale(1.08)}
+.dashboard-page .overview-shortcut-list a .icon{transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.dashboard-page .overview-shortcut-list a:hover span:last-child{transform:translateX(2px)}
+.dashboard-page .overview-shortcut-list a span:last-child{color:#8fa2b7;transition:transform .2s cubic-bezier(.22,1,.36,1),color .2s ease}
+.dashboard-page .overview-shortcut-list a:focus-visible{transform:translateY(-2px);box-shadow:0 0 0 3px rgba(181,213,242,.5),0 8px 18px rgba(32,92,145,.14)}
 .dashboard-page .overview-shortcut-list a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .dashboard-page .overview-shortcut-list .icon{width:17px;height:17px;filter:brightness(0) saturate(100%) invert(25%) sepia(52%) saturate(1490%) hue-rotate(178deg) brightness(91%) contrast(96%)}
-.dashboard-page .overview-shortcut-list a span:last-child{color:#8fa2b7}
 @media(max-width:900px){.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-module-grid{grid-template-columns:1fr}}
 @media(max-width:600px){
   .overview-metrics{grid-template-columns:1fr}

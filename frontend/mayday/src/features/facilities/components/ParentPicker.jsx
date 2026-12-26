@@ -30,7 +30,7 @@ export function ParentPicker({
     setSelection(String(option.id))
     setMenu(null)
     inputRef.current.focus()
-    onChange()
+    onChange(option.id)
   }
 
   function onKeyDown(event) {
