@@ -1,0 +1,25 @@
+.entity-status {
+  --state-ink: #596573;
+  --state-surface: #f1f3f5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--state-surface);
+  color: var(--state-ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  vertical-align: middle;
+}
+.entity-status-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.entity-status-info { --state-ink: #24558a; --state-surface: #edf3fa; }
+.entity-status-success { --state-ink: #256d4c; --state-surface: #edf6f0; }
+.entity-status-warning { --state-ink: #865310; --state-surface: #fff5e4; }
+.entity-status-danger { --state-ink: #a02c23; --state-surface: #fdf0ee; }
+.entity-state-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.entity-state-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 0; }
+.entity-state-summary > small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.entity-secondary { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }

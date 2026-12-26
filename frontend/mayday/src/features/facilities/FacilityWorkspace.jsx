@@ -1,25 +1,16 @@
-import { canAccess, dashboardLink, getHomePath, getResourceLink } from '../../app/permissions.js'
-import { navigate } from '../../app/navigation.js'
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
-import { usePathname } from '../../app/navigation.js'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { Icon } from '../../shared/ui/Icon.jsx'
-import { FacilityPage } from './FacilityPage.jsx'
 import { loadBranches, loadDepartments, loadRooms } from './api/catalog.js'
 import { QuickSearch } from './components/QuickSearch.jsx'
 import { RequestPanel } from './components/RequestPanel.jsx'
 import { useFacilityRequest } from './hooks/useFacilityRequest.js'
 import { createCatalog } from './model/rows.js'
-import { facilitySections, getFacilityRoute } from './model/sections.js'
-import { DashboardHome } from '../dashboard/DashboardHome.jsx'
-import { Uas7Page } from '../uas7/Uas7Page.jsx'
-import { PatientsPage } from '../patients/PatientsPage.jsx'
-import { MedicalRecordsPage } from '../medical-records/MedicalRecordsPage.jsx'
-import { parseMedicalRecordRoute } from '../medical-records/model/medicalRecords.js'
-import { RxLabPage } from '../rx-lab/RxLabPage.jsx'
-import { parseRxLabRoute } from '../rx-lab/model/rxLab.js'
+import { facilitySections } from './model/sections.js'
 import './facilities.css'
+
+const FacilityPage = lazy(() => import('./FacilityPage.jsx').then(module => ({ default: module.FacilityPage })))
 
 const emptyCatalog = createCatalog([], [], [])
 
@@ -31,35 +22,7 @@ function requestStatus(requests) {
     : { status: 'loading' }
 }
 
-export function FacilityWorkspace(props) {
-  const pathname = usePathname()
-  const { session, onSignOut } = props
-  const isDashboard = pathname === '/' || pathname === dashboardLink.path
-  const section = pathname === '/' ? null : getFacilityRoute(pathname)?.section
-  const link = isDashboard ? dashboardLink : getResourceLink(pathname, facilitySections)
-  const allowed = canAccess(session, (isDashboard ? dashboardLink.id : section?.id ?? link?.id) + ':view')
-  const home = getHomePath(session, facilitySections)
-  useEffect(() => {
-    if (pathname === '/' && home && home !== '/') navigate(home)
-  }, [pathname, home])
-  if (isDashboard && allowed) return <DashboardHome sections={facilitySections} session={session} onSignOut={onSignOut} onExpired={props.onExpired} />
-  if (/^\/uas7(?:\/.*)?$/.test(pathname) && canAccess(session, 'uas7:view')) return <Uas7Page {...props} sections={facilitySections} />
-  if (/^\/patients\/?$/.test(pathname)) return <PatientsPage {...props} sections={facilitySections} />
-  if (parseMedicalRecordRoute(pathname)) return <MedicalRecordsPage {...props} sections={facilitySections} />
-  if (parseRxLabRoute(pathname)) return <RxLabPage {...props} sections={facilitySections} />
-  if (section && allowed) return <FacilityContent {...props} />
-  return <AppShell sections={facilitySections} session={session} onSignOut={onSignOut}>
-    <section className="access-state" aria-labelledby="access-title">
-      <h1 id="access-title">{allowed ? link.label : section || link ? 'Access denied' : 'Không tìm thấy trang'}</h1>
-      <p>{allowed ? 'Chức năng này chưa được triển khai trong phiên bản hiện tại.' : section || link ? 'Bạn không có quyền truy cập tài nguyên này.' : 'Đường dẫn không tồn tại.'}</p>
-      {home && <RouteLink className="button button-primary" to={home}>Về trang được phép truy cập</RouteLink>}
-    </section>
-  </AppShell>
-}
-
-function FacilityContent({ session, onExpired, onSignOut }) {
-  const pathname = usePathname()
-  const route = getFacilityRoute(pathname)
+export function FacilityWorkspace({ session, onExpired, onSignOut, route, pathname }) {
   const [version, setVersion] = useState(0)
   const [searchOpen, setSearchOpen] = useState(false)
   const [notice, setNotice] = useState(null)
@@ -78,7 +41,6 @@ function FacilityContent({ session, onExpired, onSignOut }) {
       ? [branchRequest, departmentRequest]
       : [branchRequest, departmentRequest, roomRequest]
   const catalogRequest = requestStatus(requiredRequests)
-  const searchRequest = requestStatus([branchRequest, departmentRequest, roomRequest])
   const refresh = () => setVersion((current) => current + 1)
 
   useEffect(() => {
@@ -114,7 +76,7 @@ function FacilityContent({ session, onExpired, onSignOut }) {
             back={<RouteLink className="button button-primary" to={facilitySections[0].path}>Về danh sách chi nhánh</RouteLink>} />
         </div>
       )}
-      {searchOpen && <QuickSearch catalog={catalog} request={searchRequest} onRetry={refresh} onDismiss={() => setSearchOpen(false)} />}
+      {searchOpen && <QuickSearch accessToken={accessToken} onExpired={onExpired} onDismiss={() => setSearchOpen(false)} />}
     </AppShell>
   )
 }

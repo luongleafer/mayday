@@ -1,3 +1,4 @@
+import { MatchText } from '../../../shared/ui/MatchText.jsx'
 import { RouteLink } from '../../../app/RouteLink.jsx'
 import { Icon } from '../../../shared/ui/Icon.jsx'
 import { normalizeSearch } from '../model/searchRows.js'
@@ -17,45 +18,56 @@ function rowIcon(section, row) {
   return 'department-row'
 }
 
-function RowName({ section, row }) {
+function branchText(value, fallback) {
+  const text = String(value ?? '').trim()
+  return text && text.toLowerCase() !== 'null' ? text : fallback
+}
+
+function RowName({ section, row, query }) {
   if (section.id === 'branches') {
-    return <RouteLink className="branch-name" to={recordPath(section, row.id)}>{row.name}</RouteLink>
+    return <RouteLink className="branch-name" to={recordPath(section, row.id)}><MatchText query={query}>{branchText(row.name, 'Chưa có tên')}</MatchText></RouteLink>
   }
   return (
     <RouteLink className="row-name" to={recordPath(section, row.id)}>
       <span className="row-mark"><Icon name={rowIcon(section, row)} /></span>
       <span>
-        <strong>{row.name}</strong>
+        <strong><MatchText query={query}>{row.name}</MatchText></strong>
         {section.id === 'rooms' && (row.description || row.unassigned) &&
-          <small>{row.description || 'Phòng chưa được phân bổ khoa'}</small>}
+          <small><MatchText query={query}>{row.description || 'Phòng chưa được phân bổ khoa'}</MatchText></small>}
       </span>
     </RouteLink>
   )
 }
 
-function TableValue({ column, row, section }) {
-  if (column === 'name') return <RowName section={section} row={row} />
+function TableValue({ column, row, section, query }) {
+  if (column === 'name') return <RowName query={query} section={section} row={row} />
+  if (section.id === 'branches' && column === 'address') return <MatchText query={query}>{branchText(row.address, 'Chưa cập nhật')}</MatchText>
   if (column === 'branch') {
+    const branch = facilitySections[0]
+    const branchLink = row.branch_id != null ? recordPath(branch, row.branch_id) : null
     return (
       <span className="branch-cell">
-        <Icon name="branch-row" /> {row.branch}
-        {row.branchAddress && <small>({row.branchAddress})</small>}
+        <Icon name="branch-row" />{' '}
+        {branchLink
+          ? <RouteLink className="branch-link" to={branchLink} title={'Xem chi tiết ' + row.branch}><MatchText query={query}>{row.branch}</MatchText></RouteLink>
+          : <span>{row.branch}</span>}
+        {row.branchAddress && <small className="branch-address" title={row.branchAddress}>(<MatchText query={query}>{row.branchAddress}</MatchText>)</small>}
       </span>
     )
   }
   if (column === 'department') {
-    if (row.unassigned) return <span className="tag tag-warning"><Icon name="warning-badge" /> {row.department}</span>
-    if (!row.branch && row.department === 'Khoa không khả dụng') return <span className="tag">{row.department}</span>
+    if (row.unassigned) return <span className="tag tag-warning"><Icon name="warning-badge" /> <MatchText query={query}>{row.department}</MatchText></span>
+    if (!row.branch && row.department === 'Khoa không khả dụng') return <span className="tag"><MatchText query={query}>{row.department}</MatchText></span>
     return (
       <RouteLink className="tag tag-blue" to={recordPath(facilitySections[1], row.department_id)}>
-        <Icon name="department-badge" /> {row.department}
+        <Icon name="department-badge" /> <MatchText query={query}>{row.department}</MatchText>
       </RouteLink>
     )
   }
-  return row[column] ?? '—'
+  return <MatchText query={query}>{row[column] ?? '—'}</MatchText>
 }
 
-export function FacilityTable({ section, rows, fallback, onEdit, onRemove }) {
+export function FacilityTable({ query, section, rows, fallback, onEdit, onRemove }) {
   const { columns } = section
   return (
     <div className="table-scroll">
@@ -72,7 +84,7 @@ export function FacilityTable({ section, rows, fallback, onEdit, onRemove }) {
             <tr key={row.id} className={row.unassigned ? 'unassigned-row' : undefined}>
               {columns.map(({ key, label }) => (
                 <td key={key} data-label={key === 'name' ? undefined : label}>
-                  <TableValue column={key} row={row} section={section} />
+                  <TableValue query={query} column={key} row={row} section={section} />
                 </td>
               ))}
               <td className="table-actions">

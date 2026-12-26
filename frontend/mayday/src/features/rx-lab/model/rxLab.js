@@ -42,7 +42,7 @@ export function createEmptyMedicineRow(id = 1) {
 export function createEmptyLabTestRow(id = 1) {
   return {
     rowKey: `lab-row-${id}-${Date.now()}`,
-    testName: '',
+    testCode: '',
     description: '',
   }
 }
@@ -89,8 +89,8 @@ export function validateLabRequestForm({ recordId, items }) {
   } else {
     const rowErrors = {}
     list.forEach((item, index) => {
-      if (!String(item?.testName ?? '').trim()) {
-        rowErrors[index] = 'Vui lòng nhập tên xét nghiệm.'
+      if (!String(item?.testCode ?? '').trim()) {
+        rowErrors[index] = 'Vui lòng chọn xét nghiệm.'
       }
     })
     if (Object.keys(rowErrors).length > 0) {
@@ -117,4 +117,16 @@ export function formatLabStatusLabel(status) {
     return { label: 'Đã có kết quả', tone: 'ok' }
   }
   return { label: status, tone: 'neutral' }
+}
+
+export function eligibleSessions(detail, recordId) {
+  if (String(detail?.medical_record_id) !== String(recordId)) return []
+  return Array.isArray(detail.sessions)
+    ? detail.sessions.filter(item => item?.medical_session_id != null)
+    : []
+}
+
+export function resolveSessionId(sessions, choice) {
+  if (sessions.length === 1) return String(sessions[0].medical_session_id)
+  return sessions.some(item => String(item.medical_session_id) === choice) ? choice : ''
 }

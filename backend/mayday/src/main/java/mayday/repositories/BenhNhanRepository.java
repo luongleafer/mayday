@@ -26,6 +26,16 @@ public interface BenhNhanRepository extends JpaRepository<BenhNhan, Long> {
             Pageable pageable
     );
 
+    @Query("""
+            select new mayday.dto.PatientItemDto(b.maBenhNhan, n.hoTen, n.soDienThoai, n.gioiTinh, year(n.ngaySinh))
+            from BenhNhan b join b.nguoi n
+            where (:gender is null or n.gioiTinh = :gender)
+              and (:minYear is null or year(n.ngaySinh) >= :minYear)
+              and (:maxYear is null or year(n.ngaySinh) <= :maxYear)
+            """)
+    java.util.List<mayday.dto.PatientItemDto> searchCandidates(@Param("gender") Gender gender,
+            @Param("minYear") Integer minYear, @Param("maxYear") Integer maxYear);
+
     @Query("select b from BenhNhan b " +
             "join fetch b.nguoi " +
             "join fetch b.nguoi.taiKhoan " +
