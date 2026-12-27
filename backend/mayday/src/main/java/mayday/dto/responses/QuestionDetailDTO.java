@@ -14,8 +14,8 @@ public record QuestionDetailDTO(
         Long sectionId,
         String questionText,
         String typeQuestion,
-        Integer order,
-        Boolean isRequired,
+        String order,
+        String isRequired,
         Long parentQuestionId,
         DisplayCondition showIfAnswer,
         List<QuestionOptionDTO> options
@@ -27,8 +27,8 @@ public record QuestionDetailDTO(
                 question.getMaPhan(),
                 question.getNoiDung(),
                 question.getLoaiCauHoi() != null ? question.getLoaiCauHoi().getStringValue() : null,
-                question.getThuTu(),
-                question.getBatBuoc(),
+                question.getThuTu().toString(),
+                question.getBatBuoc() ? "1" : "0",
                 question.getMaCauHoiCha(),
                 question.getDieuKienHienThi(),
                 question.getDanhSachLuaChon() != null
