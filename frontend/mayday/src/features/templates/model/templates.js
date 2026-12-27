@@ -32,10 +32,21 @@ export function isTemplateActive(tmpl) {
   return raw === 'DANG_DUNG' || raw === '1' || raw === 1 || raw === true || raw === 'true'
 }
 
+/** Returns true when the template is in NHAP (draft) status and its sections can be edited or deleted. */
+export function isTemplateDraft(tmpl) {
+  return String(tmpl?.is_active ?? '').trim() === 'NHAP'
+}
+
 export function templateStatusLabel(tmpl) {
   const raw = String(tmpl?.is_active ?? '').trim()
   if (TEMPLATE_STATUS_LABELS[raw]) return TEMPLATE_STATUS_LABELS[raw]
   return isTemplateActive(tmpl) ? 'Đang dùng' : 'Ngừng dùng'
+}
+
+export function templateStatusTone(tmpl) {
+  if (isTemplateActive(tmpl)) return 'ok'
+  if (String(tmpl?.is_active ?? '').trim() === 'NHAP') return 'draft'
+  return 'muted'
 }
 
 export function formatDisplayCondition(rule) {
@@ -156,7 +167,7 @@ export function validateTemplateForm({ codeTemplate, name }) {
 
 export function validateSectionForm({ title }) {
   const errors = {}
-  if (!String(title ?? '').trim()) errors.title = 'Vui lòng nhập tiêu đề phần.'
+  if (!String(title ?? '').trim()) errors.title = 'Vui lòng nhập tiêu đề nội dung.'
   return { valid: Object.keys(errors).length === 0, errors }
 }
 

@@ -9,6 +9,7 @@ import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
 import mayday.dto.responses.TemplateDTO;
 import mayday.dto.responses.TemplateDetailResponse;
+import mayday.dto.responses.TemplateListResponse;
 import mayday.services.phieukhamdong.MauBieuService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
@@ -36,7 +37,7 @@ public class MauBieuController {
     }
 
     @GetMapping("/all")
-    public ApiResponse<List<TemplateDTO>> getAllTemplates(
+    public ApiResponse<TemplateListResponse> getAllTemplates(
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "limit", defaultValue = "20") int limit,
             @RequestParam(name = "is_active", required = false) String isActive

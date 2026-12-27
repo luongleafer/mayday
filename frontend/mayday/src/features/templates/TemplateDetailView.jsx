@@ -6,9 +6,11 @@ import {
   FILLED_BY_LABELS,
   formatDisplayCondition,
   isTemplateActive,
+  isTemplateDraft,
   QUESTION_TYPE_LABELS,
   shouldShowQuestion,
   templateStatusLabel,
+  templateStatusTone,
   validateQuestionForm,
   validateSectionForm,
   validateTemplateForm,
@@ -94,6 +96,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   }, [templateId, version, session.accessToken, onExpired])
 
   const sections = Array.isArray(template?.sections) ? template.sections : []
+  const canEditSections = isTemplateDraft(template)
   const activeSection =
     sections.find((s) => String(s.section_id) === String(selectedSectionId)) || sections[0] || null
   const activeQuestions = Array.isArray(activeSection?.questions) ? activeSection.questions : []
@@ -150,6 +153,13 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   }
 
   function openSectionModal(mode, section = null) {
+    if (mode === 'edit' && !canEditSections) {
+      setBanner({
+        tone: 'error',
+        text: 'Chỉ được sửa hoặc xóa nội dung khi mẫu phiếu đang ở trạng thái Bản nháp.',
+      })
+      return
+    }
     const isReq = section?.is_required === true || section?.is_required === '1' || section?.is_required === 1
     const initial = {
       title: section?.title || '',
@@ -180,14 +190,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           { accessToken: session.accessToken },
         )
         if (created?.section_id) setSelectedSectionId(String(created.section_id))
-        setBanner({ tone: 'success', text: 'Đã thêm phần nội dung mới.' })
+        setBanner({ tone: 'success', text: 'Đã thêm nội dung mới.' })
       } else {
         await templatesApi.updateSection(
           sectionModal.section.section_id,
           sectionForm,
           { accessToken: session.accessToken },
         )
-        setBanner({ tone: 'success', text: 'Đã cập nhật phần nội dung.' })
+        setBanner({ tone: 'success', text: 'Đã cập nhật nội dung.' })
       }
       setSectionModal(null)
       setVersion((v) => v + 1)
@@ -277,7 +287,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       if (deleteConfirm.kind === 'section') {
         await templatesApi.removeSection(deleteConfirm.id, { accessToken: session.accessToken })
         setSelectedSectionId('')
-        setBanner({ tone: 'success', text: 'Đã xóa phần nội dung.' })
+        setBanner({ tone: 'success', text: 'Đã xóa nội dung.' })
       } else {
         await templatesApi.removeQuestion(deleteConfirm.id, { accessToken: session.accessToken })
         setBanner({ tone: 'success', text: 'Đã xóa câu hỏi.' })
@@ -327,7 +337,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <header className="tmpl-heading">
             <div>
               <h1>{template.name}</h1>
-              <p>Quản lý phần nội dung và câu hỏi thuộc mẫu phiếu.</p>
+              <p>Quản lý nội dung và câu hỏi thuộc mẫu phiếu.</p>
             </div>
             <div className="tmpl-row-actions">
               <button type="button" className="button button-secondary" onClick={openEditTemplate}>
@@ -356,7 +366,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             <span>
               <strong>{template.code_template}</strong> &nbsp;•&nbsp; Phiên bản {template.version || '1'}
             </span>
-            <span className={`tmpl-pill ${isTemplateActive(template) ? 'tmpl-pill-ok' : 'tmpl-pill-muted'}`}>
+            <span className={`tmpl-pill tmpl-pill-${templateStatusTone(template)}`}>
               {templateStatusLabel(template)}
             </span>
           </div>
@@ -364,8 +374,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <div className="tmpl-builder-grid">
             <aside className="tmpl-card tmpl-sections-panel">
               <div>
-                <h2>Phần nội dung</h2>
-                <p className="tmpl-card-sub">{sections.length} phần trong mẫu</p>
+                <h2>Nội dung</h2>
+                <p className="tmpl-card-sub">{sections.length} nội dung trong mẫu</p>
               </div>
 
               <div className="tmpl-sections-list">
@@ -394,15 +404,15 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
               </div>
 
               <button type="button" className="tmpl-btn-sm" onClick={() => openSectionModal('create')}>
-                + Thêm phần
+                Thêm nội dung
               </button>
             </aside>
 
             <section className="tmpl-card tmpl-questions-panel">
               {!activeSection ? (
                 <div className="tmpl-empty">
-                  <strong>Chưa có phần nội dung nào</strong>
-                  <p>Hãy thêm phần nội dung đầu tiên để bắt đầu tạo câu hỏi.</p>
+                  <strong>Chưa có nội dung nào</strong>
+                  <p>Hãy thêm nội dung đầu tiên để bắt đầu tạo câu hỏi.</p>
                 </div>
               ) : (
                 <>
@@ -418,13 +428,25 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                       <button
                         type="button"
                         className="tmpl-btn-sm"
+                        disabled={!canEditSections}
+                        title={
+                          !canEditSections
+                            ? 'Chỉ được sửa hoặc xóa nội dung khi mẫu phiếu đang ở trạng thái Bản nháp'
+                            : undefined
+                        }
                         onClick={() => openSectionModal('edit', activeSection)}
                       >
-                        Sửa phần
+                        Sửa nội dung
                       </button>
                       <button
                         type="button"
                         className="tmpl-btn-sm tmpl-btn-danger"
+                        disabled={!canEditSections}
+                        title={
+                          !canEditSections
+                            ? 'Chỉ được sửa hoặc xóa nội dung khi mẫu phiếu đang ở trạng thái Bản nháp'
+                            : undefined
+                        }
                         onClick={() =>
                           setDeleteConfirm({
                             kind: 'section',
@@ -433,15 +455,15 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                           })
                         }
                       >
-                        Xóa phần
+                        Xóa nội dung
                       </button>
                     </div>
                   </div>
 
                   {activeQuestions.length === 0 ? (
                     <div className="tmpl-empty">
-                      <strong>Chưa có câu hỏi nào trong phần này</strong>
-                      <p>Nhấn &ldquo;+ Thêm câu hỏi&rdquo; để thêm câu hỏi mới.</p>
+                      <strong>Chưa có câu hỏi nào trong nội dung này</strong>
+                      <p>Nhấn &ldquo;Thêm câu hỏi&rdquo; để thêm câu hỏi mới.</p>
                     </div>
                   ) : (
                     <div className="tmpl-questions-list">
@@ -470,14 +492,21 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                             </span>
                             <button
                               type="button"
-                              className="tmpl-btn-sm"
+                              className="tmpl-icon-btn"
+                              aria-label={`Sửa ${q.question_text}`}
+                              title="Sửa"
                               onClick={() => openQuestionModal('edit', q)}
                             >
-                              Sửa
+                              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                              </svg>
                             </button>
                             <button
                               type="button"
-                              className="tmpl-btn-sm tmpl-btn-danger"
+                              className="tmpl-icon-btn tmpl-icon-btn-danger"
+                              aria-label={`Xóa ${q.question_text}`}
+                              title="Xóa"
                               onClick={() =>
                                 setDeleteConfirm({
                                   kind: 'question',
@@ -486,7 +515,11 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                                 })
                               }
                             >
-                              Xóa
+                              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M3 6h18" />
+                                <path d="M8 6V4h8v2" />
+                                <path d="M19 6l-1 14H6L5 6" />
+                              </svg>
                             </button>
                           </div>
                         </div>
@@ -500,7 +533,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                       className="button button-primary"
                       onClick={() => openQuestionModal('create')}
                     >
-                      + Thêm câu hỏi
+                      Thêm câu hỏi
                     </button>
                   </div>
                 </>
@@ -511,7 +544,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       )}
 
       {editTmplOpen && (
-        <Modal title="Sửa thông tin mẫu phiếu" onDismiss={() => !busy && setEditTmplOpen(false)}>
+        <Modal className="tmpl-modal" title="Sửa thông tin mẫu phiếu" onDismiss={() => !busy && setEditTmplOpen(false)}>
           <form className="tmpl-modal-form" onSubmit={handleSaveTemplate} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
@@ -575,13 +608,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {sectionModal && (
         <Modal
-          title={sectionModal.mode === 'create' ? 'Thêm phần nội dung' : 'Sửa thông tin phần'}
+          className="tmpl-modal"
+          title={sectionModal.mode === 'create' ? 'Thêm nội dung' : 'Sửa thông tin nội dung'}
           onDismiss={() => !busy && setSectionModal(null)}
         >
           <form className="tmpl-modal-form" onSubmit={handleSaveSection} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
-              <span>Tiêu đề phần *</span>
+              <span>Tiêu đề nội dung *</span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -621,7 +655,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 checked={sectionForm.isRequired === '1'}
                 onChange={(e) => setSectionForm((v) => ({ ...v, isRequired: e.target.checked ? '1' : '0' }))}
               />
-              <span>Bắt buộc hoàn thành phần này</span>
+              <span>Bắt buộc hoàn thành nội dung này</span>
             </label>
             <div className="tmpl-modal-actions">
               <button type="button" className="button button-secondary" onClick={() => setSectionModal(null)}>
@@ -632,7 +666,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 className={`button ${isSectionUnchanged ? 'button-secondary' : 'button-primary'}`}
                 disabled={busy || isSectionUnchanged}
               >
-                {busy ? 'Đang lưu...' : 'Lưu phần'}
+                {busy ? 'Đang lưu...' : 'Lưu nội dung'}
               </button>
             </div>
           </form>
@@ -641,6 +675,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {questionModal && (
         <Modal
+          className="tmpl-modal"
           title={questionModal.mode === 'create' ? 'Thêm câu hỏi mới' : 'Chỉnh sửa câu hỏi'}
           onDismiss={() => !busy && setQuestionModal(null)}
         >
@@ -756,7 +791,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                       }))
                     }
                   >
-                    + Thêm lựa chọn
+                    Thêm lựa chọn
                   </button>
                 </div>
                 {questionErrors.options && <small className="tmpl-field-err">{questionErrors.options}</small>}
@@ -821,13 +856,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {deleteConfirm && (
         <Modal
-          title={deleteConfirm.kind === 'section' ? 'Xác nhận xóa phần nội dung' : 'Xác nhận xóa câu hỏi'}
+          className="tmpl-modal"
+          title={deleteConfirm.kind === 'section' ? 'Xác nhận xóa nội dung' : 'Xác nhận xóa câu hỏi'}
           onDismiss={() => !busy && setDeleteConfirm(null)}
         >
           <div className="tmpl-modal-form">
             <p>
               Bạn có chắc muốn xóa &ldquo;{deleteConfirm.label}&rdquo;?
-              {deleteConfirm.kind === 'section' ? ' Toàn bộ câu hỏi trong phần này cũng sẽ bị xóa.' : ''}
+              {deleteConfirm.kind === 'section' ? ' Toàn bộ câu hỏi trong nội dung này cũng sẽ bị xóa.' : ''}
             </p>
             <div className="tmpl-modal-actions">
               <button type="button" className="button button-secondary" onClick={() => setDeleteConfirm(null)}>
@@ -842,7 +878,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       )}
 
       {previewOpen && (
-        <Modal title={`Xem trước: ${template.name}`} onDismiss={() => setPreviewOpen(false)}>
+        <Modal className="tmpl-modal" title={`Xem trước: ${template.name}`} onDismiss={() => setPreviewOpen(false)}>
           <div className="tmpl-preview-body">
             {sections.map((sec) => {
               const visibleQuestions = (sec.questions || []).filter((q) => shouldShowQuestion(q, previewAnswers))

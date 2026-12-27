@@ -7,6 +7,7 @@ import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
 import mayday.dto.responses.TemplateDTO;
 import mayday.dto.responses.TemplateDetailResponse;
+import mayday.dto.responses.TemplateListResponse;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.exceptions.api.InvalidParameterValueException;
@@ -39,7 +40,8 @@ public class MauBieuService {
         this.danhMucLoaiMauRepository = danhMucLoaiMauRepository;
     }
 
-    public List<TemplateDTO> getAllTemplates(Pageable page, String isActive) {
+    public TemplateListResponse getAllTemplates(Pageable page, String isActive) {
+        org.springframework.data.domain.Page<MauBieu> result;
         if (isActive != null && !isActive.isBlank()) {
             TrangThaiMauType status;
             try {
@@ -47,13 +49,12 @@ public class MauBieuService {
             } catch (IllegalArgumentException e) {
                 throw new InvalidParameterValueException();
             }
-            return mauBieuRepository.findMauBieuByTrangThai(status, page)
-                    .get()
-                    .map(TemplateDTO::new).toList();
+            result = mauBieuRepository.findMauBieuByTrangThai(status, page);
+        } else {
+            result = mauBieuRepository.findAll(page);
         }
-        return mauBieuRepository.findAll(page)
-                .get()
-                .map(TemplateDTO::new).toList();
+        List<TemplateDTO> items = result.getContent().stream().map(TemplateDTO::new).toList();
+        return new TemplateListResponse(items, result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
