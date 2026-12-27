@@ -25,3 +25,7 @@ Branch errors now use the same centralized contract as the other resources: HTTP
 Production uses schema validation, never schema generation. Existing mappings are `chi_nhanh`, `khoaphong` and `phongkham`; confirm these against the deployed schema. No migration is included. Database foreign keys remain the final authority for deletion restrictions and concurrent writes.
 
 Tests explicitly use isolated H2 databases and disable imported database credentials. They verify the HTTP workflow, validation and foreign key restrictions. They do not establish PostgreSQL server compatibility or the presence of future employee foreign keys.
+
+## Image storage foundation
+
+`GcsStorageService` uploads image bytes to a private Google Cloud Storage bucket using generated object names, deletes stored objects, and creates 15-minute signed read URLs. It enforces the 5 MiB limit and image content types. Bucket and credential configuration are external; see [GCS storage](docs/GCS_STORAGE.md). No HTTP endpoint or persistence mapping is part of this foundation.
