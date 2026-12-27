@@ -23,7 +23,7 @@ export const facilitySections = [
     icon: 'nav-department',
     emptyIcon: 'empty-department',
     emptyDescription: 'Thêm khoa và liên kết với chi nhánh để phân bổ phòng khám.',
-    description: 'Quản lý các khoa theo chi nhánh',
+    description: 'Quản lý theo chi nhánh',
     searchPlaceholder: 'Tìm khoa hoặc chi nhánh',
     columns: [
       { key: 'name', label: 'Tên khoa' },

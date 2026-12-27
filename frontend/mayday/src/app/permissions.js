@@ -5,12 +5,12 @@ const grants = {
     'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
     'templates:view', 'notifications:view',
-    'users:view', 'roles-permissions:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'templates:view', 'notifications:view',
+    'templates:view', 'notifications:view', 'media:view',
   ],
   receptionist: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
@@ -18,7 +18,7 @@ const grants = {
   ],
   patient: [
     'dashboard:view', 'my-medical-record:view', 'my-history:view',
-    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view',
+    'uas7:view', 'uas7:create', 'lab-results:view', 'notifications:view', 'media:view', 'lesions:view',
   ],
 }
 
@@ -49,6 +49,7 @@ export const resourceGroups = [
       { id: 'medical-history', path: '/medical-history', label: 'Lịch sử khám', icon: 'nav-history' },
       { id: 'my-medical-record', path: '/my-medical-record', label: 'Bệnh án của tôi', icon: 'nav-records' },
       { id: 'my-history', path: '/my-history', label: 'Lịch sử của tôi', icon: 'nav-history' },
+      { id: 'media', path: '/media', label: 'Kho ảnh', icon: 'card-photo' },
     ],
   },
   {
@@ -63,7 +64,8 @@ export const resourceGroups = [
     label: 'Theo dõi điều trị',
     icon: 'nav-treatment',
     items: [
-      { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'department-allergy' },
+      { id: 'uas7', path: '/uas7', label: 'Theo dõi UAS7', icon: 'card-status' },
+      { id: 'lesions', path: '/lesions', label: 'Tổn thương da', icon: 'department-allergy' },
     ],
   },
   {
@@ -82,7 +84,8 @@ export const resourceGroups = [
     icon: 'nav-patients',
     items: [
       { id: 'users', path: '/users', label: 'Quản lý người dùng', icon: 'account' },
-      { id: 'roles-permissions', path: '/roles-permissions', label: 'Vai trò & quyền hạn', icon: 'lock' },
+      { id: 'roles', path: '/roles', label: 'Quản lý vai trò', icon: 'nav-system' },
+      { id: 'permissions', path: '/permissions', label: 'Quản lý quyền hạn', icon: 'lock' },
     ],
   },
 ]
