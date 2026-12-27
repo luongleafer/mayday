@@ -4,15 +4,70 @@ import { Modal } from '../../shared/ui/Modal.jsx'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
 import {
   FILLED_BY_LABELS,
-  formatDisplayCondition,
-  isTemplateActive,
+  formatShowIfAnswer,
+  isFlagTrue,
+  normalizeTemplateStatus,
+  parseDisplayCondition,
   QUESTION_TYPE_LABELS,
   shouldShowQuestion,
-  templateStatusLabel,
+  TEMPLATE_STATUS_LABELS,
+  templateStatusPillClass,
   validateQuestionForm,
   validateSectionForm,
   validateTemplateForm,
 } from './model/templates.js'
+
+function conditionToFormFields(raw) {
+  const cond = parseDisplayCondition(raw)
+  if (!cond) {
+    return { conditionType: 'exact', showIfAnswer: '', showIfMin: '', showIfMax: '' }
+  }
+  if (cond.gia_tri_nho_nhat !== undefined || cond.gia_tri_lon_nhat !== undefined) {
+    return {
+      conditionType: 'range',
+      showIfAnswer: '',
+      showIfMin: cond.gia_tri_nho_nhat !== undefined ? String(cond.gia_tri_nho_nhat) : '',
+      showIfMax: cond.gia_tri_lon_nhat !== undefined ? String(cond.gia_tri_lon_nhat) : '',
+    }
+  }
+  if (cond.thuoc_tap_gia_tri) {
+    return {
+      conditionType: 'in',
+      showIfAnswer: cond.thuoc_tap_gia_tri.join(', '),
+      showIfMin: '',
+      showIfMax: '',
+    }
+  }
+  return {
+    conditionType: 'exact',
+    showIfAnswer: cond.gia_tri ?? '',
+    showIfMin: '',
+    showIfMax: '',
+  }
+}
+
+function buildDisplayConditionFromForm(form) {
+  if (!form.parentQuestionId) return undefined
+  if (form.conditionType === 'range') {
+    const cond = {}
+    if (String(form.showIfMin ?? '').trim() !== '' && Number.isFinite(Number(form.showIfMin))) {
+      cond.gia_tri_nho_nhat = Number(form.showIfMin)
+    }
+    if (String(form.showIfMax ?? '').trim() !== '' && Number.isFinite(Number(form.showIfMax))) {
+      cond.gia_tri_lon_nhat = Number(form.showIfMax)
+    }
+    return Object.keys(cond).length > 0 ? cond : undefined
+  }
+  if (form.conditionType === 'in') {
+    const list = String(form.showIfAnswer ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    return list.length > 0 ? { thuoc_tap_gia_tri: list } : undefined
+  }
+  const exact = String(form.showIfAnswer ?? '').trim()
+  return exact ? { gia_tri: exact } : undefined
+}
 
 export function TemplateDetailView({ session, templateId, onExpired }) {
   const [template, setTemplate] = useState(null)
@@ -40,7 +95,10 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     order: '1',
     isRequired: '0',
     parentQuestionId: '',
+    conditionType: 'exact',
     showIfAnswer: '',
+    showIfMin: '',
+    showIfMax: '',
     helpText: '',
     allowImage: '0',
     options: [],
@@ -105,8 +163,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       codeTemplate: template.code_template || templateId,
       name: template.name || '',
       description: template.description || '',
-      version: String(template.version || '1'),
-      isActive: template.is_active || 'NHAP',
+      version: String(template.version ?? '1'),
+      isActive: normalizeTemplateStatus(template.is_active),
     }
     setTmplForm(initial)
     setTmplInitialForm(initial)
@@ -126,7 +184,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     setBusy(true)
     try {
       await templatesApi.update(
-        template.id ?? templateId,
+        template.code_template || templateId,
         {
           name: tmplForm.name,
           description: tmplForm.description,
@@ -150,11 +208,10 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   }
 
   function openSectionModal(mode, section = null) {
-    const isReq = section?.is_required === true || section?.is_required === '1' || section?.is_required === 1
     const initial = {
       title: section?.title || '',
       order: String(section?.order ?? sections.length + 1),
-      isRequired: isReq ? '1' : '0',
+      isRequired: String(section?.is_required ?? '0'),
       filledBy: section?.filled_by || 'patient',
     }
     setSectionForm(initial)
@@ -175,19 +232,19 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     try {
       if (sectionModal.mode === 'create') {
         const created = await templatesApi.createSection(
-          template.id ?? templateId,
+          template.code_template || templateId,
           sectionForm,
           { accessToken: session.accessToken },
         )
         if (created?.section_id) setSelectedSectionId(String(created.section_id))
-        setBanner({ tone: 'success', text: 'Đã thêm phần nội dung mới.' })
+        setBanner({ tone: 'success', text: 'Đã thêm nội dung mới.' })
       } else {
         await templatesApi.updateSection(
           sectionModal.section.section_id,
           sectionForm,
           { accessToken: session.accessToken },
         )
-        setBanner({ tone: 'success', text: 'Đã cập nhật phần nội dung.' })
+        setBanner({ tone: 'success', text: 'Đã cập nhật nội dung.' })
       }
       setSectionModal(null)
       setVersion((v) => v + 1)
@@ -203,25 +260,23 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   }
 
   function openQuestionModal(mode, question = null) {
-    const isReq = question?.is_required === true || question?.is_required === '1' || question?.is_required === 1
     const initial = {
-      questionId: question?.question_code || (question?.question_id !== undefined ? String(question.question_id) : ''),
+      questionId: question?.question_id || '',
       questionText: question?.question_text || '',
       typeQuestion: question?.type_question || 'text',
       placeholder: question?.placeholder || '',
       order: String(question?.order ?? activeQuestions.length + 1),
-      isRequired: isReq ? '1' : '0',
-      parentQuestionId: question?.parent_question_id !== undefined && question?.parent_question_id !== null
-        ? String(question.parent_question_id)
-        : '',
-      showIfAnswer: formatDisplayCondition(question?.show_if_answer),
+      isRequired: isFlagTrue(question?.is_required) ? '1' : '0',
+      parentQuestionId: question?.parent_question_id ? String(question.parent_question_id) : '',
+      ...conditionToFormFields(question?.show_if_answer),
       helpText: question?.help_text || '',
-      allowImage: String(question?.allow_image ?? '0'),
+      allowImage: isFlagTrue(question?.allow_image) ? '1' : '0',
       options: Array.isArray(question?.options)
-        ? question.options.map((o) => ({
-            id: o.id,
+        ? question.options.map((o, idx) => ({
             optionText: o.option_text || '',
             optionValue: o.option_value || '',
+            order: String(o.order ?? idx + 1),
+            triggerImageUpload: String(o.trigger_image_upload ?? '0'),
           }))
         : [],
     }
@@ -244,14 +299,18 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       return
     }
     setBusy(true)
+    const payload = {
+      ...questionForm,
+      showIfAnswer: buildDisplayConditionFromForm(questionForm),
+    }
     try {
       if (questionModal.mode === 'create') {
-        await templatesApi.createQuestion(activeSection.section_id, questionForm, {
+        await templatesApi.createQuestion(activeSection.section_id, payload, {
           accessToken: session.accessToken,
         })
         setBanner({ tone: 'success', text: 'Đã thêm câu hỏi mới.' })
       } else {
-        await templatesApi.updateQuestion(questionModal.question.question_id, questionForm, {
+        await templatesApi.updateQuestion(questionModal.question.question_id, payload, {
           accessToken: session.accessToken,
         })
         setBanner({ tone: 'success', text: 'Đã cập nhật câu hỏi.' })
@@ -277,7 +336,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       if (deleteConfirm.kind === 'section') {
         await templatesApi.removeSection(deleteConfirm.id, { accessToken: session.accessToken })
         setSelectedSectionId('')
-        setBanner({ tone: 'success', text: 'Đã xóa phần nội dung.' })
+        setBanner({ tone: 'success', text: 'Đã xóa nội dung.' })
       } else {
         await templatesApi.removeQuestion(deleteConfirm.id, { accessToken: session.accessToken })
         setBanner({ tone: 'success', text: 'Đã xóa câu hỏi.' })
@@ -327,7 +386,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <header className="tmpl-heading">
             <div>
               <h1>{template.name}</h1>
-              <p>Quản lý phần nội dung và câu hỏi thuộc mẫu phiếu.</p>
+              <p>Quản lý nội dung và câu hỏi thuộc mẫu phiếu.</p>
             </div>
             <div className="tmpl-row-actions">
               <button type="button" className="button button-secondary" onClick={openEditTemplate}>
@@ -356,16 +415,16 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             <span>
               <strong>{template.code_template}</strong> &nbsp;•&nbsp; Phiên bản {template.version || '1'}
             </span>
-            <span className={`tmpl-pill ${isTemplateActive(template) ? 'tmpl-pill-ok' : 'tmpl-pill-muted'}`}>
-              {templateStatusLabel(template)}
+            <span className={`tmpl-pill ${templateStatusPillClass(template.is_active)}`}>
+              {TEMPLATE_STATUS_LABELS[normalizeTemplateStatus(template.is_active)] || 'Nháp'}
             </span>
           </div>
 
           <div className="tmpl-builder-grid">
             <aside className="tmpl-card tmpl-sections-panel">
               <div>
-                <h2>Phần nội dung</h2>
-                <p className="tmpl-card-sub">{sections.length} phần trong mẫu</p>
+                <h2>Nội dung</h2>
+                <p className="tmpl-card-sub">{sections.length} nội dung trong mẫu</p>
               </div>
 
               <div className="tmpl-sections-list">
@@ -394,15 +453,15 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
               </div>
 
               <button type="button" className="tmpl-btn-sm" onClick={() => openSectionModal('create')}>
-                + Thêm phần
+                Thêm nội dung
               </button>
             </aside>
 
             <section className="tmpl-card tmpl-questions-panel">
               {!activeSection ? (
                 <div className="tmpl-empty">
-                  <strong>Chưa có phần nội dung nào</strong>
-                  <p>Hãy thêm phần nội dung đầu tiên để bắt đầu tạo câu hỏi.</p>
+                  <strong>Chưa có nội dung nào</strong>
+                  <p>Hãy thêm nội dung đầu tiên để bắt đầu tạo câu hỏi.</p>
                 </div>
               ) : (
                 <>
@@ -420,7 +479,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                         className="tmpl-btn-sm"
                         onClick={() => openSectionModal('edit', activeSection)}
                       >
-                        Sửa phần
+                        Sửa nội dung
                       </button>
                       <button
                         type="button"
@@ -433,15 +492,15 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                           })
                         }
                       >
-                        Xóa phần
+                        Xóa nội dung
                       </button>
                     </div>
                   </div>
 
                   {activeQuestions.length === 0 ? (
                     <div className="tmpl-empty">
-                      <strong>Chưa có câu hỏi nào trong phần này</strong>
-                      <p>Nhấn &ldquo;+ Thêm câu hỏi&rdquo; để thêm câu hỏi mới.</p>
+                      <strong>Chưa có câu hỏi nào trong nội dung này</strong>
+                      <p>Nhấn &ldquo;Thêm câu hỏi&rdquo; để thêm câu hỏi mới.</p>
                     </div>
                   ) : (
                     <div className="tmpl-questions-list">
@@ -452,14 +511,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                               {String(q.order ?? idx + 1).padStart(2, '0')} {q.question_text}
                             </strong>
                             <span className="tmpl-question-meta">
-                              {q.question_code || q.question_id}
+                              {q.question_id}
                               {Array.isArray(q.options) && q.options.length > 0
                                 ? ` • ${q.options.map((o) => o.option_text).join(' · ')}`
                                 : ''}
                             </span>
                             {q.parent_question_id && (
                               <span className="tmpl-branch-tag">
-                                Hiện khi #{q.parent_question_id} = {formatDisplayCondition(q.show_if_answer) || 'được trả lời'}
+                                Hiện khi {q.parent_question_id} = {formatShowIfAnswer(q.show_if_answer)}
                               </span>
                             )}
                           </div>
@@ -500,7 +559,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                       className="button button-primary"
                       onClick={() => openQuestionModal('create')}
                     >
-                      + Thêm câu hỏi
+                      Thêm câu hỏi
                     </button>
                   </div>
                 </>
@@ -511,7 +570,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       )}
 
       {editTmplOpen && (
-        <Modal title="Sửa thông tin mẫu phiếu" onDismiss={() => !busy && setEditTmplOpen(false)}>
+        <Modal className="modal-tight" title="Sửa thông tin mẫu phiếu" onDismiss={() => !busy && setEditTmplOpen(false)}>
           <form className="tmpl-modal-form" onSubmit={handleSaveTemplate} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
@@ -540,6 +599,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   className="tmpl-input"
                   type="number"
                   min="1"
+                  step="1"
                   value={tmplForm.version}
                   onChange={(e) => setTmplForm((v) => ({ ...v, version: e.target.value }))}
                 />
@@ -551,7 +611,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   value={tmplForm.isActive}
                   onChange={(e) => setTmplForm((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="NHAP">Bản nháp</option>
+                  <option value="NHAP">Nháp</option>
                   <option value="DANG_DUNG">Đang dùng</option>
                   <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
@@ -575,13 +635,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {sectionModal && (
         <Modal
-          title={sectionModal.mode === 'create' ? 'Thêm phần nội dung' : 'Sửa thông tin phần'}
+          className="modal-tight"
+          title={sectionModal.mode === 'create' ? 'Thêm nội dung' : 'Sửa thông tin nội dung'}
           onDismiss={() => !busy && setSectionModal(null)}
         >
           <form className="tmpl-modal-form" onSubmit={handleSaveSection} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
-              <span>Tiêu đề phần *</span>
+              <span>Tiêu đề nội dung *</span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -621,7 +682,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 checked={sectionForm.isRequired === '1'}
                 onChange={(e) => setSectionForm((v) => ({ ...v, isRequired: e.target.checked ? '1' : '0' }))}
               />
-              <span>Bắt buộc hoàn thành phần này</span>
+              <span>Bắt buộc hoàn thành nội dung này</span>
             </label>
             <div className="tmpl-modal-actions">
               <button type="button" className="button button-secondary" onClick={() => setSectionModal(null)}>
@@ -632,7 +693,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 className={`button ${isSectionUnchanged ? 'button-secondary' : 'button-primary'}`}
                 disabled={busy || isSectionUnchanged}
               >
-                {busy ? 'Đang lưu...' : 'Lưu phần'}
+                {busy ? 'Đang lưu...' : 'Lưu nội dung'}
               </button>
             </div>
           </form>
@@ -641,6 +702,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {questionModal && (
         <Modal
+          className="modal-tight"
           title={questionModal.mode === 'create' ? 'Thêm câu hỏi mới' : 'Chỉnh sửa câu hỏi'}
           onDismiss={() => !busy && setQuestionModal(null)}
         >
@@ -670,7 +732,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 >
                   <option value="text">Văn bản (text)</option>
                   <option value="number">Số (number)</option>
-                  <option value="date">Ngày tháng (date)</option>
+                  <option value="date">Ngày (date)</option>
                   <option value="yesno">Có / Không (yesno)</option>
                   <option value="radio">Chọn một (radio)</option>
                   <option value="checkbox">Chọn nhiều (checkbox)</option>
@@ -722,25 +784,72 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 >
                   <option value="">-- Không phụ thuộc --</option>
                   {allQuestions
-                    .filter((q) => String(q.question_id) !== String(questionModal?.question?.question_id ?? ''))
+                    .filter((q) => q.question_id !== questionForm.questionId)
                     .map((q) => (
-                      <option key={q.question_id} value={String(q.question_id)}>
-                        {q.question_code || q.question_id} — {q.question_text}
+                      <option key={q.question_id} value={q.question_id}>
+                        {q.question_id} — {q.question_text}
                       </option>
                     ))}
                 </select>
               </label>
               <label className="tmpl-field">
-                <span>Hiện khi đáp án là</span>
-                <input
-                  className="tmpl-input"
-                  type="text"
-                  value={questionForm.showIfAnswer}
-                  onChange={(e) => setQuestionForm((v) => ({ ...v, showIfAnswer: e.target.value }))}
-                  placeholder="VD: YES"
-                />
+                <span>Kiểu điều kiện hiển thị</span>
+                <select
+                  className="tmpl-select"
+                  value={questionForm.conditionType}
+                  disabled={!questionForm.parentQuestionId}
+                  onChange={(e) => setQuestionForm((v) => ({ ...v, conditionType: e.target.value }))}
+                >
+                  <option value="exact">Bằng giá trị (gia_tri)</option>
+                  <option value="in">Thuộc tập giá trị (thuoc_tap_gia_tri)</option>
+                  <option value="range">Khoảng số (gia_tri_nho_nhat – gia_tri_lon_nhat)</option>
+                </select>
               </label>
             </div>
+
+            {questionForm.parentQuestionId && (
+              questionForm.conditionType === 'range' ? (
+                <div className="tmpl-form-grid">
+                  <label className="tmpl-field">
+                    <span>Giá trị nhỏ nhất</span>
+                    <input
+                      className="tmpl-input"
+                      type="number"
+                      step="any"
+                      value={questionForm.showIfMin}
+                      onChange={(e) => setQuestionForm((v) => ({ ...v, showIfMin: e.target.value }))}
+                      placeholder="VD: 1"
+                    />
+                  </label>
+                  <label className="tmpl-field">
+                    <span>Giá trị lớn nhất</span>
+                    <input
+                      className="tmpl-input"
+                      type="number"
+                      step="any"
+                      value={questionForm.showIfMax}
+                      onChange={(e) => setQuestionForm((v) => ({ ...v, showIfMax: e.target.value }))}
+                      placeholder="VD: 10"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <label className="tmpl-field">
+                  <span>
+                    {questionForm.conditionType === 'in'
+                      ? 'Thuộc tập giá trị (phân tách bằng dấu phẩy)'
+                      : 'Hiện khi đáp án là'}
+                  </span>
+                  <input
+                    className="tmpl-input"
+                    type="text"
+                    value={questionForm.showIfAnswer}
+                    onChange={(e) => setQuestionForm((v) => ({ ...v, showIfAnswer: e.target.value }))}
+                    placeholder={questionForm.conditionType === 'in' ? 'VD: YES, MAYBE' : 'VD: YES'}
+                  />
+                </label>
+              )
+            )}
 
             {(questionForm.typeQuestion === 'radio' || questionForm.typeQuestion === 'checkbox') && (
               <div className="tmpl-options-box">
@@ -756,7 +865,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                       }))
                     }
                   >
-                    + Thêm lựa chọn
+                    Thêm lựa chọn
                   </button>
                 </div>
                 {questionErrors.options && <small className="tmpl-field-err">{questionErrors.options}</small>}
@@ -821,13 +930,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
       {deleteConfirm && (
         <Modal
-          title={deleteConfirm.kind === 'section' ? 'Xác nhận xóa phần nội dung' : 'Xác nhận xóa câu hỏi'}
+          className="modal-tight"
+          title={deleteConfirm.kind === 'section' ? 'Xác nhận xóa nội dung' : 'Xác nhận xóa câu hỏi'}
           onDismiss={() => !busy && setDeleteConfirm(null)}
         >
           <div className="tmpl-modal-form">
             <p>
               Bạn có chắc muốn xóa &ldquo;{deleteConfirm.label}&rdquo;?
-              {deleteConfirm.kind === 'section' ? ' Toàn bộ câu hỏi trong phần này cũng sẽ bị xóa.' : ''}
+              {deleteConfirm.kind === 'section' ? ' Toàn bộ câu hỏi trong nội dung này cũng sẽ bị xóa.' : ''}
             </p>
             <div className="tmpl-modal-actions">
               <button type="button" className="button button-secondary" onClick={() => setDeleteConfirm(null)}>
@@ -842,7 +952,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       )}
 
       {previewOpen && (
-        <Modal title={`Xem trước: ${template.name}`} onDismiss={() => setPreviewOpen(false)}>
+        <Modal className="modal-tight" title={`Xem trước: ${template.name}`} onDismiss={() => setPreviewOpen(false)}>
           <div className="tmpl-preview-body">
             {sections.map((sec) => {
               const visibleQuestions = (sec.questions || []).filter((q) => shouldShowQuestion(q, previewAnswers))
@@ -894,17 +1004,20 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                         </div>
                       ) : q.type_question === 'yesno' ? (
                         <div className="tmpl-preview-opts">
-                          {['YES', 'NO'].map((val) => (
-                            <label key={val} className="tmpl-check-row">
+                          {[
+                            { value: 'YES', label: 'Có' },
+                            { value: 'NO', label: 'Không' },
+                          ].map((opt) => (
+                            <label key={opt.value} className="tmpl-check-row">
                               <input
                                 type="radio"
                                 name={`prev-${q.question_id}`}
-                                checked={previewAnswers[q.question_id] === val}
+                                checked={previewAnswers[q.question_id] === opt.value}
                                 onChange={() =>
-                                  setPreviewAnswers((prev) => ({ ...prev, [q.question_id]: val }))
+                                  setPreviewAnswers((prev) => ({ ...prev, [q.question_id]: opt.value }))
                                 }
                               />
-                              <span>{val === 'YES' ? 'Có' : 'Không'}</span>
+                              <span>{opt.label}</span>
                             </label>
                           ))}
                         </div>
