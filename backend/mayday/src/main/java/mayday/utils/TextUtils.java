@@ -1,5 +1,6 @@
 package mayday.utils;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -101,4 +102,9 @@ public final class TextUtils {
         }
         return gioiTinh;
     }
+
+    public static String getUniqueName(String prefix) {
+        return prefix + Instant.now().getEpochSecond();
+    }
+
 }

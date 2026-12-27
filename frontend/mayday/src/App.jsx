@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { LoginPage } from './features/auth/LoginPage.jsx'
 import { clearSession, restoreSession, saveSession } from './features/auth/session.js'
-import { FacilityWorkspace } from './features/facilities/FacilityWorkspace.jsx'
+import { AppRouter } from './app/AppRouter.jsx'
 import './App.css'
 
 function App() {
@@ -28,7 +28,7 @@ function App() {
   }
 
   return (
-    <FacilityWorkspace
+    <AppRouter
       session={auth.session}
       onExpired={expireSession}
       onSignOut={signOut}

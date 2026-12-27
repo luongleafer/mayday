@@ -13,6 +13,7 @@ import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.*;
 import mayday.utils.TextUtils;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -44,7 +45,9 @@ public class BenhNhanService {
             Integer minYear,
             Integer maxYear,
             int page,
-            int limit
+            int limit,
+            String sortBy,
+            String sortDir
     ) {
         if (minYear != null && maxYear == null) {
             maxYear = minYear;
@@ -54,7 +57,23 @@ public class BenhNhanService {
         String searchKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
         int pageIndex = Math.max(0, page - 1);
         int pageSize = limit > 0 ? limit : 20;
-        Pageable pageable = PageRequest.of(pageIndex, pageSize);
+        if (sortBy != null && !List.of("full_name", "phone").contains(sortBy)
+                || !List.of("asc", "desc").contains(sortDir)) {
+            throw new InvalidRequestException("Invalid patient sort");
+        }
+        if (searchKeyword != null) {
+            var matches = PatientSearch.ranked(benhNhanRepository.searchCandidates(gender, minYear, maxYear),
+                    searchKeyword, sortBy, "desc".equals(sortDir));
+            int start = (int) Math.min((long) pageIndex * pageSize, matches.size());
+            int end = (int) Math.min((long) start + pageSize, matches.size());
+            return searchResponse(matches.subList(start, end), matches.size());
+        }
+        Sort sort = Sort.by("maBenhNhan");
+        if (sortBy != null) {
+            String field = sortBy.equals("phone") ? "nguoi.soDienThoai" : "nguoi.hoTen";
+            sort = Sort.by(Sort.Direction.fromString(sortDir), field).and(sort);
+        }
+        Pageable pageable = PageRequest.of(pageIndex, pageSize, sort);
 
         Page<BenhNhan> benhNhanPage = benhNhanRepository.timKiemBenhNhan(
                 searchKeyword,
@@ -85,11 +104,15 @@ public class BenhNhanService {
             danhSachDto.add(dto);
         }
 
+        return searchResponse(danhSachDto, benhNhanPage.getTotalElements());
+    }
+
+    private PatientSearchResponseDto searchResponse(List<PatientItemDto> items, long total) {
         PatientSearchResponseDto response = new PatientSearchResponseDto();
         response.setCode(ApiResponseEnum.OK.getCodeAsString());
         response.setMessage(ApiResponseEnum.OK.getMessage());
-        response.setData(danhSachDto);
-        response.setTotalRecords(String.valueOf(benhNhanPage.getTotalElements()));
+        response.setData(items);
+        response.setTotalRecords(String.valueOf(total));
 
         return response;
     }

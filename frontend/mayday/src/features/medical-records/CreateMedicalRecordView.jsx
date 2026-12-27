@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
 import { patientsApi, patientErrorMessage } from '../patients/api/patients.js'
+import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { formatPatientCode, formatPhoneDisplay } from '../patients/model/patients.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import {
@@ -86,6 +87,8 @@ export function CreateMedicalRecordView({
     }
   }, [session.accessToken, onExpired, api])
 
+  const [resultQuery, setResultQuery] = useState('')
+
   async function handlePatientLookup(event) {
     event.preventDefault()
     setPatientSearchStatus('loading')
@@ -96,6 +99,7 @@ export function CreateMedicalRecordView({
         { accessToken: session.accessToken },
       )
       setPatientResults(items)
+      setResultQuery(patientSearch)
       setPatientSearchStatus('success')
     } catch (error) {
       if (error.status === 401) {
@@ -286,8 +290,8 @@ export function CreateMedicalRecordView({
               {patientResults.map((p) => (
                 <li key={p.user_id}>
                   <div>
-                    <strong>{p.full_name}</strong>
-                    <span>{formatPatientCode(p.user_id)} • {formatPhoneDisplay(p.phone)}</span>
+                    <strong><MatchText query={resultQuery}>{p.full_name}</MatchText></strong>
+                    <span>{formatPatientCode(p.user_id)} • <MatchText query={resultQuery}>{formatPhoneDisplay(p.phone)}</MatchText></span>
                   </div>
                   <button
                     className="button button-secondary"
