@@ -1,0 +1,1 @@
+alter table vaitro add column ma_vai_tro_cha bigint references vaitro(ma_vai_tro);

@@ -1,6 +1,7 @@
 package mayday.repositories;
 
 import mayday.entities.nguoi.TaiKhoan;
+import mayday.entities.qa.Option;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -24,4 +25,9 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
             where a.nguoi.maNguoi = :personId and a.trangThaiHoatDong = true
             """)
     Optional<Long> findActiveAccountIdByPersonId(Long personId);
+    @Query("select a from TaiKhoan a join fetch a.vaiTro where a.maVaiTro = :maVaiTro fetch first 1 rows only")
+    Optional<TaiKhoan> findFirstByMaVaiTro(Long maVaiTro);
+
+    @Query("select a from TaiKhoan a join fetch a.vaiTro where a.maNguoi = :personId")
+    Optional<TaiKhoan> loadAccountByPersonId(Long personId);
 }

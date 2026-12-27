@@ -46,3 +46,7 @@ BACKEND.md
 ### keys ###
 /src/main/resources/mayday.key
 /src/main/resources/mayday.pub
+
+### mac search file ###
+**/.DS_Store
+.DS_Store
