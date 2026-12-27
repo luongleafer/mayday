@@ -7,6 +7,8 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import mayday.entities.nguoi.TaiKhoan;
+import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.TokenHetHanRepository;
 import mayday.security.*;
 import mayday.services.JwtService;
@@ -33,6 +35,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
+import tools.jackson.databind.ObjectMapper;
 
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
@@ -54,28 +58,36 @@ public class SecurityConfig {
 
     private final AccountManager accountManager;
     private final TokenHetHanRepository tokenHetHanRepository;
+    private final TaiKhoanRepository taiKhoanRepository;
+    private final ObjectMapper objectMapper;
 
-    public SecurityConfig(AccountManager accountManager, TokenHetHanRepository tokenHetHanRepository) {
+    public SecurityConfig(AccountManager accountManager, TokenHetHanRepository tokenHetHanRepository, TaiKhoanRepository taiKhoanRepository, ObjectMapper objectMapper) {
         this.accountManager = accountManager;
         this.tokenHetHanRepository = tokenHetHanRepository;
+        this.taiKhoanRepository = taiKhoanRepository;
+        this.objectMapper = objectMapper;
     }
 
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http.csrf(AbstractHttpConfigurer::disable)
-                .addFilterBefore(new PhoneAndPasswordAuthenticationFilter(authenticationManager(),
+                .addFilterBefore(new PhoneAndPasswordAuthenticationFilter(objectMapper, authenticationManager(),
                                                                           loginSuccessHandler()),
                                  UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new BlacklistedTokenFilter(tokenHetHanRepository),
-                                 UsernamePasswordAuthenticationFilter.class
-                )
+//                .addFilterBefore(new BlacklistedTokenFilter(tokenHetHanRepository),
+//                                 UsernamePasswordAuthenticationFilter.class
+//                )
                 .oauth2ResourceServer(
                         oauth2 ->
-                                oauth2.jwt(Customizer.withDefaults()))
+                                oauth2.jwt(Customizer.withDefaults())
+                                        .authenticationEntryPoint(entryPointHandler())
+                )
+                .addFilterAfter(new BlacklistedTokenFilter(tokenHetHanRepository, jwtDecoder(), taiKhoanRepository), BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(
                         request -> request
                                 .requestMatchers("/api/v1/auth/login", "/api/auth/login", "/api/auth/change-password").permitAll()
+                                .requestMatchers("/internal/test-adapter/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/auth/signup").permitAll()
                                 .requestMatchers("/api/v1/auth/admin/**", "/api/admin/**", "/api/v1/admin/**").hasRole("admin")
                                 .anyRequest().authenticated()
@@ -85,7 +97,7 @@ public class SecurityConfig {
                                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(
                         exceptions ->
-                                exceptions.authenticationEntryPoint(new EntryPointHandler())
+                                exceptions.authenticationEntryPoint(entryPointHandler())
                                         .accessDeniedHandler(new UnauthorizedAccessHandler())
                 );
         return http.build();
@@ -143,6 +155,17 @@ public class SecurityConfig {
         var converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwtGrantedAuthoritiesConverter());
         return converter;
+    }
+
+    @Bean
+    public EntryPointHandler entryPointHandler() {
+        return new EntryPointHandler();
+    }
+
+    @Bean
+    public StrictHttpFirewall httpFirewall() {
+        StrictHttpFirewall strictHttpFirewall = new StrictHttpFirewall();
+        return strictHttpFirewall;
     }
 
 

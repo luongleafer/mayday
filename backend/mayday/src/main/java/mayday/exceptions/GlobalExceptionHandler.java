@@ -1,5 +1,6 @@
 package mayday.exceptions;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -14,11 +15,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.web.HttpMediaTypeException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -70,18 +75,29 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+        if (String.valueOf(exception.getValue()).matches("^-?\\d+$")) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
+        } else return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
+    }
+
+    @ExceptionHandler(HttpMediaTypeException.class)
+    ResponseEntity<ApiResponse<Void>> handleMalformedJson(Exception exception) {
         return ResponseEntity.badRequest()
                 .body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiResponse<Void>> handleMalformedJson(HttpMessageNotReadableException exception) {
+    ResponseEntity<ApiResponse<Void>> handleUnreadableHttpMessage(HttpMessageNotReadableException exception) {
+        if (exception.getLocalizedMessage().contains("Required request body is missing")) {
+            return ResponseEntity.badRequest().body(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getResponse());
+        }
         return ResponseEntity.badRequest()
                 .body(ApiResponseEnum.INVALID_PARAMETER_TYPE.getResponse());
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException exception) {
+    @ExceptionHandler({IllegalArgumentException.class, HandlerMethodValidationException.class})
+    ResponseEntity<ApiResponse<Void>> handleIllegalArgument() {
         return ResponseEntity.badRequest()
                 .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
     }
@@ -113,6 +129,12 @@ public class GlobalExceptionHandler {
         }
         return ResponseEntity.badRequest()
                 .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
+    }
+
+
+    @ExceptionHandler(InvalidBearerTokenException.class)
+    ResponseEntity<ApiResponse<Void>> handleInvalidJwtExceptions(InvalidBearerTokenException exception) {
+        return ResponseEntity.status(401).body(ApiResponseEnum.INVALID_TOKEN.getResponse());
     }
 
     @ExceptionHandler(Exception.class)
