@@ -1,0 +1,66 @@
+package mayday.controllers;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import mayday.dto.requests.RegisterDeviceTokenRequest;
+import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.DeviceTokenRegistrationResponse;
+import mayday.dto.responses.NotificationItemResponse;
+import mayday.services.DeviceTokenService;
+import mayday.services.NotificationService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping({"/api/v1/notifications", "/api/notifications"})
+@RequiredArgsConstructor
+public class NotificationController {
+
+    private final DeviceTokenService deviceTokenService;
+    private final NotificationService notificationService;
+
+    @PostMapping({"", "/"})
+    public ResponseEntity<ApiResponse<DeviceTokenRegistrationResponse>> registerDeviceToken(
+            @Valid @RequestBody RegisterDeviceTokenRequest request,
+            Authentication authentication) {
+        Long maNguoi = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(deviceTokenService.registerToken(maNguoi, request));
+    }
+
+    @GetMapping({"", "/"})
+    public ResponseEntity<ApiResponse<List<NotificationItemResponse>>> getNotifications(
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "limit", defaultValue = "20") int limit,
+            Authentication authentication) {
+        Long maNguoi = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(notificationService.getNotifications(maNguoi, page, limit));
+    }
+
+    @PutMapping("/{id}/read")
+    public ResponseEntity<ApiResponse<NotificationItemResponse>> markNotificationAsRead(
+            @PathVariable("id") Long maThongBao,
+            Authentication authentication) {
+        Long maNguoi = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(notificationService.markAsRead(maNguoi, maThongBao));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> deleteNotification(
+            @PathVariable("id") Long maThongBao,
+            Authentication authentication) {
+        Long maNguoi = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(notificationService.deleteNotification(maNguoi, maThongBao));
+    }
+}

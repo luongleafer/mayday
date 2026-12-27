@@ -1,0 +1,39 @@
+package mayday.dto.responses;
+
+import mayday.entities.bieumaukham.CauHoi;
+import mayday.entities.bieumaukham.DisplayCondition;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
+
+import java.util.List;
+
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+public record QuestionDetailDTO(
+        Long questionId,
+        String questionCode,
+        Long sectionId,
+        String questionText,
+        String typeQuestion,
+        Integer order,
+        Boolean isRequired,
+        Long parentQuestionId,
+        DisplayCondition showIfAnswer,
+        List<QuestionOptionDTO> options
+) {
+    public QuestionDetailDTO(CauHoi question) {
+        this(
+                question.getMaCauHoi(),
+                question.getMaCode(),
+                question.getMaPhan(),
+                question.getNoiDung(),
+                question.getLoaiCauHoi() != null ? question.getLoaiCauHoi().getStringValue() : null,
+                question.getThuTu(),
+                question.getBatBuoc(),
+                question.getMaCauHoiCha(),
+                question.getDieuKienHienThi(),
+                question.getDanhSachLuaChon() != null
+                        ? question.getDanhSachLuaChon().stream().map(QuestionOptionDTO::new).toList()
+                        : List.of()
+        );
+    }
+}
