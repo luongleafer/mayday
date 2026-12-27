@@ -400,3 +400,9 @@
   gap: 10px;
   margin-top: 20px;
 }
+
+@media (max-width: 700px) {
+  .patients-sort-control { flex-wrap: wrap; max-width: 100%; min-width: 0; }
+  .patients-sort-control select { min-width: 0; }
+  .patients-pagination-controls { flex-wrap: wrap; }
+}
