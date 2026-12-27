@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
+import logo from '../../assets/login/logo.svg'
 import cloud from '../../assets/login/cloud.png'
 import userIcon from '../../assets/login/user.png'
 import keyIcon from '../../assets/login/key.png'
-import logo from '../../assets/login/logo.svg'
+import eyeHidden from '../../assets/login/eye-hidden.svg'
+import eyeVisible from '../../assets/login/eye-visible.svg'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { signIn, signUp } from './api.js'
 import './login.css'
@@ -17,28 +19,7 @@ function EyeToggle({ visible, disabled, onClick }) {
       aria-pressed={visible}
       onClick={onClick}
     >
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {visible ? (
-          <>
-            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-            <circle cx="12" cy="12" r="3" />
-          </>
-        ) : (
-          <>
-            <path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6Z" />
-            <circle cx="12" cy="12" r="2.5" />
-            <path d="m4 4 16 16" />
-          </>
-        )}
-      </svg>
+      <img src={visible ? eyeVisible : eyeHidden} alt="" />
     </button>
   )
 }
@@ -66,10 +47,12 @@ export function LoginPage({ notice, onSignIn }) {
   const [submission, setSubmission] = useState({ busy: false, error: '', info: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [prefillPhone, setPrefillPhone] = useState('')
+  const [loginPhone, setLoginPhone] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
   const [help, setHelp] = useState(null)
 
   const isRegister = mode === 'register'
+  const loginReady = /^\+?[0-9][0-9 () .-]*$/.test(loginPhone.trim()) && loginPassword.length > 0
 
   function switchMode(nextMode) {
     if (submission.busy) return
@@ -77,6 +60,7 @@ export function LoginPage({ notice, onSignIn }) {
     setSubmission({ busy: false, error: '', info: '' })
     setShowPassword(false)
     setShowConfirmPassword(false)
+    setLoginPassword('')
   }
 
   async function submitLogin(event) {
@@ -86,7 +70,8 @@ export function LoginPage({ notice, onSignIn }) {
     inFlight.current = true
     setSubmission({ busy: true, error: '', info: '' })
     try {
-      const session = await signIn(String(fields.get('phone')).trim(), String(fields.get('password')))
+      const phone = String(fields.get('phone')).replace(/[\s().-]+/g, '')
+      const session = await signIn(phone, String(fields.get('password')))
       onSignIn(session)
     } catch (error) {
       const invalidCredentials = [401, 403].includes(error.status)
@@ -131,7 +116,8 @@ export function LoginPage({ notice, onSignIn }) {
     setSubmission({ busy: true, error: '', info: '' })
     try {
       await signUp({ fullName, phone, password, gender })
-      setPrefillPhone(phone)
+      setLoginPhone(phone)
+      setLoginPassword('')
       setMode('login')
       setShowPassword(false)
       setShowConfirmPassword(false)
@@ -161,16 +147,16 @@ export function LoginPage({ notice, onSignIn }) {
   return (
     <main className={'login-page' + (isRegister ? ' is-register' : '')}>
       <aside className="login-welcome" aria-labelledby="login-welcome-title">
-        <img className="login-cloud login-cloud-top" src={cloud} alt="" aria-hidden="true" />
-        <img className="login-cloud login-cloud-bottom" src={cloud} alt="" aria-hidden="true" />
+        <img className="login-cloud login-cloud-top" src={cloud} alt="" />
+        <img className="login-cloud login-cloud-bottom" src={cloud} alt="" />
         <a className="login-brand" href="/" aria-label="DrMayDay — Trang chủ">
           <img src={logo} alt="" /> <span>DrMayDay</span>
         </a>
         <div className="login-welcome-copy">
-          <h2 id="login-welcome-title">{isRegister ? 'Chào mừng trở lại!' : 'Xin chào!'}</h2>
+          <h2 id="login-welcome-title">Xin chào!</h2>
           <p>
             {isRegister
-              ? 'Để giữ kết nối với chúng tôi, vui lòng đăng nhập bằng thông tin cá nhân của bạn.'
+              ? 'Đã có tài khoản DrMayDay? Đăng nhập để tiếp tục theo dõi hồ sơ của bạn.'
               : 'Nhập thông tin cá nhân và bắt đầu hành trình cùng chúng tôi.'}
           </p>
           <button
@@ -196,27 +182,32 @@ export function LoginPage({ notice, onSignIn }) {
                 <legend className="sr-only">Thông tin đăng nhập</legend>
                 <div className="login-fields">
                   <div className="login-control">
+                    <label htmlFor="login-phone">Số điện thoại</label>
                     <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="login-phone">Tên hoặc số điện thoại</label>
                     <input
                       id="login-phone"
                       name="phone"
-                      type="text"
+                      type="tel"
+                      inputMode="tel"
                       autoComplete="username"
-                      placeholder="Tên hoặc số điện thoại"
-                      defaultValue={prefillPhone}
+                      placeholder="Nhập số điện thoại"
+                      pattern="[+]?[0-9][0-9 \(\) .\-]*"
+                      value={loginPhone}
+                      onChange={(event) => setLoginPhone(event.target.value)}
                       required
                     />
                   </div>
                   <div className="login-control">
+                    <label htmlFor="login-password">Mật khẩu</label>
                     <img className="login-field-icon" src={keyIcon} alt="" />
-                    <label className="sr-only" htmlFor="login-password">Mật khẩu</label>
                     <input
                       id="login-password"
                       name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
                       placeholder="Mật khẩu"
+                      value={loginPassword}
+                      onChange={(event) => setLoginPassword(event.target.value)}
                       required
                     />
                     <EyeToggle
@@ -230,7 +221,7 @@ export function LoginPage({ notice, onSignIn }) {
                 <button className="login-text-action login-forgot" type="button" onClick={() => setHelp('password')}>
                   Quên mật khẩu ?
                 </button>
-                <button className="login-pill login-submit" type="submit">
+                <button className={'login-pill login-submit' + (loginReady ? ' is-ready' : ' is-pending')} type="submit">
                   {submission.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
                 </button>
               </fieldset>
@@ -241,8 +232,7 @@ export function LoginPage({ notice, onSignIn }) {
                 <legend className="sr-only">Thông tin đăng ký</legend>
                 <div className="login-fields">
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-full-name">Họ và tên</label>
+                    <label htmlFor="register-full-name">Họ và tên</label>
                     <input
                       id="register-full-name"
                       name="full_name"
@@ -253,8 +243,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-phone">Số điện thoại</label>
+                    <label htmlFor="register-phone">Số điện thoại</label>
                     <input
                       id="register-phone"
                       name="phone"
@@ -266,8 +255,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={userIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-gender">Giới tính</label>
+                    <label htmlFor="register-gender">Giới tính</label>
                     <select id="register-gender" name="gender" defaultValue="">
                       <option value="">Giới tính (không bắt buộc)</option>
                       <option value="male">Nam</option>
@@ -277,8 +265,7 @@ export function LoginPage({ notice, onSignIn }) {
                     <ChevronDown />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={keyIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-password">Mật khẩu</label>
+                    <label htmlFor="register-password">Mật khẩu</label>
                     <input
                       id="register-password"
                       name="password"
@@ -294,8 +281,7 @@ export function LoginPage({ notice, onSignIn }) {
                     />
                   </div>
                   <div className="login-control">
-                    <img className="login-field-icon" src={keyIcon} alt="" />
-                    <label className="sr-only" htmlFor="register-confirm-password">Xác nhận mật khẩu</label>
+                    <label htmlFor="register-confirm-password">Xác nhận mật khẩu</label>
                     <input
                       id="register-confirm-password"
                       name="confirm_password"

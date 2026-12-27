@@ -1,6 +1,7 @@
 .rxlab-page-body {
   display: grid;
   gap: 18px;
+  min-width: 0;
 }
 
 .rxlab-heading {
@@ -14,8 +15,8 @@
   margin: 0;
   color: var(--ink);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -.03em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -96,7 +97,7 @@
 
 .rxlab-selector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 14px;
   align-items: end;
 }
@@ -108,7 +109,9 @@
 .rxlab-lookup-row {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
+.rxlab-lookup-row input { flex: 1; min-width: 120px; }
 
 .rxlab-field {
   display: flex;
@@ -262,6 +265,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .rxlab-col-headers {
@@ -487,4 +492,13 @@
   font-size: 12px;
   color: #64748b;
   margin-top: 2px;
+}
+
+@media(max-width:960px) {
+  .rxlab-page-body > *, .rxlab-form-stack, .rxlab-card, .rxlab-results-stack { min-width: 0; }
+  .rxlab-col-grid-rx, .rxlab-col-grid-rx-view { min-width: 780px; }
+  .rxlab-col-grid-lab, .rxlab-col-grid-lab-view, .rxlab-col-grid-results { min-width: 620px; }
+  .rxlab-result-rows { overflow-x: auto; }
+  .rxlab-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rxlab-card, .rxlab-selector-card { padding: 16px; }
 }

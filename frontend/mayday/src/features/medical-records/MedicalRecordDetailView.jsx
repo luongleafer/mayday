@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
+import { InlineNotice } from '../../shared/ui/InlineNotice.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { getRouteState, navigate } from '../../app/navigation.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
@@ -241,7 +242,7 @@ export function MedicalRecordDetailView({
   const doctorName = record?.assigned_doctor_name
     || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
 
-  let examStatusCopy = 'Hồ sơ đang chờ tiếp nhận. Chưa có bác sĩ phụ trách.'
+  let examStatusCopy = 'Chưa có mô tả cho trạng thái hồ sơ này.'
   if (staleAccept) {
     examStatusCopy = 'Dữ liệu trên màn hình là bản đã tải trước đó. Tải lại để xem trạng thái mới nhất.'
   } else if (status === 'in_progress') {
@@ -254,6 +255,8 @@ export function MedicalRecordDetailView({
       : 'Bệnh án đã chốt. Phiếu trả lời chỉ đọc.'
   } else if (status === 'draft') {
     examStatusCopy = 'Hồ sơ đang ở trạng thái bản nháp.'
+  } else if (status === 'pending') {
+    examStatusCopy = 'Hồ sơ đang chờ bác sĩ tiếp nhận.'
   }
 
   return (
@@ -288,6 +291,11 @@ export function MedicalRecordDetailView({
       )}
 
       <RecordHeaderCard record={record} summary={summary} />
+      <InlineNotice title={staleAccept ? 'Trạng thái hồ sơ đã thay đổi' : 'Trạng thái khám'}
+        tone={staleAccept ? 'warning' : isCompleted ? 'success' : 'info'}
+        details={staleAccept ? 'Tải lại hồ sơ trước khi tiếp tục thao tác để nhận thông tin mới nhất từ hệ thống.' : undefined}>
+        {status === 'cancelled' ? 'Bệnh án đã hủy. Kiểm tra trạng thái hồ sơ trước khi thực hiện các thao tác tiếp theo.' : examStatusCopy}
+      </InlineNotice>
 
       <div className="mr-action-bar">
         <RouteLink className="button button-secondary" to={listPath}>
@@ -296,6 +304,12 @@ export function MedicalRecordDetailView({
         <RouteLink className="button button-secondary" to={historyPath}>
           Xem lịch sử
         </RouteLink>
+
+        {canAccess(session, 'uas7:view') && record?.patient_id && (
+          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}`}>
+            Theo dõi UAS7
+          </RouteLink>
+        )}
 
         {showEditAnswers && (
           <RouteLink className="button button-secondary" to={answersPath}>
@@ -379,7 +393,6 @@ export function MedicalRecordDetailView({
             <p className="mr-info-strong">
               Mẫu phiếu: {getTemplateDisplayName(record?.template_id)}
             </p>
-            <p className="mr-muted">{examStatusCopy}</p>
           </section>
 
           <section className="mr-card">

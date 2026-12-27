@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon.jsx'
-import { normalizeSearch } from '../model/searchRows.js'
+import { MatchText } from '../../../shared/ui/MatchText.jsx'
+import { rankedResults } from '../../../shared/search.js'
 
 function optionLabel(option) {
   if (!option) return ''
@@ -17,8 +18,8 @@ export function ParentPicker({
   const [menu, setMenu] = useState(null)
   const active = menu !== null
   const selected = options.find(({ id: optionId }) => String(optionId) === selection)
-  const term = active ? normalizeSearch(menu.query.trim()) : ''
-  const matches = term ? options.filter((option) => normalizeSearch(optionLabel(option)).includes(term)) : options
+  const query = menu?.query || ''
+  const matches = rankedResults(options, query, option => [option.label, option.context])
   const activeIndex = menu?.index ?? -1
 
   function open() {
@@ -29,7 +30,7 @@ export function ParentPicker({
     setSelection(String(option.id))
     setMenu(null)
     inputRef.current.focus()
-    onChange()
+    onChange(option.id)
   }
 
   function onKeyDown(event) {
@@ -93,7 +94,7 @@ export function ParentPicker({
                 aria-selected={String(option.id) === selection}
                 className={activeIndex === index ? 'picker-option is-highlighted' : 'picker-option'}
                 onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
-                <span><strong>{option.label}</strong>{option.context && <small> — {option.context}</small>}</span>
+                <span><strong><MatchText query={query}>{option.label}</MatchText></strong>{option.context && <small> — <MatchText query={query}>{option.context}</MatchText></small>}</span>
                 {String(option.id) === selection && <Icon name="selected" />}
               </div>
             ))}

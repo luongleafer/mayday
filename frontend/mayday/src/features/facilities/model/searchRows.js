@@ -1,15 +1,6 @@
-export function normalizeSearch(value) {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLocaleLowerCase('vi')
-}
+import { rankedResults } from '../../../shared/search.js'
+export { normalizeSearch } from '../../../shared/search.js'
 
 export function searchRows(rows, columns, query) {
-  const term = normalizeSearch(query.trim())
-  if (!term) return rows
-
-  return rows.filter((row) => columns.some(({ key }) => normalizeSearch(row[key]).includes(term)))
+  return rankedResults(rows, query, row => columns.map(({ key }) => row[key]))
 }

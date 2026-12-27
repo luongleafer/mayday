@@ -6,6 +6,8 @@ import mayday.dto.requests.EditTemplateRequest;
 import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
 import mayday.dto.responses.TemplateDTO;
+import mayday.dto.responses.TemplateDetailResponse;
+import mayday.dto.responses.TemplateListResponse;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.exceptions.api.InvalidParameterValueException;
@@ -38,10 +40,28 @@ public class MauBieuService {
         this.danhMucLoaiMauRepository = danhMucLoaiMauRepository;
     }
 
-    public List<TemplateDTO> getAllTemplates(Pageable page) {
-        return mauBieuRepository.findAll(page)
-                .get()
-                .map(TemplateDTO::new).toList();
+    public TemplateListResponse getAllTemplates(Pageable page, String isActive) {
+        org.springframework.data.domain.Page<MauBieu> result;
+        if (isActive != null && !isActive.isBlank()) {
+            TrangThaiMauType status;
+            try {
+                status = TrangThaiMauType.valueOf(isActive.trim());
+            } catch (IllegalArgumentException e) {
+                throw new InvalidParameterValueException();
+            }
+            result = mauBieuRepository.findMauBieuByTrangThai(status, page);
+        } else {
+            result = mauBieuRepository.findAll(page);
+        }
+        List<TemplateDTO> items = result.getContent().stream().map(TemplateDTO::new).toList();
+        return new TemplateListResponse(items, result.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public TemplateDetailResponse getTemplateDetail(Long id) {
+        MauBieu template = mauBieuRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("template", id));
+        return new TemplateDetailResponse(template);
     }
 
     @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
@@ -79,11 +99,11 @@ public class MauBieuService {
         ) {
             template.setMoTa(request.description().trim());
         }
-//        if (request.version() != null &&
-//                !request.version().equals(template.getPhienBan())
-//        ) {
-//            template.setPhienBan(request.version());
-//        }
+        if (request.version() != null &&
+                !request.version().equals(template.getPhienBan())
+        ) {
+            template.setPhienBan(request.version());
+        }
         if (request.isActive() != null) {
             try {
                 template.setTrangThai(TrangThaiMauType.valueOf(request.isActive().trim()));

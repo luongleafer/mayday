@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @ResponseBody
+@RequestMapping({"/api/templates", "/api/v1/templates"})
 public class PhanMauController {
 
     private final PhanMauService phanMauService;
@@ -19,7 +20,7 @@ public class PhanMauController {
         this.phanMauService = phanMauService;
     }
 
-    @PostMapping("/api/templates/{templateId}/sections")
+    @PostMapping("/{templateId}/sections")
     public ApiResponse<CreateSectionResponse> setTemplateSection(
             @PathVariable @Positive Long templateId,
             @RequestBody @Valid CreateSectionRequest data,
@@ -29,7 +30,7 @@ public class PhanMauController {
         return ApiResponse.ok(phanMauService.createSection(templateId, data, doctorId));
     }
 
-    @PutMapping("/api/templates/sections/{sectionId}")
+    @PutMapping("/sections/{sectionId}")
     public ApiResponse<CreateSectionResponse> editSection(
             @PathVariable Long sectionId,
             @RequestBody CreateSectionRequest data,
@@ -39,7 +40,7 @@ public class PhanMauController {
         return ApiResponse.ok(phanMauService.editSection(sectionId, data, doctorId));
     }
 
-    @DeleteMapping("/api/templates/sections/{sectionId}")
+    @DeleteMapping("/sections/{sectionId}")
     public ApiResponse<Void> deleteSection(
             @PathVariable Long sectionId,
             Authentication authentication

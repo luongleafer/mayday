@@ -8,6 +8,7 @@ import java.util.Optional;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record TemplateDTO(
+        Long id,
         String codeTemplate,
         String name,
         String description,
@@ -17,7 +18,8 @@ public record TemplateDTO(
 ) {
 
     public TemplateDTO(MauBieu template) {
-        this(template.getMaCode(),
+        this(template.getMaMau(),
+             template.getMaCode(),
              template.getTenMau(),
              Optional.ofNullable(template.getMoTa()).orElse(""),
              template.getPhienBan().toString(),

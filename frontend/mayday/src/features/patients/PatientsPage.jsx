@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
+import { MatchText } from '../../shared/ui/MatchText.jsx'
+import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
+import { Modal } from '../../shared/ui/Modal.jsx'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
 import { canAccess, getHomePath } from '../../app/permissions.js'
 import { patientErrorMessage, patientsApi } from './api/patients.js'
 import { CreatePatientModal } from './components/CreatePatientModal.jsx'
-import { formatPhoneDisplay, paginationBounds } from './model/patients.js'
+import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
 const PAGE_LIMIT = 10
@@ -16,14 +19,29 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
   const [keywordInput, setKeywordInput] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
+  const [composing, setComposing] = useState(false)
   const [genderFilter, setGenderFilter] = useState('')
   const [minYearFilter, setMinYearFilter] = useState('')
   const [maxYearFilter, setMaxYearFilter] = useState('')
   const [showFilters, setShowFilters] = useState(false)
+  const [sort, setSort] = useState(null)
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
+  const [selectedPatient, setSelectedPatient] = useState(null)
   const [state, setState] = useState({ status: 'loading', items: [], totalRecords: 0, error: null })
+
+  useEffect(() => {
+    const keyword = keywordInput.trim()
+    if (!allowed || composing || keyword === appliedKeyword) return
+    const timeout = window.setTimeout(() => {
+      setState((current) => ({ ...current, status: 'loading', error: null }))
+      setPage(1)
+      setSort(null)
+      setAppliedKeyword(keyword)
+    }, 300)
+    return () => window.clearTimeout(timeout)
+  }, [allowed, keywordInput, appliedKeyword, composing])
 
   useEffect(() => {
     if (!allowed) return
@@ -38,6 +56,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
         maxYear: maxYearFilter,
         page,
         limit: PAGE_LIMIT,
+        sortBy: sort?.key, sortDir: sort?.dir,
       },
       { accessToken: session.accessToken, signal: controller.signal },
     )
@@ -58,14 +77,17 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
       active = false
       controller.abort()
     }
-  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, page, version, session.accessToken, onExpired, api])
+  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, sort, page, version, session.accessToken, onExpired, api])
 
   const forbiddenByServer = state.status === 'error' && (String(state.error?.code) === '3103' || state.error?.status === 403)
 
   function handleSearchSubmit(event) {
     event.preventDefault()
+    if (composing) return
     setState((current) => ({ ...current, status: 'loading', error: null }))
     setPage(1)
+    setSort(null)
+    setVersion(v => v + 1)
     setAppliedKeyword(keywordInput.trim())
   }
 
@@ -77,6 +99,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
     setState((current) => ({ ...current, status: 'loading', error: null }))
     setPage(1)
     setAppliedKeyword('')
+    setVersion((value) => value + 1)
   }
 
   function handleLookupExisting(phone) {
@@ -94,6 +117,10 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
   function goToHistory(patient) {
     navigate(`/medical-history/${patient.user_id}`, { patient })
+  }
+
+  function goToUas7(patient) {
+    navigate(`/uas7/patient/${patient.user_id}`, { patient })
   }
 
   if (!allowed || forbiddenByServer) {
@@ -161,6 +188,11 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                 placeholder="Nhập tên hoặc số điện thoại bệnh nhân"
                 value={keywordInput}
                 onChange={(event) => setKeywordInput(event.target.value)}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={(event) => {
+                  setKeywordInput(event.currentTarget.value)
+                  setComposing(false)
+                }}
               />
               <button className="button button-primary" type="submit">
                 Tìm kiếm
@@ -295,9 +327,18 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
               <table className="patients-table">
                 <thead>
                   <tr>
-                    <th>HỌ TÊN</th>
-                    <th>SỐ ĐIỆN THOẠI</th>
-                    <th>THAO TÁC</th>
+                    {[['full_name', 'Họ tên'], ['phone', 'Số điện thoại']].map(([key, label]) => {
+                      const active = sort?.key === key
+                      return <th key={key} scope="col" aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        <button type="button" className="patients-sort" onClick={() => {
+                          setPage(1)
+                          setSort({ key, dir: active && sort.dir === 'asc' ? 'desc' : 'asc' })
+                        }}>
+                          {label}<span aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : '↕'}</span>
+                        </button>
+                      </th>
+                    })}
+                    <th scope="col">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -307,27 +348,42 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                         <button
                           className="patients-name-link"
                           type="button"
-                          onClick={() => goToHistory(patient)}
+                          onClick={() => setSelectedPatient(patient)}
+                          aria-haspopup="dialog"
                         >
-                          {patient.full_name || `Bệnh nhân #${patient.user_id}`}
+                          <MatchText query={appliedKeyword}>{patient.full_name || `Bệnh nhân #${patient.user_id}`}</MatchText>
                         </button>
+                        <small className="entity-secondary">Mã bệnh nhân {patient.user_id}</small>
                       </td>
-                      <td className="patients-phone-cell">{formatPhoneDisplay(patient.phone)}</td>
+                      <td className="patients-phone-cell">{patient.phone
+                        ? <MatchText query={appliedKeyword}>{formatPhoneDisplay(patient.phone)}</MatchText>
+                        : <EntityStatus tone="warning">Chưa có số liên hệ</EntityStatus>}</td>
                       <td className="patients-actions-cell">
-                        <button
-                          className="patients-row-action"
-                          type="button"
-                          onClick={() => goToCreateRecord(patient)}
-                        >
-                          Tạo bệnh án
-                        </button>
-                        <button
-                          className="patients-row-action"
-                          type="button"
-                          onClick={() => goToHistory(patient)}
-                        >
-                          Xem lịch sử
-                        </button>
+                        <div className="patients-row-actions">
+                          <button
+                            className="patients-create-record"
+                            type="button"
+                            onClick={() => goToCreateRecord(patient)}
+                          >
+                            Tạo bệnh án
+                          </button>
+                          <button
+                            className="patients-row-action"
+                            type="button"
+                            onClick={() => goToHistory(patient)}
+                          >
+                            Xem lịch sử
+                          </button>
+                          {canAccess(session, 'uas7:view') && (
+                            <button
+                              className="patients-row-action"
+                              type="button"
+                              onClick={() => goToUas7(patient)}
+                            >
+                              Theo dõi UAS7
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -383,6 +439,24 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             </footer>
           </section>
         )}
+
+        {selectedPatient && <Modal title="Thông tin bệnh nhân" compact onDismiss={() => setSelectedPatient(null)}
+          footer={(_close, closing) => <>
+            <button className="patients-row-action" type="button" disabled={closing}
+              onClick={() => goToHistory(selectedPatient)}>Xem lịch sử</button>
+            {canAccess(session, 'uas7:view') && <button className="patients-row-action" type="button" disabled={closing}
+              onClick={() => goToUas7(selectedPatient)}>Theo dõi UAS7</button>}
+            <button className="button button-primary" type="button" disabled={closing}
+              onClick={() => goToCreateRecord(selectedPatient)}>Tạo bệnh án</button>
+          </>}>
+          <h3 className="patient-detail-name">{selectedPatient.full_name || 'Chưa có họ tên'}</h3>
+          <dl className="patient-detail-fields">
+            <div><dt>Mã bệnh nhân</dt><dd>{selectedPatient.user_id}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : 'Chưa có thông tin'}</dd></div>
+            <div><dt>Giới tính</dt><dd>{formatGenderLabel(selectedPatient.gender) === '—' ? 'Chưa có thông tin' : formatGenderLabel(selectedPatient.gender)}</dd></div>
+            <div><dt>Năm sinh</dt><dd>{selectedPatient.year_of_birth || 'Chưa có thông tin'}</dd></div>
+          </dl>
+        </Modal>}
 
         {createOpen && (
           <CreatePatientModal
