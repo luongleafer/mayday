@@ -198,6 +198,11 @@
   color: #167443;
 }
 
+.tmpl-pill-draft {
+  background: #eaf3fc;
+  color: #1d5fa7;
+}
+
 .tmpl-pill-muted {
   background: #eef2f6;
   color: #5b6b80;

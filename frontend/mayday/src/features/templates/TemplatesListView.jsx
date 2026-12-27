@@ -3,7 +3,12 @@ import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
-import { isTemplateActive, validateTemplateForm } from './model/templates.js'
+import {
+  normalizeTemplateStatus,
+  TEMPLATE_STATUS_LABELS,
+  templateStatusPillClass,
+  validateTemplateForm,
+} from './model/templates.js'
 
 const PAGE_LIMIT = 10
 
@@ -18,7 +23,7 @@ export function TemplatesListView({ session, onExpired }) {
   const [banner, setBanner] = useState(null)
 
   const [formModal, setFormModal] = useState(null) // { mode: 'create' | 'edit', template? }
-  const [formValues, setFormValues] = useState({ codeTemplate: '', name: '', description: '', version: '1.0', isActive: '1' })
+  const [formValues, setFormValues] = useState({ codeTemplate: '', name: '', description: '', version: '1', isActive: 'NHAP' })
   const [formErrors, setFormErrors] = useState({})
   const [formSubmitError, setFormSubmitError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -64,7 +69,7 @@ export function TemplatesListView({ session, onExpired }) {
   }, [page, statusFilter, version, session.accessToken, onExpired])
 
   function openCreateModal() {
-    setFormValues({ codeTemplate: '', name: '', description: '', version: '1.0', isActive: '1' })
+    setFormValues({ codeTemplate: '', name: '', description: '', version: '1', isActive: 'NHAP' })
     setFormErrors({})
     setFormSubmitError('')
     setFormModal({ mode: 'create' })
@@ -75,8 +80,8 @@ export function TemplatesListView({ session, onExpired }) {
       codeTemplate: tmpl.code_template || '',
       name: tmpl.name || '',
       description: tmpl.description || '',
-      version: tmpl.version || '1.0',
-      isActive: isTemplateActive(tmpl) ? '1' : '0',
+      version: String(tmpl.version ?? '1'),
+      isActive: normalizeTemplateStatus(tmpl.is_active),
     }
     setFormValues(initialValues)
     setFormErrors({})
@@ -150,7 +155,7 @@ export function TemplatesListView({ session, onExpired }) {
   }
 
   const visibleItems = statusFilter
-    ? items.filter((it) => (statusFilter === '1' ? isTemplateActive(it) : !isTemplateActive(it)))
+    ? items.filter((it) => normalizeTemplateStatus(it.is_active) === statusFilter)
     : items
   const bounds = paginationBounds(page, PAGE_LIMIT, statusFilter ? visibleItems.length : totalRecords, visibleItems.length)
 
@@ -192,8 +197,9 @@ export function TemplatesListView({ session, onExpired }) {
             }}
           >
             <option value="">Tất cả trạng thái</option>
-            <option value="1">Đang dùng</option>
-            <option value="0">Ngừng dùng</option>
+            <option value="DANG_DUNG">Đang dùng</option>
+            <option value="NHAP">Nháp</option>
+            <option value="NGUNG_DUNG">Ngừng dùng</option>
           </select>
         </div>
 
@@ -228,7 +234,7 @@ export function TemplatesListView({ session, onExpired }) {
               </thead>
               <tbody>
                 {visibleItems.map((tmpl) => {
-                  const active = isTemplateActive(tmpl)
+                  const status = normalizeTemplateStatus(tmpl.is_active)
                   return (
                     <tr key={tmpl.code_template}>
                       <td>
@@ -243,10 +249,10 @@ export function TemplatesListView({ session, onExpired }) {
                       <td>
                         <strong className="tmpl-name">{tmpl.name}</strong>
                       </td>
-                      <td>{tmpl.version || '1.0'}</td>
+                      <td>{tmpl.version || '1'}</td>
                       <td>
-                        <span className={`tmpl-pill ${active ? 'tmpl-pill-ok' : 'tmpl-pill-muted'}`}>
-                          {active ? 'Đang dùng' : 'Ngừng dùng'}
+                        <span className={`tmpl-pill ${templateStatusPillClass(tmpl.is_active)}`}>
+                          {TEMPLATE_STATUS_LABELS[status] || status}
                         </span>
                       </td>
                       <td>
@@ -393,10 +399,12 @@ export function TemplatesListView({ session, onExpired }) {
                 <span>Phiên bản</span>
                 <input
                   className="tmpl-input"
-                  type="text"
+                  type="number"
+                  min="1"
+                  step="1"
                   value={formValues.version}
                   onChange={(e) => setFormValues((v) => ({ ...v, version: e.target.value }))}
-                  placeholder="1.0"
+                  placeholder="1"
                 />
               </label>
 
@@ -407,8 +415,9 @@ export function TemplatesListView({ session, onExpired }) {
                   value={formValues.isActive}
                   onChange={(e) => setFormValues((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="1">Đang dùng</option>
-                  <option value="0">Ngừng dùng</option>
+                  <option value="NHAP">Nháp</option>
+                  <option value="DANG_DUNG">Đang dùng</option>
+                  <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
               </label>
             </div>

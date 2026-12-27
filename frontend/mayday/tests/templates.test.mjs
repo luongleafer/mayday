@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { canAccess } from '../src/app/permissions.js'
 import { templateErrorMessage, templatesApi } from '../src/features/templates/api/templates.js'
 import {
+  formatShowIfAnswer,
   isTemplateActive,
   parseTemplatesRoute,
   shouldShowQuestion,
@@ -23,11 +24,11 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send DTOs', 
   try {
     const opts = { accessToken: 'admin-tok' }
     await templatesApi.listAll({ page: 1, limit: 20 }, opts)
-    await templatesApi.create({ codeTemplate: 'TMPL_URT', name: 'Mẫu mề đay', version: '1.0', isActive: '1' }, opts)
+    await templatesApi.create({ codeTemplate: 'TMPL_URT', name: 'Mẫu mề đay', version: '1', isActive: 'DANG_DUNG' }, opts)
     await templatesApi.detail('TMPL_URT', opts)
-    await templatesApi.update('TMPL_URT', { isActive: '0' }, opts)
+    await templatesApi.update('TMPL_URT', { isActive: 'NGUNG_DUNG', version: 2 }, opts)
     await templatesApi.remove('TMPL_URT', opts)
-    await templatesApi.createSection('TMPL_URT', { title: 'Triệu chứng', order: '1', isRequired: '1', filledBy: 'patient' }, opts)
+    await templatesApi.createSection('TMPL_URT', { title: 'Triệu chứng', order: '1', isRequired: '1', filledBy: 'docpat' }, opts)
     await templatesApi.updateSection('10', { title: 'Triệu chứng chính', order: '2' }, opts)
     await templatesApi.removeSection('10', opts)
     await templatesApi.createQuestion('10', {
@@ -37,7 +38,11 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send DTOs', 
       order: '1',
       options: [{ optionText: 'Có', optionValue: 'YES' }],
     }, opts)
-    await templatesApi.updateQuestion('Q_RASH', { questionText: 'Nổi mẩn?', showIfAnswer: 'YES' }, opts)
+    await templatesApi.updateQuestion('Q_RASH', {
+      questionText: 'Nổi mẩn?',
+      showIfAnswer: 'YES',
+      options: [{ optionText: 'Có', optionValue: 'YES' }],
+    }, opts)
     await templatesApi.removeQuestion('Q_RASH', opts)
 
     assert.deepEqual(captured.map((c) => `${c.method} ${c.url}`), [
@@ -57,10 +62,23 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send DTOs', 
       code_template: 'TMPL_URT',
       name: 'Mẫu mề đay',
       description: '',
-      version: '1.0',
-      is_active: '1',
+      version: '1',
+      is_active: 'DANG_DUNG',
+    })
+    assert.deepEqual(captured[3].body, { version: 2, is_active: 'NGUNG_DUNG' })
+    assert.deepEqual(captured[5].body, {
+      title: 'Triệu chứng',
+      order: 1,
+      is_required: true,
+      filled_by: 'docpat',
     })
     assert.equal(captured[8].body.options[0].option_value, 'YES')
+    assert.equal(captured[8].body.options[0].order, 1)
+    assert.equal(captured[8].body.options[0].trigger_image_upload, false)
+    assert.deepEqual(captured[9].body.show_if_answer, { gia_tri: 'YES' })
+    assert.deepEqual(captured[9].body.options, [
+      { option_text: 'Có', option_value: 'YES', order: 1, trigger_image_upload: false },
+    ])
   } finally { globalThis.fetch = original }
 })
 
@@ -69,6 +87,9 @@ test('conditional branching, template validators, error codes, routes, and permi
   assert.deepEqual(parseTemplatesRoute('/templates/TMPL_URT'), { view: 'detail', templateId: 'TMPL_URT' })
   assert.equal(parseTemplatesRoute('/templates/TMPL_URT/extra'), null)
 
+  assert.equal(isTemplateActive({ is_active: 'DANG_DUNG' }), true)
+  assert.equal(isTemplateActive({ is_active: 'NHAP' }), false)
+  assert.equal(isTemplateActive({ is_active: 'NGUNG_DUNG' }), false)
   assert.equal(isTemplateActive({ is_active: '1' }), true)
   assert.equal(isTemplateActive({ is_active: '0' }), false)
 
@@ -77,6 +98,25 @@ test('conditional branching, template validators, error codes, routes, and permi
   assert.equal(shouldShowQuestion(branchQuestion, { Q_RASH: 'NO' }), false)
   assert.equal(shouldShowQuestion(branchQuestion, { Q_RASH: 'YES' }), true)
   assert.equal(shouldShowQuestion({ question_id: 'Q_RASH' }, {}), true)
+
+  // DisplayCondition JSON object formats: gia_tri, thuoc_tap_gia_tri, gia_tri_nho_nhat, gia_tri_lon_nhat
+  const exactCondQ = { question_id: 'Q2', parent_question_id: 'Q1', show_if_answer: { gia_tri: 'YES' } }
+  assert.equal(shouldShowQuestion(exactCondQ, { Q1: 'YES' }), true)
+  assert.equal(shouldShowQuestion(exactCondQ, { Q1: 'NO' }), false)
+
+  const setCondQ = { question_id: 'Q3', parent_question_id: 'Q1', show_if_answer: { thuoc_tap_gia_tri: ['MILD', 'SEVERE'] } }
+  assert.equal(shouldShowQuestion(setCondQ, { Q1: 'SEVERE' }), true)
+  assert.equal(shouldShowQuestion(setCondQ, { Q1: ['NONE', 'MILD'] }), true)
+  assert.equal(shouldShowQuestion(setCondQ, { Q1: 'NONE' }), false)
+
+  const rangeCondQ = { question_id: 'Q4', parent_question_id: 'Q_SCORE', show_if_answer: { gia_tri_nho_nhat: 3, gia_tri_lon_nhat: 6 } }
+  assert.equal(shouldShowQuestion(rangeCondQ, { Q_SCORE: '3' }), true)
+  assert.equal(shouldShowQuestion(rangeCondQ, { Q_SCORE: '5.5' }), true)
+  assert.equal(shouldShowQuestion(rangeCondQ, { Q_SCORE: '2' }), false)
+  assert.equal(shouldShowQuestion(rangeCondQ, { Q_SCORE: '7' }), false)
+  assert.equal(formatShowIfAnswer({ gia_tri: 'YES' }), 'YES')
+  assert.equal(formatShowIfAnswer({ thuoc_tap_gia_tri: ['A', 'B'] }), '[A, B]')
+  assert.equal(formatShowIfAnswer({ gia_tri_nho_nhat: 3, gia_tri_lon_nhat: 6 }), '3 – 6')
 
   assert.equal(validateTemplateForm({ codeTemplate: '', name: '' }).valid, false)
   assert.equal(validateSectionForm({ title: '' }).valid, false)

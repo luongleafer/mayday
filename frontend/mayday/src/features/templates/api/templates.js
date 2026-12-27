@@ -1,4 +1,5 @@
 import { apiRequest } from '../../../shared/api/http.js'
+import { isFlagTrue, normalizeTemplateStatus, parseDisplayCondition } from '../model/templates.js'
 
 function buildQuery(paramsObj) {
   const params = new URLSearchParams()
@@ -15,6 +16,20 @@ function clean(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+function toPositiveInt(value, fallback = 1) {
+  const parsed = Number.parseInt(String(value ?? '').trim(), 10)
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback
+}
+
+function serializeQuestionOptions(options) {
+  return options.map((opt, idx) => ({
+    option_text: clean(opt.optionText ?? opt.option_text),
+    option_value: clean(opt.optionValue ?? opt.option_value),
+    order: toPositiveInt(opt.order, idx + 1),
+    trigger_image_upload: isFlagTrue(opt.triggerImageUpload ?? opt.trigger_image_upload),
+  }))
+}
+
 export const templatesApi = {
   // tmpl02: GET /api/v1/templates/all
   listAll({ page = 1, limit = 20, isActive } = {}, options = {}) {
@@ -27,7 +42,7 @@ export const templatesApi = {
   },
 
   // tmpl01: POST /api/v1/templates
-  create({ codeTemplate, name, description, version = '1.0', isActive = '1' } = {}, options = {}) {
+  create({ codeTemplate, name, description, version = '1', isActive = 'NHAP' } = {}, options = {}) {
     return apiRequest('/v1/templates', {
       ...options,
       method: 'POST',
@@ -36,8 +51,8 @@ export const templatesApi = {
         code_template: clean(codeTemplate),
         name: clean(name),
         description: clean(description),
-        version: clean(version) || '1.0',
-        is_active: String(isActive ?? '1'),
+        version: String(toPositiveInt(version, 1)),
+        is_active: normalizeTemplateStatus(isActive),
       },
     })
   },
@@ -56,8 +71,8 @@ export const templatesApi = {
     const body = {}
     if (name !== undefined) body.name = clean(name)
     if (description !== undefined) body.description = clean(description)
-    if (version !== undefined) body.version = clean(version)
-    if (isActive !== undefined) body.is_active = String(isActive)
+    if (version !== undefined) body.version = toPositiveInt(version, 1)
+    if (isActive !== undefined) body.is_active = normalizeTemplateStatus(isActive)
     return apiRequest(`/v1/templates/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
@@ -76,16 +91,16 @@ export const templatesApi = {
   },
 
   // sec01: POST /api/v1/templates/:template_id/sections
-  createSection(templateId, { title, order, isRequired = '0', filledBy = 'patient' } = {}, options = {}) {
+  createSection(templateId, { title, order, isRequired = false, filledBy = 'patient' } = {}, options = {}) {
     return apiRequest(`/v1/templates/${encodeURIComponent(templateId)}/sections`, {
       ...options,
       method: 'POST',
       successCodes: ['1000', '1001'],
       body: {
         title: clean(title),
-        order: String(order ?? '1'),
-        is_required: String(isRequired ?? '0'),
-        filled_by: clean(filledBy) || 'patient',
+        order: toPositiveInt(order, 1),
+        is_required: isFlagTrue(isRequired),
+        filled_by: clean(filledBy) === 'patdoc' ? 'docpat' : (clean(filledBy) || 'patient'),
       },
     })
   },
@@ -94,9 +109,9 @@ export const templatesApi = {
   updateSection(id, { title, order, isRequired, filledBy } = {}, options = {}) {
     const body = {}
     if (title !== undefined) body.title = clean(title)
-    if (order !== undefined) body.order = String(order)
-    if (isRequired !== undefined) body.is_required = String(isRequired)
-    if (filledBy !== undefined) body.filled_by = clean(filledBy)
+    if (order !== undefined) body.order = toPositiveInt(order, 1)
+    if (isRequired !== undefined) body.is_required = isFlagTrue(isRequired)
+    if (filledBy !== undefined) body.filled_by = clean(filledBy) === 'patdoc' ? 'docpat' : clean(filledBy)
     return apiRequest(`/v1/templates/sections/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
@@ -116,25 +131,24 @@ export const templatesApi = {
 
   // ques01: POST /api/v1/templates/sections/:section_id/questions
   createQuestion(sectionId, payload = {}, options = {}) {
+    const rawParent = payload.parentQuestionId ?? payload.parent_question_id
+    const parentIdNum = rawParent !== undefined && rawParent !== null && String(rawParent).trim() !== ''
+      ? Number(rawParent)
+      : NaN
     const body = {
       question_id: clean(payload.questionId ?? payload.question_id),
       question_text: clean(payload.questionText ?? payload.question_text),
       type_question: clean(payload.typeQuestion ?? payload.type_question) || 'text',
       placeholder: clean(payload.placeholder),
-      order: String(payload.order ?? '1'),
-      is_required: String(payload.isRequired ?? payload.is_required ?? '0'),
-      parent_question_id: clean(payload.parentQuestionId ?? payload.parent_question_id) || undefined,
-      show_if_answer: clean(payload.showIfAnswer ?? payload.show_if_answer) || undefined,
+      order: toPositiveInt(payload.order, 1),
+      is_required: isFlagTrue(payload.isRequired ?? payload.is_required),
+      parent_question_id: Number.isFinite(parentIdNum) ? parentIdNum : undefined,
+      show_if_answer: parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer) ?? undefined,
       help_text: clean(payload.helpText ?? payload.help_text) || undefined,
-      allow_image: String(payload.allowImage ?? payload.allow_image ?? '0'),
+      allow_image: isFlagTrue(payload.allowImage ?? payload.allow_image),
     }
     if (Array.isArray(payload.options) && payload.options.length > 0) {
-      body.options = payload.options.map((opt, idx) => ({
-        option_text: clean(opt.optionText ?? opt.option_text),
-        option_value: clean(opt.optionValue ?? opt.option_value),
-        order: String(opt.order ?? idx + 1),
-        trigger_image_upload: String(opt.triggerImageUpload ?? opt.trigger_image_upload ?? '0'),
-      }))
+      body.options = serializeQuestionOptions(payload.options)
     }
     return apiRequest(`/v1/templates/sections/${encodeURIComponent(sectionId)}/questions`, {
       ...options,
@@ -151,19 +165,25 @@ export const templatesApi = {
       body.question_text = clean(payload.questionText ?? payload.question_text)
     }
     if (payload.placeholder !== undefined) body.placeholder = clean(payload.placeholder)
-    if (payload.order !== undefined) body.order = String(payload.order)
+    if (payload.order !== undefined) body.order = toPositiveInt(payload.order, 1)
+    if (payload.isRequired !== undefined || payload.is_required !== undefined) {
+      body.is_required = isFlagTrue(payload.isRequired ?? payload.is_required)
+    }
+    if (payload.allowImage !== undefined || payload.allow_image !== undefined) {
+      body.allow_image = isFlagTrue(payload.allowImage ?? payload.allow_image)
+    }
+    if (payload.parentQuestionId !== undefined || payload.parent_question_id !== undefined) {
+      const rawParent = payload.parentQuestionId ?? payload.parent_question_id
+      const parentIdNum = rawParent !== undefined && rawParent !== null && String(rawParent).trim() !== ''
+        ? Number(rawParent)
+        : NaN
+      body.parent_question_id = Number.isFinite(parentIdNum) ? parentIdNum : null
+    }
     if (payload.showIfAnswer !== undefined || payload.show_if_answer !== undefined) {
-      body.show_if_answer = clean(payload.showIfAnswer ?? payload.show_if_answer)
+      body.show_if_answer = parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer) ?? null
     }
     if (Array.isArray(payload.options)) {
-      body.options = payload.options.map((opt) => {
-        const entry = {
-          option_text: clean(opt.optionText ?? opt.option_text),
-          option_value: clean(opt.optionValue ?? opt.option_value),
-        }
-        if (opt.id) entry.id = String(opt.id)
-        return entry
-      })
+      body.options = serializeQuestionOptions(payload.options)
     }
     return apiRequest(`/v1/templates/questions/${encodeURIComponent(id)}`, {
       ...options,
