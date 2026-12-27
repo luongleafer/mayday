@@ -25,6 +25,7 @@ public class ObjectMapperConfig implements JsonMapperBuilderCustomizer {
                 .withCoercionConfig(LogicalType.Integer, config -> {
                     config.setCoercion(CoercionInputShape.String, CoercionAction.Fail);
                     config.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail);
+                    config.setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
                 });
     }
 }
