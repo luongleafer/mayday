@@ -42,11 +42,8 @@ docker-compose.yml
 
 ### docs ###
 BACKEND.md
-
+00-init-role.sql
 ### keys ###
 /src/main/resources/mayday.key
 /src/main/resources/mayday.pub
 
-### mac search file ###
-**/.DS_Store
-.DS_Store
