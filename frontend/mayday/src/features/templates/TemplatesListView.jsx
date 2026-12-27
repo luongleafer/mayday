@@ -3,12 +3,7 @@ import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
-import {
-  normalizeTemplateStatus,
-  TEMPLATE_STATUS_LABELS,
-  templateStatusPillClass,
-  validateTemplateForm,
-} from './model/templates.js'
+import { isTemplateActive, templateStatusLabel, validateTemplateForm } from './model/templates.js'
 
 const PAGE_LIMIT = 10
 
@@ -80,8 +75,8 @@ export function TemplatesListView({ session, onExpired }) {
       codeTemplate: tmpl.code_template || '',
       name: tmpl.name || '',
       description: tmpl.description || '',
-      version: String(tmpl.version ?? '1'),
-      isActive: normalizeTemplateStatus(tmpl.is_active),
+      version: String(tmpl.version || '1'),
+      isActive: tmpl.is_active || 'NHAP',
     }
     setFormValues(initialValues)
     setFormErrors({})
@@ -109,7 +104,7 @@ export function TemplatesListView({ session, onExpired }) {
         setBanner({ tone: 'success', text: `Đã tạo mẫu phiếu ${formValues.codeTemplate.trim()}.` })
       } else {
         await templatesApi.update(
-          formModal.template.code_template,
+          formModal.template.id ?? formModal.template.code_template,
           {
             name: formValues.name,
             description: formValues.description,
@@ -138,7 +133,7 @@ export function TemplatesListView({ session, onExpired }) {
     setDeleting(true)
     setBanner(null)
     try {
-      await templatesApi.remove(deleteTarget.code_template, { accessToken: session.accessToken })
+      await templatesApi.remove(deleteTarget.id ?? deleteTarget.code_template, { accessToken: session.accessToken })
       setDeleteTarget(null)
       setBanner({ tone: 'success', text: `Đã xóa mẫu phiếu ${deleteTarget.code_template}.` })
       setVersion((v) => v + 1)
@@ -155,7 +150,7 @@ export function TemplatesListView({ session, onExpired }) {
   }
 
   const visibleItems = statusFilter
-    ? items.filter((it) => normalizeTemplateStatus(it.is_active) === statusFilter)
+    ? items.filter((it) => String(it?.is_active ?? '') === statusFilter)
     : items
   const bounds = paginationBounds(page, PAGE_LIMIT, statusFilter ? visibleItems.length : totalRecords, visibleItems.length)
 
@@ -173,7 +168,7 @@ export function TemplatesListView({ session, onExpired }) {
           <p>Quản lý các mẫu phiếu dùng để tạo bệnh án mới.</p>
         </div>
         <button type="button" className="button button-primary" onClick={openCreateModal}>
-          Tạo mẫu phiếu
+          + Tạo mẫu phiếu
         </button>
       </header>
 
@@ -197,8 +192,8 @@ export function TemplatesListView({ session, onExpired }) {
             }}
           >
             <option value="">Tất cả trạng thái</option>
+            <option value="NHAP">Bản nháp</option>
             <option value="DANG_DUNG">Đang dùng</option>
-            <option value="NHAP">Nháp</option>
             <option value="NGUNG_DUNG">Ngừng dùng</option>
           </select>
         </div>
@@ -234,14 +229,15 @@ export function TemplatesListView({ session, onExpired }) {
               </thead>
               <tbody>
                 {visibleItems.map((tmpl) => {
-                  const status = normalizeTemplateStatus(tmpl.is_active)
+                  const active = isTemplateActive(tmpl)
+                  const rowKey = tmpl.id ?? tmpl.code_template
                   return (
-                    <tr key={tmpl.code_template}>
+                    <tr key={rowKey}>
                       <td>
                         <button
                           type="button"
                           className="tmpl-code-link"
-                          onClick={() => navigate(`/templates/${encodeURIComponent(tmpl.code_template)}`)}
+                          onClick={() => navigate(`/templates/${encodeURIComponent(rowKey)}`)}
                         >
                           {tmpl.code_template}
                         </button>
@@ -251,8 +247,8 @@ export function TemplatesListView({ session, onExpired }) {
                       </td>
                       <td>{tmpl.version || '1'}</td>
                       <td>
-                        <span className={`tmpl-pill ${templateStatusPillClass(tmpl.is_active)}`}>
-                          {TEMPLATE_STATUS_LABELS[status] || status}
+                        <span className={`tmpl-pill ${active ? 'tmpl-pill-ok' : 'tmpl-pill-muted'}`}>
+                          {templateStatusLabel(tmpl)}
                         </span>
                       </td>
                       <td>
@@ -274,7 +270,7 @@ export function TemplatesListView({ session, onExpired }) {
                             className="tmpl-icon-btn"
                             aria-label={`Xem ${tmpl.name}`}
                             title="Xem cấu trúc"
-                            onClick={() => navigate(`/templates/${encodeURIComponent(tmpl.code_template)}`)}
+                            onClick={() => navigate(`/templates/${encodeURIComponent(rowKey)}`)}
                           >
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
@@ -347,7 +343,6 @@ export function TemplatesListView({ session, onExpired }) {
 
       {formModal && (
         <Modal
-          className="modal-tight"
           title={formModal.mode === 'create' ? 'Tạo mẫu phiếu khám mới' : 'Chỉnh sửa thông tin mẫu phiếu'}
           onDismiss={() => !saving && setFormModal(null)}
         >
@@ -401,7 +396,6 @@ export function TemplatesListView({ session, onExpired }) {
                   className="tmpl-input"
                   type="number"
                   min="1"
-                  step="1"
                   value={formValues.version}
                   onChange={(e) => setFormValues((v) => ({ ...v, version: e.target.value }))}
                   placeholder="1"
@@ -415,7 +409,7 @@ export function TemplatesListView({ session, onExpired }) {
                   value={formValues.isActive}
                   onChange={(e) => setFormValues((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="NHAP">Nháp</option>
+                  <option value="NHAP">Bản nháp</option>
                   <option value="DANG_DUNG">Đang dùng</option>
                   <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
@@ -444,7 +438,7 @@ export function TemplatesListView({ session, onExpired }) {
       )}
 
       {deleteTarget && (
-        <Modal className="modal-tight" title="Xác nhận xóa mẫu phiếu" onDismiss={() => !deleting && setDeleteTarget(null)}>
+        <Modal title="Xác nhận xóa mẫu phiếu" onDismiss={() => !deleting && setDeleteTarget(null)}>
           <div className="tmpl-modal-form">
             <p>
               Bạn có chắc muốn xóa mẫu phiếu <strong>{deleteTarget.name}</strong> ({deleteTarget.code_template})?

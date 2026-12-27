@@ -37,3 +37,33 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+configurations {
+    mockitoAgent
+}
+
+dependencies {
+    testImplementation(libs.mockito)
+    mockitoAgent(libs.mockito) {
+        transitive = false
+    }
+}
+
+abstract class MockitoAgentProvider implements CommandLineArgumentProvider {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getAgentJar()
+
+    @Override
+    Iterable<String> asArguments() {
+        return ["-javaagent:${agentJar.asPath}"]
+    }
+}
+
+tasks {
+    test {
+        jvmArgumentProviders.add(objects.newInstance(MockitoAgentProvider).tap {
+            agentJar.from(configurations.mockitoAgent)
+        })
+    }
+}
