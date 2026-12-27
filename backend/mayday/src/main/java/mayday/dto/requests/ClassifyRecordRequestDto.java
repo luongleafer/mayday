@@ -14,8 +14,15 @@ import java.util.List;
 @AllArgsConstructor
 public class ClassifyRecordRequestDto {
 
+    @JsonProperty("patient_id")
+    private Long patientId;
+
     @JsonProperty("answers")
     private List<AnswerItem> answers;
+
+    public ClassifyRecordRequestDto(List<AnswerItem> answers) {
+        this.answers = answers;
+    }
 
     @Getter
     @Setter
@@ -27,5 +34,14 @@ public class ClassifyRecordRequestDto {
 
         @JsonProperty("option_value")
         private String optionValue;
+
+        // Supports non-choice question types and CHON_NHIEU values from the schema.
+        @JsonProperty("answer_value")
+        private Object answerValue;
+
+        public AnswerItem(String questionId, String optionValue) {
+            this.questionId = questionId;
+            this.optionValue = optionValue;
+        }
     }
 }

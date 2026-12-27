@@ -25,6 +25,9 @@ public class ClassifyRecordResponseDto {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class TemplateData {
+        @JsonProperty("classification_id")
+        private Long classificationId;
+
         @JsonProperty("template_id")
         private String templateId; // varchar(255): TMPL_URT_CHRONIC hoặc TMPL_URT_ACUTE
 

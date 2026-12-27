@@ -20,11 +20,14 @@ export const medicalRecordsApi = {
   },
 
   // medrec02
-  classify(answers, options = {}) {
+  classify(answers, { patientId, ...options } = {}) {
     return apiRequest(`${basePath}/classify`, {
       ...options,
       method: 'POST',
-      body: { answers },
+      body: {
+        answers,
+        ...(patientId ? { patient_id: Number(patientId) } : {}),
+      },
     })
   },
 

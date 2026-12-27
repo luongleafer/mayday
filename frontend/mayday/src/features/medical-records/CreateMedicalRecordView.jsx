@@ -117,6 +117,18 @@ export function CreateMedicalRecordView({
     setStepError('')
   }
 
+  function handleToggleOption(questionId, optionValue) {
+    setSelectedAnswers((current) => {
+      const selected = Array.isArray(current[questionId]) ? current[questionId] : []
+      const next = selected.includes(optionValue)
+        ? selected.filter((value) => value !== optionValue)
+        : [...selected, optionValue]
+      return { ...current, [questionId]: next }
+    })
+    setMissingIds((current) => current.filter((id) => id !== questionId))
+    setStepError('')
+  }
+
   async function handleClassifySubmit(event) {
     event.preventDefault()
     if (classifying) return
@@ -133,11 +145,21 @@ export function CreateMedicalRecordView({
     setTemplateUnavailable(false)
 
     try {
-      const answersPayload = questions.map((q) => ({
-        question_id: q.question_id,
-        option_value: String(selectedAnswers[q.question_id]),
-      }))
-      const data = await api.classify(answersPayload, { accessToken: session.accessToken })
+      const answersPayload = questions
+        .filter((q) => selectedAnswers[q.question_id] !== undefined
+          && selectedAnswers[q.question_id] !== null
+          && (Array.isArray(selectedAnswers[q.question_id])
+            ? selectedAnswers[q.question_id].length > 0
+            : String(selectedAnswers[q.question_id]).trim() !== ''))
+        .map((q) => q.type_question === 'checkbox'
+          ? { question_id: q.question_id, answer_value: selectedAnswers[q.question_id] }
+          : q.options?.length
+            ? { question_id: q.question_id, option_value: String(selectedAnswers[q.question_id]) }
+            : { question_id: q.question_id, answer_value: selectedAnswers[q.question_id] })
+      const data = await api.classify(answersPayload, {
+        accessToken: session.accessToken,
+        patientId: selectedPatient?.user_id,
+      })
       setClassifyResult(data)
       setStep(2)
     } catch (error) {
@@ -162,20 +184,27 @@ export function CreateMedicalRecordView({
 
     try {
       const questions = questionsState.items
-      const initialAnswers = questions.map((q) => {
-        const chosenValue = String(selectedAnswers[q.question_id] ?? '')
-        const chosenOption = (q.options ?? []).find((opt) => String(opt.option_value) === chosenValue)
-        return {
-          question_id: q.question_id,
-          question_option_id: chosenOption?.id ?? null,
-          answer_text: chosenValue,
-          answer_value: chosenValue,
-        }
-      })
+      const initialAnswers = questions
+        .filter((q) => selectedAnswers[q.question_id] !== undefined
+          && selectedAnswers[q.question_id] !== null
+          && (Array.isArray(selectedAnswers[q.question_id])
+            ? selectedAnswers[q.question_id].length > 0
+            : String(selectedAnswers[q.question_id]).trim() !== ''))
+        .map((q) => {
+          const chosenValue = selectedAnswers[q.question_id]
+          const chosenOption = (q.options ?? []).find((opt) => String(opt.option_value) === String(chosenValue))
+          return {
+            question_id: q.question_id,
+            question_option_id: chosenOption?.id ?? null,
+            answer_text: Array.isArray(chosenValue) ? null : String(chosenValue),
+            answer_value: chosenValue,
+          }
+        })
 
       const numericPatientId = Number(selectedPatient?.user_id)
       const payload = {
         template_id: classifyResult.template_id,
+        classification_id: classifyResult.classification_id,
         answers: initialAnswers,
         ...(Number.isInteger(numericPatientId) && numericPatientId > 0
           ? { patient_id: numericPatientId }
@@ -360,31 +389,62 @@ export function CreateMedicalRecordView({
                         <legend>
                           {index + 1}. {question.question_text}
                         </legend>
-                        <div className="mr-option-grid">
-                          {(question.options ?? []).map((option) => {
-                            const checked = String(currentValue) === String(option.option_value)
-                            return (
-                              <label
-                                key={option.id ?? option.option_value}
-                                className={
-                                  'mr-option-pill'
-                                  + (checked ? ' is-selected' : '')
-                                  + (isMissing ? ' is-invalid' : '')
-                                }
-                              >
-                                <input
-                                  type="radio"
-                                  name={`classify-${question.question_id}`}
-                                  value={option.option_value}
-                                  checked={checked}
-                                  disabled={classifying}
-                                  onChange={() => handleSelectOption(question.question_id, option.option_value)}
-                                />
-                                <span>{option.option_text}</span>
-                              </label>
-                            )
-                          })}
-                        </div>
+                        {(question.options ?? []).length > 0 ? (
+                          <div className="mr-option-grid">
+                            {(question.options ?? []).map((option) => {
+                              const checked = question.type_question === 'checkbox'
+                                ? Array.isArray(currentValue) && currentValue.includes(option.option_value)
+                                : String(currentValue) === String(option.option_value)
+                              return (
+                                <label
+                                  key={option.id ?? option.option_value}
+                                  className={
+                                    'mr-option-pill'
+                                    + (checked ? ' is-selected' : '')
+                                    + (isMissing ? ' is-invalid' : '')
+                                  }
+                                >
+                                  <input
+                                    type={question.type_question === 'checkbox' ? 'checkbox' : 'radio'}
+                                    name={`classify-${question.question_id}`}
+                                    value={option.option_value}
+                                    checked={checked}
+                                    disabled={classifying}
+                                    onChange={() => question.type_question === 'checkbox'
+                                      ? handleToggleOption(question.question_id, option.option_value)
+                                      : handleSelectOption(question.question_id, option.option_value)}
+                                  />
+                                  <span>{option.option_text}</span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        ) : question.type_question === 'text' ? (
+                          <textarea
+                            value={currentValue}
+                            disabled={classifying}
+                            onChange={(event) => handleSelectOption(question.question_id, event.target.value)}
+                          />
+                        ) : ['number', 'date'].includes(question.type_question) ? (
+                          <input
+                            type={question.type_question}
+                            value={currentValue}
+                            disabled={classifying}
+                            min={question.minimum_value ?? undefined}
+                            max={question.maximum_value ?? undefined}
+                            onChange={(event) => handleSelectOption(question.question_id, event.target.value)}
+                          />
+                        ) : question.type_question === 'yesno' ? (
+                          <select
+                            value={currentValue}
+                            disabled={classifying}
+                            onChange={(event) => handleSelectOption(question.question_id, event.target.value)}
+                          >
+                            <option value="">Chọn câu trả lời</option>
+                            <option value="true">Có</option>
+                            <option value="false">Không</option>
+                          </select>
+                        ) : null}
                         {isMissing && (
                           <p className="field-error">Vui lòng trả lời câu hỏi số {index + 1}.</p>
                         )}

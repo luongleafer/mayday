@@ -19,6 +19,9 @@ public class CreateMedicalRecordRequestDto {
     @JsonProperty("template_id")
     private String templateId; // TMPL_URT_ACUTE hoặc TMPL_URT_CHRONIC
 
+    @JsonProperty("classification_id")
+    private Long classificationId;
+
     @JsonProperty("answers")
     private List<AnswerItem> answers;
 
@@ -31,13 +34,19 @@ public class CreateMedicalRecordRequestDto {
         private String questionId;
 
         @JsonProperty("question_option_id")
-        private Integer questionOptionId;
+        private Long questionOptionId;
 
         @JsonProperty("answer_text")
         private String answerText;
 
         @JsonProperty("answer_value")
         private Object answerValue;
+    }
+
+    public CreateMedicalRecordRequestDto(Long patientId, String templateId, List<AnswerItem> answers) {
+        this.patientId = patientId;
+        this.templateId = templateId;
+        this.answers = answers;
     }
 
 }

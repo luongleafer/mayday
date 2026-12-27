@@ -142,6 +142,7 @@ export function canDeleteRecord(session) {
 
 export function extractUnansweredQuestionIds(questions, selectedMap) {
   return (questions ?? [])
+    .filter((question) => question.required !== false)
     .filter((question) => {
       const val = selectedMap[question.question_id]
       return val === undefined || val === null || String(val).trim() === ''

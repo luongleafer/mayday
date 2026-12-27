@@ -24,6 +24,7 @@ import java.util.List;
 public class HoSoBenhAn {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long maHoSo;
 
     @Column(name = "maBenhNhan", insertable = false, updatable = false)
