@@ -20,6 +20,11 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
     @Query("select a.nguoi.maNguoi from TaiKhoan  a where a.maTaiKhoan = :accountId")
     Optional<Long> loadPersonIdByAccountId(Long accountId);
 
+    @Query("""
+            select a.maTaiKhoan from TaiKhoan a
+            where a.nguoi.maNguoi = :personId and a.trangThaiHoatDong = true
+            """)
+    Optional<Long> findActiveAccountIdByPersonId(Long personId);
     @Query("select a from TaiKhoan a join fetch a.vaiTro where a.maVaiTro = :maVaiTro fetch first 1 rows only")
     Optional<TaiKhoan> findFirstByMaVaiTro(Long maVaiTro);
 
