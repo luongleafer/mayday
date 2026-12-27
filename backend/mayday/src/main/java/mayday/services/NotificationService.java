@@ -8,9 +8,11 @@ import mayday.entities.thongbao.ThongBao;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.ThongBaoRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,8 @@ public class NotificationService {
 
     private final TaiKhoanRepository taiKhoanRepository;
     private final ThongBaoRepository thongBaoRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final EntityManager entityManager;
 
     @Value("${mayday.notifications.app-code:DRMAYDAY_WEB}")
     private String appCode;
@@ -54,6 +58,52 @@ public class NotificationService {
                 .getContent();
 
         return ApiResponse.ok(data);
+    }
+
+    @Transactional
+    public ApiResponse<NotificationItemResponse> markAsRead(Long maNguoi, Long maThongBao) {
+        Long maTaiKhoan = taiKhoanRepository.findActiveAccountIdByPersonId(maNguoi)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED,
+                        "Không tìm thấy tài khoản đang hoạt động."
+                ));
+
+        ThongBao notification = thongBaoRepository.findById(maThongBao)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        ApiResponseEnum.NOT_FOUND,
+                        "Không tìm thấy thông báo."
+                ));
+
+        if (!notification.getMaTaiKhoan().equals(maTaiKhoan)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED,
+                    "Bạn không có quyền cập nhật thông báo này."
+            );
+        }
+        if (notification.getThoiDiemXoa() != null) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    ApiResponseEnum.NOT_FOUND,
+                    "Không tìm thấy thông báo."
+            );
+        }
+
+        Boolean updated = jdbcTemplate.queryForObject("""
+                SELECT public.fn_danh_dau_da_doc(?::bigint, ?::bigint)
+                """, Boolean.class, maThongBao, maTaiKhoan);
+        if (!Boolean.TRUE.equals(updated)) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    ApiResponseEnum.NOT_FOUND,
+                    "Không tìm thấy thông báo."
+            );
+        }
+
+        entityManager.refresh(notification);
+        return ApiResponse.ok(toResponse(notification));
     }
 
     private NotificationItemResponse toResponse(ThongBao notification) {

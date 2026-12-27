@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,5 +44,13 @@ public class NotificationController {
             Authentication authentication) {
         Long maNguoi = Long.parseLong(authentication.getName());
         return ResponseEntity.ok(notificationService.getNotifications(maNguoi, page, limit));
+    }
+
+    @PutMapping("/{id}/read")
+    public ResponseEntity<ApiResponse<NotificationItemResponse>> markNotificationAsRead(
+            @PathVariable("id") Long maThongBao,
+            Authentication authentication) {
+        Long maNguoi = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(notificationService.markAsRead(maNguoi, maThongBao));
     }
 }

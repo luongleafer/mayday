@@ -4,11 +4,13 @@ import mayday.entities.thongbao.ThongBao;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.ThongBaoRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -30,6 +32,12 @@ class NotificationServiceTest {
 
     @Mock
     private ThongBaoRepository thongBaoRepository;
+
+    @Mock
+    private JdbcTemplate jdbcTemplate;
+
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private NotificationService notificationService;
@@ -64,5 +72,41 @@ class NotificationServiceTest {
     @Test
     void rejectsPageNumbersBelowOne() {
         assertThrows(ApiException.class, () -> notificationService.getNotifications(101L, 0, 20));
+    }
+
+    @Test
+    void marksOwnedNotificationAsRead() {
+        ThongBao notification = new ThongBao();
+        notification.setMaThongBao(17L);
+        notification.setMaTaiKhoan(42L);
+        notification.setMaLoaiThongBao("DON_THUOC");
+        notification.setTieuDe("Đơn thuốc mới");
+
+        when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
+        when(thongBaoRepository.findById(17L)).thenReturn(Optional.of(notification));
+        when(jdbcTemplate.queryForObject(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(Boolean.class),
+                org.mockito.ArgumentMatchers.eq(17L),
+                org.mockito.ArgumentMatchers.eq(42L)
+        )).thenReturn(true);
+
+        var response = notificationService.markAsRead(101L, 17L);
+
+        assertEquals("1000", response.getCode());
+        assertEquals(17L, response.getData().maThongBao());
+        verify(entityManager).refresh(notification);
+    }
+
+    @Test
+    void rejectsMarkingAnotherUsersNotificationAsRead() {
+        ThongBao notification = new ThongBao();
+        notification.setMaThongBao(17L);
+        notification.setMaTaiKhoan(99L);
+
+        when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
+        when(thongBaoRepository.findById(17L)).thenReturn(Optional.of(notification));
+
+        assertThrows(ApiException.class, () -> notificationService.markAsRead(101L, 17L));
     }
 }
