@@ -8,20 +8,27 @@ import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
+import mayday.entities.bieumaukham.CauHoi;
+import mayday.entities.bieumaukham.LuaChon;
+import mayday.entities.bieumaukham.MauBieu;
+import mayday.entities.bieumaukham.PhanMau;
+import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.entities.hosobenhan.BenhAnMayDayCap;
 import mayday.entities.hosobenhan.BenhAnMayDayMan;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.BenhNhan;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.MauBieuRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -29,99 +36,43 @@ public class MedicalRecordClassificationService {
 
     private final BenhNhanRepository benhNhanRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
+    private final MauBieuRepository mauBieuRepository;
 
     public static final String TMPL_URT_ACUTE = "TMPL_URT_ACUTE";
     public static final String TMPL_URT_CHRONIC = "TMPL_URT_CHRONIC";
 
-    // Khóa định danh câu hỏi đồng bộ giữa medrec01 và medrec02
-    public static final String Q_DURATION_WEEKS = "duration_weeks";
-    public static final String Q_PRIOR_EPISODES = "has_prior_episodes";
-    public static final String Q_TREATED_BEFORE = "treated_before";
-    public static final String Q_FAMILY_HISTORY = "family_history";
+    // ma_code ổn định trong mẫu PHAN_LOAI đang được phát hành.
+    public static final String Q_DURATION_WEEKS = "THOI_GIAN_KEO_DAI";
+    private static final String LEGACY_Q_DURATION_WEEKS = "duration_weeks";
+    private static final String LEGACY_Q_PRIOR_EPISODES = "has_prior_episodes";
+    private static final String LEGACY_Q_TREATED_BEFORE = "treated_before";
+    private static final String LEGACY_Q_FAMILY_HISTORY = "family_history";
+    private static final Set<String> LEGACY_QUESTION_IDS = Set.of(
+            LEGACY_Q_DURATION_WEEKS,
+            LEGACY_Q_PRIOR_EPISODES,
+            LEGACY_Q_TREATED_BEFORE,
+            LEGACY_Q_FAMILY_HISTORY
+    );
 
     // =========================================================================
     // 1. medrec01: Lấy danh sách câu hỏi sàng lọc phân loại
     // Endpoint: GET /api/v1/medical_records/classify-questions
     // =========================================================================
+    @Transactional(readOnly = true)
     public ClassifyQuestionsResponseDto getClassifyQuestions() {
-        List<ClassifyQuestionDto> questions = Arrays.asList(
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_DURATION_WEEKS)
-                        .questionText("Thời gian khởi phát đợt tổn thương da kéo dài bao nhiêu tuần?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(1)
-                                        .optionText("Dưới 6 tuần (Cấp tính)")
-                                        .optionValue("5")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(2)
-                                        .optionText("Từ 6 tuần trở lên (Mạn tính)")
-                                        .optionValue("6")
-                                        .build()
-                        ))
-                        .build(),
+        MauBieu form = findActiveClassificationForm();
+        if (form == null) {
+            return ClassifyQuestionsResponseDto.builder()
+                    .code(ApiResponseEnum.NOT_FOUND.getCodeAsString())
+                    .message(ApiResponseEnum.NOT_FOUND.getMessage())
+                    .data(null)
+                    .build();
+        }
 
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_PRIOR_EPISODES)
-                        .questionText("Trước đây bạn đã từng mắc các đợt phát ban, mẩn ngứa tương tự chưa?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(3)
-                                        .optionText("Có")
-                                        .optionValue("true")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(4)
-                                        .optionText("Không")
-                                        .optionValue("false")
-                                        .build()
-                        ))
-                        .build(),
-
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_TREATED_BEFORE)
-                        .questionText("Bạn đã từng điều trị đợt bệnh này trước khi đến khám chưa?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(5)
-                                        .optionText("Có")
-                                        .optionValue("true")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(6)
-                                        .optionText("Không")
-                                        .optionValue("false")
-                                        .build()
-                        ))
-                        .build(),
-
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_FAMILY_HISTORY)
-                        .questionText("Tiền sử gia đình có ai mắc bệnh lý dị ứng hoặc mề đay không?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(7)
-                                        .optionText("Có")
-                                        .optionValue("Co")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(8)
-                                        .optionText("Không")
-                                        .optionValue("Khong")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(9)
-                                        .optionText("Không rõ")
-                                        .optionValue("Khong ro")
-                                        .build()
-                        ))
-                        .build()
-        );
+        List<ClassifyQuestionDto> questions = form.getSections().stream()
+                .flatMap(section -> section.getQuestions().stream()
+                        .map(question -> toClassifyQuestion(section, question)))
+                .toList();
 
         return ClassifyQuestionsResponseDto.builder()
                 .code(ApiResponseEnum.OK.getCodeAsString())
@@ -134,39 +85,72 @@ public class MedicalRecordClassificationService {
     // 2. medrec02: Xử lý câu trả lời & trả về template_id tương ứng
     // Endpoint: POST /api/v1/medical_records/classify
     // =========================================================================
+    @Transactional(readOnly = true)
     public ClassifyRecordResponseDto classifyRecord(ClassifyRecordRequestDto request) {
-        // Kiểm tra request rỗng hoặc mảng answers rỗng -> Mã lỗi 4006
+        MauBieu form = findActiveClassificationForm();
+        if (form == null) {
+            return buildNotFoundResponse();
+        }
+
         if (request == null || request.getAnswers() == null || request.getAnswers().isEmpty()) {
             return buildIncompleteResponse();
         }
 
-        // Tìm câu trả lời xác định thời gian khởi phát (câu hỏi bắt buộc để phân loại)
+        Map<String, CauHoi> questionsByCode = classificationQuestionsByCode(form);
+        for (ClassifyRecordRequestDto.AnswerItem answer : request.getAnswers()) {
+            if (answer == null || answer.getQuestionId() == null || answer.getQuestionId().isBlank()
+                    || answer.getOptionValue() == null || answer.getOptionValue().isBlank()) {
+                return buildIncompleteResponse();
+            }
+
+            String questionId = answer.getQuestionId().strip();
+            if (isLegacyQuestionId(questionId)) {
+                continue;
+            }
+
+            CauHoi question = questionsByCode.get(normalizeQuestionCode(questionId));
+            if (question == null) {
+                return buildNotFoundResponse();
+            }
+            List<LuaChon> options = question.getDanhSachLuaChon();
+            if (options != null && !options.isEmpty()
+                    && options.stream().noneMatch(option ->
+                            option.getMaCode().equalsIgnoreCase(answer.getOptionValue().strip()))) {
+                return buildInvalidValueResponse();
+            }
+        }
+
+        // THOI_GIAN_KEO_DAI là câu bắt buộc để chọn mẫu cấp/mạn.
         ClassifyRecordRequestDto.AnswerItem durationAns = request.getAnswers().stream()
-                .filter(a -> Q_DURATION_WEEKS.equalsIgnoreCase(a.getQuestionId())
-                        && a.getOptionValue() != null
-                        && !a.getOptionValue().trim().isEmpty())
+                .filter(a -> a != null && a.getQuestionId() != null
+                        && (Q_DURATION_WEEKS.equalsIgnoreCase(a.getQuestionId().strip())
+                        || LEGACY_Q_DURATION_WEEKS.equalsIgnoreCase(a.getQuestionId().strip())))
                 .findFirst()
                 .orElse(null);
 
-        // Thiếu lựa chọn phân loại bắt buộc -> Mã lỗi 4006
         if (durationAns == null) {
             return buildIncompleteResponse();
         }
 
         boolean isChronic = false;
-
-        // Đánh giá thời gian khởi phát: >= 6 tuần là mạn tính
-        try {
-            double weeks = Double.parseDouble(durationAns.getOptionValue().trim());
-            if (weeks >= 6.0) {
+        String durationValue = durationAns.getOptionValue().strip();
+        if (Q_DURATION_WEEKS.equalsIgnoreCase(durationAns.getQuestionId().strip())) {
+            if ("TREN_6_TUAN".equalsIgnoreCase(durationValue)) {
                 isChronic = true;
+            } else if (!"DUOI_6_TUAN".equalsIgnoreCase(durationValue)) {
+                return buildInvalidValueResponse();
             }
-        } catch (NumberFormatException ignored) {
+        } else {
+            try {
+                isChronic = Double.parseDouble(durationValue) >= 6.0;
+            } catch (NumberFormatException exception) {
+                return buildInvalidValueResponse();
+            }
         }
 
-        // Kiểm tra tiền sử từng có đợt tương tự trước đây
+        // Hỗ trợ qid cũ trong request đã phát hành trước khi medrec01 lấy từ schema.
         for (ClassifyRecordRequestDto.AnswerItem ans : request.getAnswers()) {
-            if (Q_PRIOR_EPISODES.equalsIgnoreCase(ans.getQuestionId())
+            if (ans != null && LEGACY_Q_PRIOR_EPISODES.equalsIgnoreCase(ans.getQuestionId())
                     && "true".equalsIgnoreCase(ans.getOptionValue())) {
                 isChronic = true;
                 break;
@@ -195,6 +179,78 @@ public class MedicalRecordClassificationService {
                 .message(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getMessage())
                 .data(null)
                 .build();
+    }
+
+    private ClassifyRecordResponseDto buildNotFoundResponse() {
+        return ClassifyRecordResponseDto.builder()
+                .code(ApiResponseEnum.NOT_FOUND.getCodeAsString())
+                .message(ApiResponseEnum.NOT_FOUND.getMessage())
+                .data(null)
+                .build();
+    }
+
+    private ClassifyRecordResponseDto buildInvalidValueResponse() {
+        return ClassifyRecordResponseDto.builder()
+                .code(ApiResponseEnum.INVALID_PARAMETER_VALUE.getCodeAsString())
+                .message(ApiResponseEnum.INVALID_PARAMETER_VALUE.getMessage())
+                .data(null)
+                .build();
+    }
+
+    private MauBieu findActiveClassificationForm() {
+        return mauBieuRepository.findByLoaiMauAndTrangThai("PHAN_LOAI", TrangThaiMauType.DANG_DUNG)
+                .orElse(null);
+    }
+
+    private Map<String, CauHoi> classificationQuestionsByCode(MauBieu form) {
+        Map<String, CauHoi> questionsByCode = new LinkedHashMap<>();
+        for (PhanMau section : form.getSections()) {
+            for (CauHoi question : section.getQuestions()) {
+                questionsByCode.put(normalizeQuestionCode(question.getMaCode()), question);
+            }
+        }
+        return questionsByCode;
+    }
+
+    private ClassifyQuestionDto toClassifyQuestion(PhanMau section, CauHoi question) {
+        List<LuaChon> choices = question.getDanhSachLuaChon();
+        List<ClassifyQuestionDto.OptionItem> options = choices == null
+                ? List.of()
+                : choices.stream()
+                        .map(choice -> ClassifyQuestionDto.OptionItem.builder()
+                                .id(choice.getMaLuaChon())
+                                .optionText(choice.getNoiDung())
+                                .optionValue(choice.getMaCode())
+                                .order(choice.getThuTu())
+                                .build())
+                        .toList();
+
+        return ClassifyQuestionDto.builder()
+                .questionId(question.getMaCode())
+                .questionText(question.getNoiDung())
+                .typeQuestion(question.getLoaiCauHoi() == null
+                        ? null : question.getLoaiCauHoi().getStringValue())
+                .sectionId(section.getMaPhan())
+                .sectionTitle(section.getTieuDe())
+                .sectionDescription(section.getMoTa())
+                .questionOrder(question.getThuTu())
+                .required(question.getBatBuoc())
+                .unit(question.getDonVi())
+                .minimumValue(question.getGiaTriNhoNhat())
+                .maximumValue(question.getGiaTriLonNhat())
+                .parentQuestionId(question.getCauHoiCha() == null
+                        ? null : question.getCauHoiCha().getMaCode())
+                .displayCondition(question.getDieuKienHienThi())
+                .options(options)
+                .build();
+    }
+
+    private boolean isLegacyQuestionId(String questionId) {
+        return LEGACY_QUESTION_IDS.contains(questionId.toLowerCase(Locale.ROOT));
+    }
+
+    private String normalizeQuestionCode(String questionId) {
+        return questionId.strip().toUpperCase(Locale.ROOT);
     }
 
     // =========================================================================
@@ -282,14 +338,17 @@ public class MedicalRecordClassificationService {
                         : (ans.getAnswerValue() != null ? ans.getAnswerValue().toString() : null);
 
                 if (qId != null && val != null) {
-                    if (qId.contains(Q_DURATION_WEEKS)) {
+                    if (qId != null && (Q_DURATION_WEEKS.equalsIgnoreCase(qId)
+                            || LEGACY_Q_DURATION_WEEKS.equalsIgnoreCase(qId))) {
                         try {
                             hoSo.getGenericRecordInformation().setThoiGianKhoiPhatTuan(new java.math.BigDecimal(val.trim()));
                         } catch (Exception ignored) {
                         }
-                    } else if (qId.contains(Q_TREATED_BEFORE)) {
+                    } else if (qId != null && ("DA_DIEU_TRI_TRUOC_KHAM".equalsIgnoreCase(qId)
+                            || LEGACY_Q_TREATED_BEFORE.equalsIgnoreCase(qId))) {
                         hoSo.getGenericRecordInformation().setDaDieuTriTruocKham(Boolean.parseBoolean(val.trim()) || "Có".equalsIgnoreCase(val.trim()));
-                    } else if (qId.contains(Q_FAMILY_HISTORY)) {
+                    } else if (qId != null && ("TIEN_SU_GIA_DINH".equalsIgnoreCase(qId)
+                            || LEGACY_Q_FAMILY_HISTORY.equalsIgnoreCase(qId))) {
                         if (val.contains("Co") || val.contains("Có")) {
                             hoSo.getGenericRecordInformation().setTienSuGiaDinh("Co");
                         } else if (val.contains("Khong") || val.contains("Không")) {

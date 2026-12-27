@@ -1,5 +1,6 @@
 package mayday.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreatePatientRequestDto;
 import mayday.dto.responses.CreatePatientResponseDto;
@@ -34,7 +35,7 @@ public class BenhNhanController {
     }
 
     @PostMapping({"", "/"})
-    public ResponseEntity<CreatePatientResponseDto> createPatient(@RequestBody CreatePatientRequestDto req) {
+    public ResponseEntity<CreatePatientResponseDto> createPatient(@Valid @RequestBody CreatePatientRequestDto req) {
         CreatePatientResponseDto response = benhnhanService.createPatient(req);
         return ResponseEntity.ok(response);
     }

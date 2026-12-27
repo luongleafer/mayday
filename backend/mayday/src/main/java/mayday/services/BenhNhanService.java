@@ -11,6 +11,7 @@ import mayday.dto.responses.PatientSearchResponseDto;
 import mayday.entities.nguoi.*;
 import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.NotFoundException;
+import mayday.exceptions.api.UserExistsException;
 import mayday.repositories.*;
 import mayday.utils.TextUtils;
 import org.springframework.data.domain.Sort;
@@ -19,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +39,7 @@ public class BenhNhanService {
     private final TaiKhoanRepository taiKhoanRepository;
     private final VaiTroRepository vaiTroRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
     public PatientSearchResponseDto searchPatients(
@@ -121,11 +124,7 @@ public class BenhNhanService {
     public CreatePatientResponseDto createPatient(CreatePatientRequestDto req) {
         // 1. Kiểm tra số điện thoại đã tồn tại
         if (taiKhoanRepository.existsByTenDangNhap(req.getPhone())) {
-            return CreatePatientResponseDto.builder()
-                    .code(ApiResponseEnum.USER_EXISTED.getCodeAsString())
-                    .message(ApiResponseEnum.USER_EXISTED.getMessage())
-                    .data(null)
-                    .build();
+            throw new UserExistsException(ApiResponseEnum.USER_EXISTED.getMessage());
         }
 
         // 2. Lưu thông tin bảng 'nguoi'
@@ -162,18 +161,14 @@ public class BenhNhanService {
                     return vaiTroRepository.save(role);
                 });
 
-        // 5. Lưu tài khoản nếu có mật khẩu khởi tạo[cite: 2]
-        TaiKhoan taikhoanDaLuu = null;
-        if (req.getPassword() != null && !req.getPassword().isBlank()) {
-            TaiKhoan taikhoan = new TaiKhoan();
-            taikhoan.setNguoi(nguoiDaLuu);
-            taikhoan.setVaiTro(vaiTroBenhNhan);
-            taikhoan.setTenDangNhap(req.getPhone());
-            taikhoan.setMatKhauMaHoa(req.getPassword());
-            taikhoan.setTrangThaiHoatDong(true);
-
-            taikhoanDaLuu = taiKhoanRepository.save(taikhoan);
-        }
+        // 5. Tạo tài khoản với password hash, không lưu mật khẩu rõ.
+        TaiKhoan taikhoan = new TaiKhoan();
+        taikhoan.setNguoi(nguoiDaLuu);
+        taikhoan.setVaiTro(vaiTroBenhNhan);
+        taikhoan.setTenDangNhap(req.getPhone());
+        taikhoan.setMatKhauMaHoa(passwordEncoder.encode(req.getPassword()));
+        taikhoan.setTrangThaiHoatDong(true);
+        TaiKhoan taikhoanDaLuu = taiKhoanRepository.save(taikhoan);
 
         // 6. Đóng gói dữ liệu trả về
         CreatePatientResponseDto.PatientData data = CreatePatientResponseDto.PatientData.builder()
@@ -193,7 +188,7 @@ public class BenhNhanService {
                 .insuranceExpireDate(benhnhanDaLuu.getBhytGiaTriDen())
                 .guardianInfo(benhnhanDaLuu.getNguoiNhaHoTenDiaChi())
                 .guardianPhone(benhnhanDaLuu.getNguoiNhaSoDienThoai())
-                .createdAt(taikhoanDaLuu != null ? taikhoanDaLuu.getThoiDiemTao() : null)
+                .createdAt(taikhoanDaLuu.getThoiDiemTao())
                 .build();
 
         return CreatePatientResponseDto.builder()
