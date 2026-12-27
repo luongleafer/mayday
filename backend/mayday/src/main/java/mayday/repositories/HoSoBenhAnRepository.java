@@ -44,4 +44,6 @@ public interface HoSoBenhAnRepository extends CrudRepository<HoSoBenhAn, Long> {
             "select h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h where h.maBenhNhan = :id order by h.genericRecordInformation.thoiDiemKhamLanDau asc limit 1"
     )
     Optional<OffsetDateTime> firstRecordById(Long id);
+
+    boolean existsHoSoBenhAnByMaMauBanDau(Long maMauBanDau);
 }

@@ -49,7 +49,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session }
                 setSelection({ pathname, group: expanded ? null : group.id })
               }}>
               <Icon name={group.icon} /><span className="u040-label">{group.label}</span>
-              <span className="u040-group-arrow" aria-hidden="true">{expanded ? '⌄' : '›'}</span>
+              <span className="u040-group-arrow" aria-hidden="true">›</span>
             </button>
             <ul id={listId} className="u040-nav u040-children" hidden={!expanded}>
               {group.items.map((link, index) => item(link, true, groupIndex + index + 1))}
@@ -70,7 +70,7 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session }
                 setSelection({ pathname, group: expanded ? null : group.id })
               }}>
               <Icon name={group.icon} /><span className="u040-label">{group.label}</span>
-              <span className="u040-group-arrow" aria-hidden="true">{expanded ? '⌄' : '›'}</span>
+              <span className="u040-group-arrow" aria-hidden="true">›</span>
             </button>
             <ul id={listId} className="u040-nav u040-children" hidden={!expanded}>
               {group.items.map((link, index) => item(link, true, groupIndex + index + 1))}

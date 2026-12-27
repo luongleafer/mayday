@@ -199,8 +199,8 @@
 }
 
 .tmpl-pill-draft {
-  background: #eaf3fc;
-  color: #1d5fa7;
+  background: #fef9c3;
+  color: #92400e;
 }
 
 .tmpl-pill-muted {
@@ -229,6 +229,11 @@
 
 .tmpl-btn-sm:hover:not(:disabled) {
   background: #f4f7fb;
+}
+
+.tmpl-btn-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tmpl-btn-danger {
@@ -403,10 +408,21 @@
   color: var(--muted);
 }
 
+.tmpl-modal .modal-header {
+  padding: 16px 24px 8px;
+}
+
+.tmpl-modal .modal-body {
+  padding: 8px 24px 20px;
+}
+
 .tmpl-modal-form,
 .tmpl-preview-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .tmpl-field {
@@ -414,6 +430,19 @@
   flex-direction: column;
   gap: 5px;
   font-size: 13px;
+  min-width: 0;
+}
+
+.tmpl-modal-form .tmpl-select,
+.tmpl-modal-form .tmpl-input,
+.tmpl-modal-form .tmpl-textarea,
+.tmpl-preview-body .tmpl-select,
+.tmpl-preview-body .tmpl-input,
+.tmpl-preview-body .tmpl-textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .tmpl-field > span {
@@ -428,8 +457,15 @@
 
 .tmpl-two-cols {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .tmpl-two-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .tmpl-check-row {
@@ -445,15 +481,18 @@
   border-radius: 10px;
   padding: 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
   background: #f8fafc;
 }
 
 .tmpl-opt-row {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
+  min-width: 0;
 }
 
 .tmpl-modal-actions {
@@ -468,7 +507,9 @@
   border-radius: 10px;
   padding: 14px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 .tmpl-preview-section h3 {
@@ -479,7 +520,9 @@
 
 .tmpl-preview-q {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  min-width: 0;
 }
 
 .tmpl-preview-q > label {

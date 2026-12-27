@@ -10,117 +10,93 @@ export const FILLED_BY_LABELS = {
   patient: 'Bệnh nhân',
   doctor: 'Bác sĩ',
   docpat: 'Bệnh nhân & Bác sĩ',
-  patdoc: 'Bệnh nhân & Bác sĩ',
 }
 
 export const QUESTION_TYPE_LABELS = {
   text: 'Văn bản',
   number: 'Số',
-  date: 'Ngày',
+  date: 'Ngày tháng',
   yesno: 'Có / Không',
   radio: 'Chọn một',
   checkbox: 'Chọn nhiều',
 }
 
 export const TEMPLATE_STATUS_LABELS = {
-  NHAP: 'Nháp',
+  NHAP: 'Bản nháp',
   DANG_DUNG: 'Đang dùng',
   NGUNG_DUNG: 'Ngừng dùng',
 }
 
-export function normalizeTemplateStatus(raw) {
-  if (raw === 'NHAP' || raw === 'DANG_DUNG' || raw === 'NGUNG_DUNG') return raw
-  if (raw === '1' || raw === 1 || raw === true || raw === 'true') return 'DANG_DUNG'
-  if (raw === '0' || raw === 0 || raw === false || raw === 'false') return 'NGUNG_DUNG'
-  return 'NHAP'
-}
-
-export function isFlagTrue(val) {
-  return val === true || val === 1 || val === '1' || val === 'true'
-}
-
 export function isTemplateActive(tmpl) {
-  return normalizeTemplateStatus(tmpl?.is_active) === 'DANG_DUNG'
+  const raw = tmpl?.is_active
+  return raw === 'DANG_DUNG' || raw === '1' || raw === 1 || raw === true || raw === 'true'
 }
 
-export function templateStatusPillClass(raw) {
-  const status = normalizeTemplateStatus(raw)
-  if (status === 'DANG_DUNG') return 'tmpl-pill-ok'
-  if (status === 'NHAP') return 'tmpl-pill-draft'
-  return 'tmpl-pill-muted'
+/** Returns true when the template is in NHAP (draft) status and its sections can be edited or deleted. */
+export function isTemplateDraft(tmpl) {
+  return String(tmpl?.is_active ?? '').trim() === 'NHAP'
 }
 
-export function parseDisplayCondition(raw) {
-  if (raw === undefined || raw === null || raw === '') return null
-  let obj = raw
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim()
-    if (!trimmed) return null
-    try {
-      const parsed = JSON.parse(trimmed)
-      if (Array.isArray(parsed)) {
-        const list = parsed.map((v) => String(v).trim()).filter(Boolean)
-        return list.length > 0 ? { thuoc_tap_gia_tri: list } : null
-      }
-      if (parsed && typeof parsed === 'object') {
-        obj = parsed
-      } else if (parsed !== undefined && parsed !== null) {
-        return { gia_tri: String(parsed) }
-      } else {
-        return null
-      }
-    } catch {
-      return { gia_tri: trimmed }
+export function templateStatusLabel(tmpl) {
+  const raw = String(tmpl?.is_active ?? '').trim()
+  if (TEMPLATE_STATUS_LABELS[raw]) return TEMPLATE_STATUS_LABELS[raw]
+  return isTemplateActive(tmpl) ? 'Đang dùng' : 'Ngừng dùng'
+}
+
+export function templateStatusTone(tmpl) {
+  if (isTemplateActive(tmpl)) return 'ok'
+  if (String(tmpl?.is_active ?? '').trim() === 'NHAP') return 'draft'
+  return 'muted'
+}
+
+export function formatDisplayCondition(rule) {
+  if (!rule) return ''
+  if (typeof rule === 'string') return rule.trim()
+  if (typeof rule === 'object') {
+    if (rule.gia_tri !== undefined && rule.gia_tri !== null && String(rule.gia_tri).trim() !== '') {
+      return String(rule.gia_tri)
     }
+    if (Array.isArray(rule.thuoc_tap_gia_tri) && rule.thuoc_tap_gia_tri.length > 0) {
+      return rule.thuoc_tap_gia_tri.join(', ')
+    }
+    const min = rule.gia_tri_nho_nhat
+    const max = rule.gia_tri_lon_nhat
+    if (min !== undefined && min !== null && max !== undefined && max !== null) {
+      return `${min}–${max}`
+    }
+    if (min !== undefined && min !== null) return `>= ${min}`
+    if (max !== undefined && max !== null) return `<= ${max}`
   }
-  if (!obj || typeof obj !== 'object') return null
-
-  const condition = {}
-  if (obj.gia_tri !== undefined && obj.gia_tri !== null && String(obj.gia_tri).trim() !== '') {
-    condition.gia_tri = String(obj.gia_tri).trim()
-  } else if (obj.equals !== undefined && obj.equals !== null && String(obj.equals).trim() !== '') {
-    condition.gia_tri = String(obj.equals).trim()
-  } else if (obj.value !== undefined && obj.value !== null && String(obj.value).trim() !== '') {
-    condition.gia_tri = String(obj.value).trim()
-  }
-
-  const rawList = Array.isArray(obj.thuoc_tap_gia_tri)
-    ? obj.thuoc_tap_gia_tri
-    : Array.isArray(obj.in)
-      ? obj.in
-      : null
-  if (rawList) {
-    const list = rawList.map((v) => String(v).trim()).filter(Boolean)
-    if (list.length > 0) condition.thuoc_tap_gia_tri = list
-  }
-
-  if (obj.gia_tri_nho_nhat !== undefined && obj.gia_tri_nho_nhat !== null && String(obj.gia_tri_nho_nhat).trim() !== '') {
-    const min = Number(obj.gia_tri_nho_nhat)
-    if (Number.isFinite(min)) condition.gia_tri_nho_nhat = min
-  }
-
-  if (obj.gia_tri_lon_nhat !== undefined && obj.gia_tri_lon_nhat !== null && String(obj.gia_tri_lon_nhat).trim() !== '') {
-    const max = Number(obj.gia_tri_lon_nhat)
-    if (Number.isFinite(max)) condition.gia_tri_lon_nhat = max
-  }
-
-  return Object.keys(condition).length > 0 ? condition : null
+  return ''
 }
 
-export function formatShowIfAnswer(raw) {
-  const cond = parseDisplayCondition(raw)
-  if (!cond) return 'được trả lời'
-  const parts = []
-  if (cond.gia_tri !== undefined) parts.push(cond.gia_tri)
-  if (cond.thuoc_tap_gia_tri) parts.push(`[${cond.thuoc_tap_gia_tri.join(', ')}]`)
-  if (cond.gia_tri_nho_nhat !== undefined && cond.gia_tri_lon_nhat !== undefined) {
-    parts.push(`${cond.gia_tri_nho_nhat} – ${cond.gia_tri_lon_nhat}`)
-  } else if (cond.gia_tri_nho_nhat !== undefined) {
-    parts.push(`≥ ${cond.gia_tri_nho_nhat}`)
-  } else if (cond.gia_tri_lon_nhat !== undefined) {
-    parts.push(`≤ ${cond.gia_tri_lon_nhat}`)
+export function parseDisplayCondition(input) {
+  if (input === undefined || input === null) return undefined
+  if (typeof input === 'object') return input
+  const raw = String(input).trim()
+  if (!raw) return undefined
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return { thuoc_tap_gia_tri: parsed.map((v) => String(v)) }
+    }
+    if (parsed && typeof parsed === 'object') {
+      if (
+        parsed.gia_tri !== undefined ||
+        parsed.thuoc_tap_gia_tri !== undefined ||
+        parsed.gia_tri_nho_nhat !== undefined ||
+        parsed.gia_tri_lon_nhat !== undefined
+      ) {
+        return parsed
+      }
+      if (parsed.equals !== undefined) return { gia_tri: String(parsed.equals) }
+      if (Array.isArray(parsed.in)) return { thuoc_tap_gia_tri: parsed.in.map((v) => String(v)) }
+      if (parsed.value !== undefined) return { gia_tri: String(parsed.value) }
+    }
+  } catch {
+    // plain string rule
   }
-  return parts.join(' & ') || 'được trả lời'
+  return { gia_tri: raw }
 }
 
 export function shouldShowQuestion(question, answersByQuestionId = {}) {
@@ -129,37 +105,57 @@ export function shouldShowQuestion(question, answersByQuestionId = {}) {
 
   const parentAnswer = answersByQuestionId[parentId]
   if (parentAnswer === undefined || parentAnswer === null || parentAnswer === '') return false
-  if (Array.isArray(parentAnswer) && parentAnswer.length === 0) return false
 
-  const cond = parseDisplayCondition(question?.show_if_answer)
-  if (!cond) return true
+  const rawRule = question?.show_if_answer
+  if (!rawRule || (typeof rawRule === 'string' && !rawRule.trim())) return true
 
-  const values = Array.isArray(parentAnswer) ? parentAnswer : [parentAnswer]
-
-  if (cond.gia_tri !== undefined) {
-    const matchExact = values.some((val) => String(val) === cond.gia_tri)
-    if (!matchExact) return false
-  }
-
-  if (cond.thuoc_tap_gia_tri) {
-    const matchSet = values.some((val) => cond.thuoc_tap_gia_tri.includes(String(val)))
-    if (!matchSet) return false
-  }
-
-  if (cond.gia_tri_nho_nhat !== undefined || cond.gia_tri_lon_nhat !== undefined) {
-    const matchRange = values.some((val) => {
-      const str = String(val).trim()
-      if (!str) return false
-      const num = Number(str)
+  if (typeof rawRule === 'object') {
+    const min = rawRule.gia_tri_nho_nhat
+    const max = rawRule.gia_tri_lon_nhat
+    if (min !== undefined || max !== undefined) {
+      const num = Number(parentAnswer)
       if (!Number.isFinite(num)) return false
-      if (cond.gia_tri_nho_nhat !== undefined && num < cond.gia_tri_nho_nhat) return false
-      if (cond.gia_tri_lon_nhat !== undefined && num > cond.gia_tri_lon_nhat) return false
+      if (min !== undefined && min !== null && num < Number(min)) return false
+      if (max !== undefined && max !== null && num > Number(max)) return false
       return true
-    })
-    if (!matchRange) return false
+    }
+    let expectedValues = []
+    if (rawRule.gia_tri !== undefined && rawRule.gia_tri !== null) {
+      expectedValues = [String(rawRule.gia_tri)]
+    } else if (Array.isArray(rawRule.thuoc_tap_gia_tri)) {
+      expectedValues = rawRule.thuoc_tap_gia_tri.map((v) => String(v))
+    } else {
+      return true
+    }
+    if (Array.isArray(parentAnswer)) {
+      return parentAnswer.some((val) => expectedValues.includes(String(val)))
+    }
+    return expectedValues.includes(String(parentAnswer))
   }
 
-  return true
+  const trimmedRule = String(rawRule).trim()
+  let expectedValues = [trimmedRule]
+  try {
+    const parsed = JSON.parse(trimmedRule)
+    if (Array.isArray(parsed)) {
+      expectedValues = parsed.map((v) => String(v))
+    } else if (parsed && typeof parsed === 'object') {
+      if (parsed.gia_tri !== undefined) expectedValues = [String(parsed.gia_tri)]
+      else if (Array.isArray(parsed.thuoc_tap_gia_tri)) expectedValues = parsed.thuoc_tap_gia_tri.map((v) => String(v))
+      else if (parsed.equals !== undefined) expectedValues = [String(parsed.equals)]
+      else if (Array.isArray(parsed.in)) expectedValues = parsed.in.map((v) => String(v))
+      else if (parsed.value !== undefined) expectedValues = [String(parsed.value)]
+    } else if (parsed !== undefined && parsed !== null) {
+      expectedValues = [String(parsed)]
+    }
+  } catch {
+    // plain string rule
+  }
+
+  if (Array.isArray(parentAnswer)) {
+    return parentAnswer.some((val) => expectedValues.includes(String(val)))
+  }
+  return expectedValues.includes(String(parentAnswer))
 }
 
 export function validateTemplateForm({ codeTemplate, name }) {
@@ -171,7 +167,7 @@ export function validateTemplateForm({ codeTemplate, name }) {
 
 export function validateSectionForm({ title }) {
   const errors = {}
-  if (!String(title ?? '').trim()) errors.title = 'Vui lòng nhập tiêu đề phần.'
+  if (!String(title ?? '').trim()) errors.title = 'Vui lòng nhập tiêu đề nội dung.'
   return { valid: Object.keys(errors).length === 0, errors }
 }
 
