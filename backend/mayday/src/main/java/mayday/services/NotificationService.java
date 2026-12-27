@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -104,6 +105,51 @@ public class NotificationService {
 
         entityManager.refresh(notification);
         return ApiResponse.ok(toResponse(notification));
+    }
+
+    @Transactional
+    public ApiResponse<Map<String, Object>> deleteNotification(Long maNguoi, Long maThongBao) {
+        Long maTaiKhoan = taiKhoanRepository.findActiveAccountIdByPersonId(maNguoi)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED,
+                        "Không tìm thấy tài khoản đang hoạt động."
+                ));
+
+        ThongBao notification = thongBaoRepository.findById(maThongBao)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        ApiResponseEnum.NOT_FOUND,
+                        "Không tìm thấy thông báo."
+                ));
+
+        if (!notification.getMaTaiKhoan().equals(maTaiKhoan)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED,
+                    "Bạn không có quyền xóa thông báo này."
+            );
+        }
+        if (notification.getThoiDiemXoa() != null) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    ApiResponseEnum.NOT_FOUND,
+                    "Không tìm thấy thông báo."
+            );
+        }
+
+        Boolean deleted = jdbcTemplate.queryForObject("""
+                SELECT public.fn_xoa_thong_bao(?::bigint, ?::bigint)
+                """, Boolean.class, maThongBao, maTaiKhoan);
+        if (!Boolean.TRUE.equals(deleted)) {
+            throw new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    ApiResponseEnum.NOT_FOUND,
+                    "Không tìm thấy thông báo."
+            );
+        }
+
+        return ApiResponse.ok(Map.of());
     }
 
     private NotificationItemResponse toResponse(ThongBao notification) {

@@ -109,4 +109,39 @@ class NotificationServiceTest {
 
         assertThrows(ApiException.class, () -> notificationService.markAsRead(101L, 17L));
     }
+
+    @Test
+    void softDeletesOwnedNotification() {
+        ThongBao notification = new ThongBao();
+        notification.setMaThongBao(17L);
+        notification.setMaTaiKhoan(42L);
+        notification.setMaLoaiThongBao("DON_THUOC");
+        notification.setTieuDe("Đơn thuốc mới");
+
+        when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
+        when(thongBaoRepository.findById(17L)).thenReturn(Optional.of(notification));
+        when(jdbcTemplate.queryForObject(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(Boolean.class),
+                org.mockito.ArgumentMatchers.eq(17L),
+                org.mockito.ArgumentMatchers.eq(42L)
+        )).thenReturn(true);
+
+        var response = notificationService.deleteNotification(101L, 17L);
+
+        assertEquals("1000", response.getCode());
+        assertEquals(true, response.getData().isEmpty());
+    }
+
+    @Test
+    void rejectsDeletingAnotherUsersNotification() {
+        ThongBao notification = new ThongBao();
+        notification.setMaThongBao(17L);
+        notification.setMaTaiKhoan(99L);
+
+        when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
+        when(thongBaoRepository.findById(17L)).thenReturn(Optional.of(notification));
+
+        assertThrows(ApiException.class, () -> notificationService.deleteNotification(101L, 17L));
+    }
 }
