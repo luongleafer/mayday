@@ -3,12 +3,12 @@ package mayday.exceptions;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import lombok.extern.slf4j.Slf4j;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.exceptions.api.ApiException;
 import mayday.utils.PersistenceUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +18,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -26,10 +27,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * Chuyen loi nghiep vu, validation va rang buoc database thanh response JSON thong nhat.
  */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiResponse<Void>> handleApiException(ApiException exception) {
@@ -115,9 +115,14 @@ public class GlobalExceptionHandler {
                 .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
     }
 
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<ApiResponse<Void>> handleDataAccessExeption(DataAccessException exception) {
+        return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiResponse<Void>> handleUnexpectedException(Exception exception) {
-        LOGGER.error("Unhandled exception", exception);
+        log.error("Unhandled exception", exception);
         return ResponseEntity.internalServerError()
                 .body(ApiResponseEnum.EXCEPTION.getResponse());
     }
