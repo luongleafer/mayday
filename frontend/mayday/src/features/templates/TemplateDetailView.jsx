@@ -4,9 +4,11 @@ import { Modal } from '../../shared/ui/Modal.jsx'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
 import {
   FILLED_BY_LABELS,
+  formatDisplayCondition,
   isTemplateActive,
   QUESTION_TYPE_LABELS,
   shouldShowQuestion,
+  templateStatusLabel,
   validateQuestionForm,
   validateSectionForm,
   validateTemplateForm,
@@ -21,7 +23,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   const [banner, setBanner] = useState(null)
 
   const [editTmplOpen, setEditTmplOpen] = useState(false)
-  const [tmplForm, setTmplForm] = useState({ codeTemplate: '', name: '', description: '', version: '1.0', isActive: '1' })
+  const [tmplForm, setTmplForm] = useState({ codeTemplate: '', name: '', description: '', version: '1', isActive: 'NHAP' })
   const [tmplInitialForm, setTmplInitialForm] = useState(null)
   const [tmplErrors, setTmplErrors] = useState({})
 
@@ -103,8 +105,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       codeTemplate: template.code_template || templateId,
       name: template.name || '',
       description: template.description || '',
-      version: template.version || '1.0',
-      isActive: isTemplateActive(template) ? '1' : '0',
+      version: String(template.version || '1'),
+      isActive: template.is_active || 'NHAP',
     }
     setTmplForm(initial)
     setTmplInitialForm(initial)
@@ -124,7 +126,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     setBusy(true)
     try {
       await templatesApi.update(
-        template.code_template || templateId,
+        template.id ?? templateId,
         {
           name: tmplForm.name,
           description: tmplForm.description,
@@ -148,10 +150,11 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   }
 
   function openSectionModal(mode, section = null) {
+    const isReq = section?.is_required === true || section?.is_required === '1' || section?.is_required === 1
     const initial = {
       title: section?.title || '',
       order: String(section?.order ?? sections.length + 1),
-      isRequired: String(section?.is_required ?? '0'),
+      isRequired: isReq ? '1' : '0',
       filledBy: section?.filled_by || 'patient',
     }
     setSectionForm(initial)
@@ -172,7 +175,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     try {
       if (sectionModal.mode === 'create') {
         const created = await templatesApi.createSection(
-          template.code_template || templateId,
+          template.id ?? templateId,
           sectionForm,
           { accessToken: session.accessToken },
         )
@@ -200,15 +203,18 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
   }
 
   function openQuestionModal(mode, question = null) {
+    const isReq = question?.is_required === true || question?.is_required === '1' || question?.is_required === 1
     const initial = {
-      questionId: question?.question_id || '',
+      questionId: question?.question_code || (question?.question_id !== undefined ? String(question.question_id) : ''),
       questionText: question?.question_text || '',
       typeQuestion: question?.type_question || 'text',
       placeholder: question?.placeholder || '',
       order: String(question?.order ?? activeQuestions.length + 1),
-      isRequired: String(question?.is_required ?? '0'),
-      parentQuestionId: question?.parent_question_id || '',
-      showIfAnswer: question?.show_if_answer || '',
+      isRequired: isReq ? '1' : '0',
+      parentQuestionId: question?.parent_question_id !== undefined && question?.parent_question_id !== null
+        ? String(question.parent_question_id)
+        : '',
+      showIfAnswer: formatDisplayCondition(question?.show_if_answer),
       helpText: question?.help_text || '',
       allowImage: String(question?.allow_image ?? '0'),
       options: Array.isArray(question?.options)
@@ -348,10 +354,10 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
           <div className="tmpl-summary-bar">
             <span>
-              <strong>{template.code_template}</strong> &nbsp;•&nbsp; Phiên bản {template.version || '1.0'}
+              <strong>{template.code_template}</strong> &nbsp;•&nbsp; Phiên bản {template.version || '1'}
             </span>
             <span className={`tmpl-pill ${isTemplateActive(template) ? 'tmpl-pill-ok' : 'tmpl-pill-muted'}`}>
-              {isTemplateActive(template) ? 'Đang dùng' : 'Ngừng dùng'}
+              {templateStatusLabel(template)}
             </span>
           </div>
 
@@ -446,14 +452,14 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                               {String(q.order ?? idx + 1).padStart(2, '0')} {q.question_text}
                             </strong>
                             <span className="tmpl-question-meta">
-                              {q.question_id}
+                              {q.question_code || q.question_id}
                               {Array.isArray(q.options) && q.options.length > 0
                                 ? ` • ${q.options.map((o) => o.option_text).join(' · ')}`
                                 : ''}
                             </span>
                             {q.parent_question_id && (
                               <span className="tmpl-branch-tag">
-                                Hiện khi {q.parent_question_id} = {q.show_if_answer || 'được trả lời'}
+                                Hiện khi #{q.parent_question_id} = {formatDisplayCondition(q.show_if_answer) || 'được trả lời'}
                               </span>
                             )}
                           </div>
@@ -532,7 +538,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 <span>Phiên bản</span>
                 <input
                   className="tmpl-input"
-                  type="text"
+                  type="number"
+                  min="1"
                   value={tmplForm.version}
                   onChange={(e) => setTmplForm((v) => ({ ...v, version: e.target.value }))}
                 />
@@ -544,8 +551,9 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   value={tmplForm.isActive}
                   onChange={(e) => setTmplForm((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="1">Đang dùng</option>
-                  <option value="0">Ngừng dùng</option>
+                  <option value="NHAP">Bản nháp</option>
+                  <option value="DANG_DUNG">Đang dùng</option>
+                  <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
               </label>
             </div>
@@ -603,7 +611,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 >
                   <option value="patient">Bệnh nhân</option>
                   <option value="doctor">Bác sĩ</option>
-                  <option value="patdoc">Bệnh nhân &amp; Bác sĩ</option>
+                  <option value="docpat">Bệnh nhân &amp; Bác sĩ</option>
                 </select>
               </label>
             </div>
@@ -662,6 +670,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 >
                   <option value="text">Văn bản (text)</option>
                   <option value="number">Số (number)</option>
+                  <option value="date">Ngày tháng (date)</option>
+                  <option value="yesno">Có / Không (yesno)</option>
                   <option value="radio">Chọn một (radio)</option>
                   <option value="checkbox">Chọn nhiều (checkbox)</option>
                 </select>
@@ -712,10 +722,10 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 >
                   <option value="">-- Không phụ thuộc --</option>
                   {allQuestions
-                    .filter((q) => q.question_id !== questionForm.questionId)
+                    .filter((q) => String(q.question_id) !== String(questionModal?.question?.question_id ?? ''))
                     .map((q) => (
-                      <option key={q.question_id} value={q.question_id}>
-                        {q.question_id} — {q.question_text}
+                      <option key={q.question_id} value={String(q.question_id)}>
+                        {q.question_code || q.question_id} — {q.question_text}
                       </option>
                     ))}
                 </select>
@@ -882,10 +892,26 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                             )
                           })}
                         </div>
+                      ) : q.type_question === 'yesno' ? (
+                        <div className="tmpl-preview-opts">
+                          {['YES', 'NO'].map((val) => (
+                            <label key={val} className="tmpl-check-row">
+                              <input
+                                type="radio"
+                                name={`prev-${q.question_id}`}
+                                checked={previewAnswers[q.question_id] === val}
+                                onChange={() =>
+                                  setPreviewAnswers((prev) => ({ ...prev, [q.question_id]: val }))
+                                }
+                              />
+                              <span>{val === 'YES' ? 'Có' : 'Không'}</span>
+                            </label>
+                          ))}
+                        </div>
                       ) : (
                         <input
                           className="tmpl-input"
-                          type={q.type_question === 'number' ? 'number' : 'text'}
+                          type={q.type_question === 'number' ? 'number' : q.type_question === 'date' ? 'date' : 'text'}
                           placeholder={q.placeholder || 'Nhập câu trả lời...'}
                           value={previewAnswers[q.question_id] || ''}
                           onChange={(e) =>

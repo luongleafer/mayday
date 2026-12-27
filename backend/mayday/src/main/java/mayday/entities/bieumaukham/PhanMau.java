@@ -6,6 +6,8 @@ import lombok.Setter;
 import mayday.dto.requests.CreateSectionRequest;
 import org.hibernate.annotations.ColumnDefault;
 
+import java.util.List;
+
 /**
  * Map đến bảng `phanmau`, biểu diễn các phần (sections) của một mẫu khám (template)
  */
@@ -58,6 +60,10 @@ public class PhanMau {
         batBuoc = data.isRequired();
         nguoiTraLoi = NguoiTraLoiType.fromString(data.filledBy());
     }
+
+    @OneToMany(mappedBy = "phanMau", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("thuTu ASC")
+    private List<CauHoi> questions;
 
     public PhanMau() {
 

@@ -1,4 +1,5 @@
 import { apiRequest } from '../../../shared/api/http.js'
+import { parseDisplayCondition } from '../model/templates.js'
 
 function buildQuery(paramsObj) {
   const params = new URLSearchParams()
@@ -15,10 +16,24 @@ function clean(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+function toBool(value, fallback = false) {
+  if (value === undefined || value === null || value === '') return fallback
+  if (typeof value === 'boolean') return value
+  const str = String(value).trim().toLowerCase()
+  return str === '1' || str === 'true'
+}
+
+function toIntOrUndefined(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return undefined
+  const num = Number(value)
+  return Number.isInteger(num) && num > 0 ? num : undefined
+}
+
 export const templatesApi = {
-  // tmpl02: GET /api/v1/templates/all
+  // tmpl02: GET /api/v1/templates/all (backend uses 0-indexed page)
   listAll({ page = 1, limit = 20, isActive } = {}, options = {}) {
-    const query = buildQuery({ page, limit, is_active: isActive })
+    const zeroBasedPage = Math.max(0, Number(page || 1) - 1)
+    const query = buildQuery({ page: zeroBasedPage, limit, is_active: isActive })
     return apiRequest(`/v1/templates/all${query}`, {
       ...options,
       method: 'GET',
@@ -27,7 +42,8 @@ export const templatesApi = {
   },
 
   // tmpl01: POST /api/v1/templates
-  create({ codeTemplate, name, description, version = '1.0', isActive = '1' } = {}, options = {}) {
+  create({ codeTemplate, name, description, version = '1', isActive = 'NHAP' } = {}, options = {}) {
+    const parsedVersion = parseInt(String(version ?? '1'), 10)
     return apiRequest('/v1/templates', {
       ...options,
       method: 'POST',
@@ -36,8 +52,8 @@ export const templatesApi = {
         code_template: clean(codeTemplate),
         name: clean(name),
         description: clean(description),
-        version: clean(version) || '1.0',
-        is_active: String(isActive ?? '1'),
+        version: String(Number.isFinite(parsedVersion) && parsedVersion > 0 ? parsedVersion : 1),
+        is_active: clean(isActive) || 'NHAP',
       },
     })
   },
@@ -56,8 +72,9 @@ export const templatesApi = {
     const body = {}
     if (name !== undefined) body.name = clean(name)
     if (description !== undefined) body.description = clean(description)
-    if (version !== undefined) body.version = clean(version)
-    if (isActive !== undefined) body.is_active = String(isActive)
+    const parsedVersion = toIntOrUndefined(version)
+    if (parsedVersion !== undefined) body.version = parsedVersion
+    if (isActive !== undefined && clean(isActive) !== '') body.is_active = clean(isActive)
     return apiRequest(`/v1/templates/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
@@ -76,15 +93,15 @@ export const templatesApi = {
   },
 
   // sec01: POST /api/v1/templates/:template_id/sections
-  createSection(templateId, { title, order, isRequired = '0', filledBy = 'patient' } = {}, options = {}) {
+  createSection(templateId, { title, order, isRequired = false, filledBy = 'patient' } = {}, options = {}) {
     return apiRequest(`/v1/templates/${encodeURIComponent(templateId)}/sections`, {
       ...options,
       method: 'POST',
       successCodes: ['1000', '1001'],
       body: {
         title: clean(title),
-        order: String(order ?? '1'),
-        is_required: String(isRequired ?? '0'),
+        order: toIntOrUndefined(order) ?? 1,
+        is_required: toBool(isRequired, false),
         filled_by: clean(filledBy) || 'patient',
       },
     })
@@ -94,9 +111,10 @@ export const templatesApi = {
   updateSection(id, { title, order, isRequired, filledBy } = {}, options = {}) {
     const body = {}
     if (title !== undefined) body.title = clean(title)
-    if (order !== undefined) body.order = String(order)
-    if (isRequired !== undefined) body.is_required = String(isRequired)
-    if (filledBy !== undefined) body.filled_by = clean(filledBy)
+    const parsedOrder = toIntOrUndefined(order)
+    if (parsedOrder !== undefined) body.order = parsedOrder
+    if (isRequired !== undefined) body.is_required = toBool(isRequired, false)
+    if (filledBy !== undefined && clean(filledBy) !== '') body.filled_by = clean(filledBy)
     return apiRequest(`/v1/templates/sections/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
@@ -120,20 +138,20 @@ export const templatesApi = {
       question_id: clean(payload.questionId ?? payload.question_id),
       question_text: clean(payload.questionText ?? payload.question_text),
       type_question: clean(payload.typeQuestion ?? payload.type_question) || 'text',
-      placeholder: clean(payload.placeholder),
-      order: String(payload.order ?? '1'),
-      is_required: String(payload.isRequired ?? payload.is_required ?? '0'),
-      parent_question_id: clean(payload.parentQuestionId ?? payload.parent_question_id) || undefined,
-      show_if_answer: clean(payload.showIfAnswer ?? payload.show_if_answer) || undefined,
+      placeholder: clean(payload.placeholder) || undefined,
+      order: toIntOrUndefined(payload.order) ?? 1,
+      is_required: toBool(payload.isRequired ?? payload.is_required, false),
+      parent_question_id: toIntOrUndefined(payload.parentQuestionId ?? payload.parent_question_id),
+      show_if_answer: parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer),
       help_text: clean(payload.helpText ?? payload.help_text) || undefined,
-      allow_image: String(payload.allowImage ?? payload.allow_image ?? '0'),
+      allow_image: toBool(payload.allowImage ?? payload.allow_image, false),
     }
     if (Array.isArray(payload.options) && payload.options.length > 0) {
       body.options = payload.options.map((opt, idx) => ({
         option_text: clean(opt.optionText ?? opt.option_text),
-        option_value: clean(opt.optionValue ?? opt.option_value),
-        order: String(opt.order ?? idx + 1),
-        trigger_image_upload: String(opt.triggerImageUpload ?? opt.trigger_image_upload ?? '0'),
+        option_value: clean(opt.optionValue ?? opt.option_value) || clean(opt.optionText ?? opt.option_text),
+        order: toIntOrUndefined(opt.order) ?? idx + 1,
+        trigger_image_upload: toBool(opt.triggerImageUpload ?? opt.trigger_image_upload, false),
       }))
     }
     return apiRequest(`/v1/templates/sections/${encodeURIComponent(sectionId)}/questions`, {
@@ -150,20 +168,28 @@ export const templatesApi = {
     if (payload.questionText !== undefined || payload.question_text !== undefined) {
       body.question_text = clean(payload.questionText ?? payload.question_text)
     }
+    if (payload.typeQuestion !== undefined || payload.type_question !== undefined) {
+      body.type_question = clean(payload.typeQuestion ?? payload.type_question)
+    }
     if (payload.placeholder !== undefined) body.placeholder = clean(payload.placeholder)
-    if (payload.order !== undefined) body.order = String(payload.order)
+    const parsedOrder = toIntOrUndefined(payload.order)
+    if (parsedOrder !== undefined) body.order = parsedOrder
+    if (payload.isRequired !== undefined || payload.is_required !== undefined) {
+      body.is_required = toBool(payload.isRequired ?? payload.is_required, false)
+    }
+    const parsedParent = toIntOrUndefined(payload.parentQuestionId ?? payload.parent_question_id)
+    if (parsedParent !== undefined) body.parent_question_id = parsedParent
     if (payload.showIfAnswer !== undefined || payload.show_if_answer !== undefined) {
-      body.show_if_answer = clean(payload.showIfAnswer ?? payload.show_if_answer)
+      const cond = parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer)
+      if (cond !== undefined) body.show_if_answer = cond
     }
     if (Array.isArray(payload.options)) {
-      body.options = payload.options.map((opt) => {
-        const entry = {
-          option_text: clean(opt.optionText ?? opt.option_text),
-          option_value: clean(opt.optionValue ?? opt.option_value),
-        }
-        if (opt.id) entry.id = String(opt.id)
-        return entry
-      })
+      body.options = payload.options.map((opt, idx) => ({
+        option_text: clean(opt.optionText ?? opt.option_text),
+        option_value: clean(opt.optionValue ?? opt.option_value) || clean(opt.optionText ?? opt.option_text),
+        order: toIntOrUndefined(opt.order) ?? idx + 1,
+        trigger_image_upload: toBool(opt.triggerImageUpload ?? opt.trigger_image_upload, false),
+      }))
     }
     return apiRequest(`/v1/templates/questions/${encodeURIComponent(id)}`, {
       ...options,
@@ -190,7 +216,7 @@ export function templateErrorMessage(err, fallback = 'Không thể thực hiện
   if (code === '4101' || /template not found/i.test(msg)) {
     return 'Không tìm thấy mẫu phiếu khám.'
   }
-  if (code === '4102' || /template code already exists/i.test(msg)) {
+  if (code === '4102' || code === '9996' || /template code already exists|user existed/i.test(msg)) {
     return 'Mã mẫu phiếu đã tồn tại trong hệ thống.'
   }
   if (code === '4103' || /section not found/i.test(msg)) {
@@ -199,10 +225,16 @@ export function templateErrorMessage(err, fallback = 'Không thể thực hiện
   if (code === '4104' || /question not found/i.test(msg)) {
     return 'Không tìm thấy câu hỏi.'
   }
-  if (code === '4105' || /template in use cannot be deleted/i.test(msg)) {
+  if (code === '4105' || /template in use cannot be deleted|being used by medical records/i.test(msg)) {
     return 'Mẫu phiếu đang được liên kết với bệnh án nên không thể xóa.'
   }
-  if (code === '3101' || err?.status === 403) {
+  if (code === '9992') {
+    return 'Không tìm thấy dữ liệu mẫu phiếu.'
+  }
+  if (code === '1004') {
+    return 'Giá trị tham số không hợp lệ.'
+  }
+  if (code === '3101' || code === '1009' || err?.status === 403) {
     return 'Bạn không có quyền quản lý mẫu phiếu khám.'
   }
   return msg || fallback

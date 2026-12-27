@@ -8,6 +8,7 @@ import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
 import mayday.dto.responses.TemplateDTO;
+import mayday.dto.responses.TemplateDetailResponse;
 import mayday.services.phieukhamdong.MauBieuService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
@@ -17,7 +18,7 @@ import java.util.List;
 
 @RestController
 @ResponseBody
-@RequestMapping("/api/templates")
+@RequestMapping({"/api/templates", "/api/v1/templates"})
 public class MauBieuController {
 
     private final MauBieuService mauBieuService;
@@ -37,13 +38,20 @@ public class MauBieuController {
     @GetMapping("/all")
     public ApiResponse<List<TemplateDTO>> getAllTemplates(
             @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "limit", defaultValue = "20") int limit
+            @RequestParam(name = "limit", defaultValue = "20") int limit,
+            @RequestParam(name = "is_active", required = false) String isActive
     ) {
         return ApiResponse.ok(
                 mauBieuService.getAllTemplates(
-                        PageRequest.of(page, limit)
+                        PageRequest.of(page, limit),
+                        isActive
                 )
         );
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<TemplateDetailResponse> getTemplateDetail(@PathVariable @Positive Long id) {
+        return ApiResponse.ok(mauBieuService.getTemplateDetail(id));
     }
 
     @PutMapping("/{id}")

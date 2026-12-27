@@ -6,6 +6,7 @@ import mayday.dto.requests.EditTemplateRequest;
 import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
 import mayday.dto.responses.TemplateDTO;
+import mayday.dto.responses.TemplateDetailResponse;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.exceptions.api.InvalidParameterValueException;
@@ -38,10 +39,28 @@ public class MauBieuService {
         this.danhMucLoaiMauRepository = danhMucLoaiMauRepository;
     }
 
-    public List<TemplateDTO> getAllTemplates(Pageable page) {
+    public List<TemplateDTO> getAllTemplates(Pageable page, String isActive) {
+        if (isActive != null && !isActive.isBlank()) {
+            TrangThaiMauType status;
+            try {
+                status = TrangThaiMauType.valueOf(isActive.trim());
+            } catch (IllegalArgumentException e) {
+                throw new InvalidParameterValueException();
+            }
+            return mauBieuRepository.findMauBieuByTrangThai(status, page)
+                    .get()
+                    .map(TemplateDTO::new).toList();
+        }
         return mauBieuRepository.findAll(page)
                 .get()
                 .map(TemplateDTO::new).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TemplateDetailResponse getTemplateDetail(Long id) {
+        MauBieu template = mauBieuRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("template", id));
+        return new TemplateDetailResponse(template);
     }
 
     @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
@@ -79,11 +98,11 @@ public class MauBieuService {
         ) {
             template.setMoTa(request.description().trim());
         }
-//        if (request.version() != null &&
-//                !request.version().equals(template.getPhienBan())
-//        ) {
-//            template.setPhienBan(request.version());
-//        }
+        if (request.version() != null &&
+                !request.version().equals(template.getPhienBan())
+        ) {
+            template.setPhienBan(request.version());
+        }
         if (request.isActive() != null) {
             try {
                 template.setTrangThai(TrangThaiMauType.valueOf(request.isActive().trim()));

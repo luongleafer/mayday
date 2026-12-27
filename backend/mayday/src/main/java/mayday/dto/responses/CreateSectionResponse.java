@@ -1,7 +1,10 @@
 package mayday.dto.responses;
 
 import mayday.entities.bieumaukham.PhanMau;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record CreateSectionResponse(
         Long sectionId,
         Long templateId,

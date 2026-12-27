@@ -97,5 +97,6 @@ public class MauBieu {
     }
 
     @OneToMany(mappedBy = "template")
+    @OrderBy("thuTu ASC")
     private List<PhanMau> sections;
 }

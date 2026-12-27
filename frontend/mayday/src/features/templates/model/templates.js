@@ -9,19 +9,83 @@ export function parseTemplatesRoute(pathname) {
 export const FILLED_BY_LABELS = {
   patient: 'Bệnh nhân',
   doctor: 'Bác sĩ',
-  patdoc: 'Bệnh nhân & Bác sĩ',
+  docpat: 'Bệnh nhân & Bác sĩ',
 }
 
 export const QUESTION_TYPE_LABELS = {
   text: 'Văn bản',
   number: 'Số',
+  date: 'Ngày tháng',
+  yesno: 'Có / Không',
   radio: 'Chọn một',
   checkbox: 'Chọn nhiều',
 }
 
+export const TEMPLATE_STATUS_LABELS = {
+  NHAP: 'Bản nháp',
+  DANG_DUNG: 'Đang dùng',
+  NGUNG_DUNG: 'Ngừng dùng',
+}
+
 export function isTemplateActive(tmpl) {
   const raw = tmpl?.is_active
-  return raw === '1' || raw === 1 || raw === true || raw === 'true'
+  return raw === 'DANG_DUNG' || raw === '1' || raw === 1 || raw === true || raw === 'true'
+}
+
+export function templateStatusLabel(tmpl) {
+  const raw = String(tmpl?.is_active ?? '').trim()
+  if (TEMPLATE_STATUS_LABELS[raw]) return TEMPLATE_STATUS_LABELS[raw]
+  return isTemplateActive(tmpl) ? 'Đang dùng' : 'Ngừng dùng'
+}
+
+export function formatDisplayCondition(rule) {
+  if (!rule) return ''
+  if (typeof rule === 'string') return rule.trim()
+  if (typeof rule === 'object') {
+    if (rule.gia_tri !== undefined && rule.gia_tri !== null && String(rule.gia_tri).trim() !== '') {
+      return String(rule.gia_tri)
+    }
+    if (Array.isArray(rule.thuoc_tap_gia_tri) && rule.thuoc_tap_gia_tri.length > 0) {
+      return rule.thuoc_tap_gia_tri.join(', ')
+    }
+    const min = rule.gia_tri_nho_nhat
+    const max = rule.gia_tri_lon_nhat
+    if (min !== undefined && min !== null && max !== undefined && max !== null) {
+      return `${min}–${max}`
+    }
+    if (min !== undefined && min !== null) return `>= ${min}`
+    if (max !== undefined && max !== null) return `<= ${max}`
+  }
+  return ''
+}
+
+export function parseDisplayCondition(input) {
+  if (input === undefined || input === null) return undefined
+  if (typeof input === 'object') return input
+  const raw = String(input).trim()
+  if (!raw) return undefined
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return { thuoc_tap_gia_tri: parsed.map((v) => String(v)) }
+    }
+    if (parsed && typeof parsed === 'object') {
+      if (
+        parsed.gia_tri !== undefined ||
+        parsed.thuoc_tap_gia_tri !== undefined ||
+        parsed.gia_tri_nho_nhat !== undefined ||
+        parsed.gia_tri_lon_nhat !== undefined
+      ) {
+        return parsed
+      }
+      if (parsed.equals !== undefined) return { gia_tri: String(parsed.equals) }
+      if (Array.isArray(parsed.in)) return { thuoc_tap_gia_tri: parsed.in.map((v) => String(v)) }
+      if (parsed.value !== undefined) return { gia_tri: String(parsed.value) }
+    }
+  } catch {
+    // plain string rule
+  }
+  return { gia_tri: raw }
 }
 
 export function shouldShowQuestion(question, answersByQuestionId = {}) {
@@ -31,16 +95,43 @@ export function shouldShowQuestion(question, answersByQuestionId = {}) {
   const parentAnswer = answersByQuestionId[parentId]
   if (parentAnswer === undefined || parentAnswer === null || parentAnswer === '') return false
 
-  const rawRule = String(question?.show_if_answer ?? '').trim()
-  if (!rawRule) return true
+  const rawRule = question?.show_if_answer
+  if (!rawRule || (typeof rawRule === 'string' && !rawRule.trim())) return true
 
-  let expectedValues = [rawRule]
+  if (typeof rawRule === 'object') {
+    const min = rawRule.gia_tri_nho_nhat
+    const max = rawRule.gia_tri_lon_nhat
+    if (min !== undefined || max !== undefined) {
+      const num = Number(parentAnswer)
+      if (!Number.isFinite(num)) return false
+      if (min !== undefined && min !== null && num < Number(min)) return false
+      if (max !== undefined && max !== null && num > Number(max)) return false
+      return true
+    }
+    let expectedValues = []
+    if (rawRule.gia_tri !== undefined && rawRule.gia_tri !== null) {
+      expectedValues = [String(rawRule.gia_tri)]
+    } else if (Array.isArray(rawRule.thuoc_tap_gia_tri)) {
+      expectedValues = rawRule.thuoc_tap_gia_tri.map((v) => String(v))
+    } else {
+      return true
+    }
+    if (Array.isArray(parentAnswer)) {
+      return parentAnswer.some((val) => expectedValues.includes(String(val)))
+    }
+    return expectedValues.includes(String(parentAnswer))
+  }
+
+  const trimmedRule = String(rawRule).trim()
+  let expectedValues = [trimmedRule]
   try {
-    const parsed = JSON.parse(rawRule)
+    const parsed = JSON.parse(trimmedRule)
     if (Array.isArray(parsed)) {
       expectedValues = parsed.map((v) => String(v))
     } else if (parsed && typeof parsed === 'object') {
-      if (parsed.equals !== undefined) expectedValues = [String(parsed.equals)]
+      if (parsed.gia_tri !== undefined) expectedValues = [String(parsed.gia_tri)]
+      else if (Array.isArray(parsed.thuoc_tap_gia_tri)) expectedValues = parsed.thuoc_tap_gia_tri.map((v) => String(v))
+      else if (parsed.equals !== undefined) expectedValues = [String(parsed.equals)]
       else if (Array.isArray(parsed.in)) expectedValues = parsed.in.map((v) => String(v))
       else if (parsed.value !== undefined) expectedValues = [String(parsed.value)]
     } else if (parsed !== undefined && parsed !== null) {

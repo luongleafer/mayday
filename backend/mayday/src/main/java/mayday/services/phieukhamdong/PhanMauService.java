@@ -56,8 +56,12 @@ public class PhanMauService {
         if (data.isRequired() != null && !data.isRequired().equals(oldSection.getBatBuoc())) {
             oldSection.setBatBuoc(data.isRequired());
         }
-        if (data.filledBy() != null) {
-            oldSection.setNguoiTraLoi(NguoiTraLoiType.valueOf(data.filledBy()));
+        if (data.filledBy() != null && !data.filledBy().isBlank()) {
+            try {
+                oldSection.setNguoiTraLoi(NguoiTraLoiType.fromString(data.filledBy().trim()));
+            } catch (IllegalArgumentException e) {
+                throw new InvalidParameterValueException();
+            }
         }
         var updatedSection = phanMauRepository.save(oldSection);
         return new CreateSectionResponse(updatedSection);

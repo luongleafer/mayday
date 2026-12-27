@@ -73,6 +73,7 @@ public class CauHoi {
     DisplayCondition dieuKienHienThi;
 
     @Setter
-    @OneToMany(mappedBy = "cauHoi", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "cauHoi", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("thuTu ASC")
     List<LuaChon> danhSachLuaChon;
 }
