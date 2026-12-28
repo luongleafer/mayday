@@ -17,7 +17,7 @@ public class Answer {
     @JsonProperty("question_id")
     private String questionId;
 
-    @JsonProperty("answer_value")
+    @JsonProperty("answer_text")
     private Object answerValue;
 
     public void update(Answer newAnswer) {

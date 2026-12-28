@@ -12,9 +12,33 @@ export function scorePayload({ date, iss, hss }, medicalRecordId) {
   return { medical_record_id: String(medicalRecordId), score_date: date, iss7: String(iss), hss7: String(hss) }
 }
 
+export function addDays(isoDate, days) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate ?? '')) return ''
+  const parsed = new Date(isoDate + 'T00:00:00Z')
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== isoDate) return ''
+  return new Date(parsed.getTime() + days * 86400000).toISOString().slice(0, 10)
+}
+
+export function cyclePayload({ startDate }) {
+  const parsedDate = new Date(startDate + 'T00:00:00Z')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== startDate) {
+    throw new Error('Chọn ngày bắt đầu đợt chấm điểm hợp lệ.')
+  }
+  return { start_date: startDate }
+}
+
+export function cycleStatusLabel(status) {
+  return ({
+    DANG_THEO_DOI: 'Đang theo dõi',
+    HOAN_THANH: 'Đã hoàn thành',
+    DA_HUY: 'Đã hủy',
+  })[status] || status || 'Đang theo dõi'
+}
+
 export function uas7Route(pathname) {
   if (pathname === '/uas7' || pathname === '/uas7/') return { page: 'home' }
   if (pathname === '/uas7/new') return { page: 'create' }
+  if (pathname === '/uas7/cycles/new') return { page: 'create-cycle' }
   const match = pathname.match(/^\/uas7\/patient\/([1-9]\d*)\/?$/)
   return match ? { page: 'history', patientId: match[1] } : null
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
+import { InlineNotice } from '../../shared/ui/InlineNotice.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { getRouteState, navigate } from '../../app/navigation.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
@@ -11,12 +12,15 @@ import {
   canDeleteRecord,
   canEditAnswers,
   formatDateTime,
+  formatQuestionLabel,
   formatRecordCode,
   formatTimeAndDate,
   getTemplateDisplayName,
+  groupAnswersByVersionPrefix,
   isPatientOnly,
   normalizeAnswersResponse,
 } from './model/medicalRecords.js'
+import { QUESTION_DESCRIPTIONS } from './model/questionDescriptions.js'
 
 export function MedicalRecordDetailView({
   session,
@@ -24,6 +28,7 @@ export function MedicalRecordDetailView({
   scope,
   onExpired,
   api = medicalRecordsApi,
+  questionDescriptions = QUESTION_DESCRIPTIONS,
 }) {
   const patientSelf = scope === 'patient' || isPatientOnly(session)
   const initialFlash = getRouteState()?.flash || null
@@ -58,7 +63,7 @@ export function MedicalRecordDetailView({
           status: 'success',
           record,
           summary,
-          answers: normalizeAnswersResponse(rawAnswers),
+          answers: normalizeAnswersResponse(rawAnswers, questionDescriptions),
           error: null,
         })
       })
@@ -75,7 +80,7 @@ export function MedicalRecordDetailView({
       active = false
       controller.abort()
     }
-  }, [recordId, version, session.accessToken, onExpired, api])
+  }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions])
 
   const recordCode = formatRecordCode(recordId)
   const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
@@ -232,6 +237,8 @@ export function MedicalRecordDetailView({
 
   const instructionsText = record?.instructions || answers?.rawInstructions || ''
   const answerItems = answers?.items ?? []
+  const answerGroups = groupAnswersByVersionPrefix(answerItems)
+  const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
   const isCompleted = status === 'completed'
   const showAccept = canAcceptRecord(session, status)
   const showEditAnswers = canEditAnswers(session, status)
@@ -241,7 +248,7 @@ export function MedicalRecordDetailView({
   const doctorName = record?.assigned_doctor_name
     || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
 
-  let examStatusCopy = 'Hồ sơ đang chờ tiếp nhận. Chưa có bác sĩ phụ trách.'
+  let examStatusCopy = 'Chưa có mô tả cho trạng thái hồ sơ này.'
   if (staleAccept) {
     examStatusCopy = 'Dữ liệu trên màn hình là bản đã tải trước đó. Tải lại để xem trạng thái mới nhất.'
   } else if (status === 'in_progress') {
@@ -254,6 +261,8 @@ export function MedicalRecordDetailView({
       : 'Bệnh án đã chốt. Phiếu trả lời chỉ đọc.'
   } else if (status === 'draft') {
     examStatusCopy = 'Hồ sơ đang ở trạng thái bản nháp.'
+  } else if (status === 'pending') {
+    examStatusCopy = 'Hồ sơ đang chờ bác sĩ tiếp nhận.'
   }
 
   return (
@@ -288,6 +297,11 @@ export function MedicalRecordDetailView({
       )}
 
       <RecordHeaderCard record={record} summary={summary} />
+      <InlineNotice title={staleAccept ? 'Trạng thái hồ sơ đã thay đổi' : 'Trạng thái khám'}
+        tone={staleAccept ? 'warning' : isCompleted ? 'success' : 'info'}
+        details={staleAccept ? 'Tải lại hồ sơ trước khi tiếp tục thao tác để nhận thông tin mới nhất từ hệ thống.' : undefined}>
+        {status === 'cancelled' ? 'Bệnh án đã hủy. Kiểm tra trạng thái hồ sơ trước khi thực hiện các thao tác tiếp theo.' : examStatusCopy}
+      </InlineNotice>
 
       <div className="mr-action-bar">
         <RouteLink className="button button-secondary" to={listPath}>
@@ -296,6 +310,12 @@ export function MedicalRecordDetailView({
         <RouteLink className="button button-secondary" to={historyPath}>
           Xem lịch sử
         </RouteLink>
+
+        {canAccess(session, 'uas7:view') && record?.patient_id && (
+          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}`}>
+            Theo dõi UAS7
+          </RouteLink>
+        )}
 
         {showEditAnswers && (
           <RouteLink className="button button-secondary" to={answersPath}>
@@ -379,7 +399,6 @@ export function MedicalRecordDetailView({
             <p className="mr-info-strong">
               Mẫu phiếu: {getTemplateDisplayName(record?.template_id)}
             </p>
-            <p className="mr-muted">{examStatusCopy}</p>
           </section>
 
           <section className="mr-card">
@@ -440,11 +459,34 @@ export function MedicalRecordDetailView({
                 </RouteLink>
               )}
             </div>
+          ) : hasPrefixedGroups ? (
+            <div className="mr-answer-groups">
+              {answerGroups.map((group) => (
+                <section key={group.key} className="mr-answer-group">
+                  <header className="mr-answer-group-header">
+                    <h4>{group.title}</h4>
+                    <span className="mr-answer-group-count">{group.items.length} mục</span>
+                  </header>
+                  <div className="mr-readonly-answers">
+                    {group.items.map((item, idx) => (
+                      <div key={item.key} className="mr-readonly-answer-row">
+                        <span className="mr-answer-q">
+                          {idx + 1}. {formatQuestionLabel(item.question_id, item.question_text, questionDescriptions)}
+                        </span>
+                        <div className="mr-answer-box">{item.answer_text || '—'}</div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : (
             <div className="mr-readonly-answers">
               {answerItems.map((item, idx) => (
                 <div key={item.key} className="mr-readonly-answer-row">
-                  <span className="mr-answer-q">{idx + 1}. {item.question_text}</span>
+                  <span className="mr-answer-q">
+                    {idx + 1}. {formatQuestionLabel(item.question_id, item.question_text, questionDescriptions)}
+                  </span>
                   <div className="mr-answer-box">{item.answer_text || '—'}</div>
                 </div>
               ))}

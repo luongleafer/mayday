@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
+import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
+import { InlineNotice } from '../../shared/ui/InlineNotice.jsx'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import {
   buildTemplateQuestionMap,
   canEditAnswers,
+  formatQuestionLabel,
   formatRecordCode,
   getStatusMeta,
   getTemplateDisplayName,
+  groupAnswersByVersionPrefix,
   isPatientOnly,
   normalizeAnswersResponse,
+  sortAnswersByVersionPrefix,
 } from './model/medicalRecords.js'
+import { QUESTION_DESCRIPTIONS } from './model/questionDescriptions.js'
 
 export function MedicalRecordAnswersView({
   session,
@@ -17,6 +23,7 @@ export function MedicalRecordAnswersView({
   scope,
   onExpired,
   api = medicalRecordsApi,
+  questionDescriptions = QUESTION_DESCRIPTIONS,
 }) {
   const patientSelf = scope === 'patient' || isPatientOnly(session)
   const [version, setVersion] = useState(0)
@@ -28,6 +35,7 @@ export function MedicalRecordAnswersView({
     error: null,
   })
   const [draftValues, setDraftValues] = useState({})
+  const [initialDraftValues, setInitialDraftValues] = useState({})
   const [fillingEmpty, setFillingEmpty] = useState(false)
   const [newQuestionId, setNewQuestionId] = useState('')
   const [newAnswerText, setNewAnswerText] = useState('')
@@ -42,11 +50,11 @@ export function MedicalRecordAnswersView({
     Promise.all([
       api.detail(recordId, { accessToken: session.accessToken, signal: controller.signal }),
       api.summary(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
-      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => []),
+      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }),
     ])
       .then(async ([record, summary, rawAnswers]) => {
         if (!active) return
-        const normalized = normalizeAnswersResponse(rawAnswers)
+        const normalized = normalizeAnswersResponse(rawAnswers, questionDescriptions)
 
         let templateMap = new Map()
         if (record?.template_id) {
@@ -55,7 +63,7 @@ export function MedicalRecordAnswersView({
               accessToken: session.accessToken,
               signal: controller.signal,
             })
-            templateMap = buildTemplateQuestionMap(tpl)
+            templateMap = buildTemplateQuestionMap(tpl, questionDescriptions)
           } catch {
             // Template detail endpoint is optional; continue with answers returned by medrec08.
           }
@@ -89,17 +97,20 @@ export function MedicalRecordAnswersView({
           })
         }
 
+        const sortedRows = sortAnswersByVersionPrefix(mergedRows)
+
         const initialDraft = {}
-        for (const row of mergedRows) {
+        for (const row of sortedRows) {
           initialDraft[row.question_id] = row.answer_text
         }
 
         setDraftValues(initialDraft)
+        setInitialDraftValues(initialDraft)
         setState({
           status: 'success',
           record,
           summary,
-          rows: mergedRows,
+          rows: sortedRows,
           hasSavedAnswers: normalized.items.length > 0,
           error: null,
         })
@@ -117,7 +128,7 @@ export function MedicalRecordAnswersView({
       active = false
       controller.abort()
     }
-  }, [recordId, version, session.accessToken, onExpired, api])
+  }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions])
 
   const recordCode = formatRecordCode(recordId)
   const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
@@ -134,12 +145,15 @@ export function MedicalRecordAnswersView({
     }
     const nextRow = {
       question_id: qid,
-      question_text: qid,
+      question_text: formatQuestionLabel(qid, '', questionDescriptions),
       question_option_id: null,
       options: [],
       answer_text: newAnswerText,
     }
-    setState((current) => ({ ...current, rows: [...current.rows, nextRow] }))
+    setState((current) => ({
+      ...current,
+      rows: sortAnswersByVersionPrefix([...current.rows, nextRow]),
+    }))
     setDraftValues((current) => ({ ...current, [qid]: newAnswerText }))
     setNewQuestionId('')
     setNewAnswerText('')
@@ -178,6 +192,7 @@ export function MedicalRecordAnswersView({
         tone: 'success',
         text: 'Đã lưu câu trả lời. Mỗi câu hỏi đang hiển thị một câu trả lời hiện tại.',
       })
+      setInitialDraftValues({ ...draftValues })
       setVersion((v) => v + 1)
     } catch (error) {
       if (error.status === 401) {
@@ -230,6 +245,8 @@ export function MedicalRecordAnswersView({
 
   const editable = !lockedByServer && canEditAnswers(session, status)
   const isCompleted = lockedByServer || status === 'completed'
+  const changed = JSON.stringify(draftValues) !== JSON.stringify(initialDraftValues)
+  const filled = rows.filter((row) => String(draftValues[row.question_id] ?? '').trim()).length
 
   let infoNotice = 'Phiếu trả lời đang ở chế độ chỉ đọc.'
   if (isCompleted) {
@@ -243,6 +260,54 @@ export function MedicalRecordAnswersView({
   }
 
   const showEmptyPrompt = !hasSavedAnswers && !fillingEmpty && rows.length === 0
+  const answerGroups = groupAnswersByVersionPrefix(rows)
+  const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
+
+  function renderAnswerField(row, index) {
+    return (
+      <div key={row.question_id} className="mr-answer-field">
+        <label htmlFor={`answer-${row.question_id}`}>
+          {index + 1}. {formatQuestionLabel(row.question_id, row.question_text, questionDescriptions)}
+        </label>
+        {editable ? (
+          row.options && row.options.length > 0 ? (
+            <select
+              id={`answer-${row.question_id}`}
+              className="text-input"
+              value={draftValues[row.question_id] ?? ''}
+              disabled={saving}
+              onChange={(event) =>
+                setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
+              }
+            >
+              <option value="">Chọn câu trả lời</option>
+              {row.options.map((opt) => (
+                <option key={opt.id ?? opt.option_value} value={opt.option_value}>
+                  {opt.option_text}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id={`answer-${row.question_id}`}
+              className="text-input"
+              type="text"
+              placeholder="Nhập câu trả lời…"
+              value={draftValues[row.question_id] ?? ''}
+              disabled={saving}
+              onChange={(event) =>
+                setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
+              }
+            />
+          )
+        ) : (
+          <div className="mr-answer-box">
+            {draftValues[row.question_id] || '—'}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="mr-page page-motion">
@@ -265,23 +330,19 @@ export function MedicalRecordAnswersView({
         </div>
       </header>
 
-      {banner ? (
-        <div className={`mr-banner mr-banner-${banner.tone || 'info'}`} role={banner.tone === 'error' ? 'alert' : 'status'}>
-          <span>{banner.text}</span>
-          <button
-            className="mr-banner-close"
-            type="button"
-            aria-label="Đóng thông báo"
-            onClick={() => setBanner(null)}
-          >
-            ×
-          </button>
+      <div className="entity-state-summary" aria-live="polite">
+        <div className="entity-state-row">
+          <EntityStatus tone={editable ? 'info' : 'neutral'}>{editable ? 'Có thể chỉnh sửa' : 'Chỉ đọc'}</EntityStatus>
+          <EntityStatus tone={saving ? 'info' : changed ? 'warning' : hasSavedAnswers ? 'success' : 'neutral'}>
+            {saving ? 'Đang lưu' : changed ? 'Có thay đổi chưa lưu' : hasSavedAnswers ? 'Đã lưu trên hệ thống' : 'Chưa có câu trả lời đã lưu'}
+          </EntityStatus>
         </div>
-      ) : (
-        <div className="mr-banner mr-banner-info">
-          {infoNotice}
-        </div>
-      )}
+        <small>{filled}/{rows.length} mục có câu trả lời</small>
+      </div>
+      <InlineNotice title={isCompleted ? 'Phiếu trả lời đã khóa' : 'Quyền cập nhật phiếu'}
+        tone={isCompleted ? 'warning' : 'info'}>{infoNotice}</InlineNotice>
+      {banner && <InlineNotice title={banner.tone === 'error' ? 'Chưa lưu được thay đổi' : 'Kết quả lưu phiếu'}
+        tone={banner.tone || 'info'} onDismiss={() => setBanner(null)}>{banner.text}</InlineNotice>}
 
       {showEmptyPrompt ? (
         <section className="mr-card mr-state-card">
@@ -308,51 +369,25 @@ export function MedicalRecordAnswersView({
             <h2>{getTemplateDisplayName(record?.template_id)}</h2>
 
             {rows.length > 0 ? (
-              <div className="mr-answers-list">
-                {rows.map((row, index) => (
-                  <div key={row.question_id} className="mr-answer-field">
-                    <label htmlFor={`answer-${row.question_id}`}>
-                      {index + 1}. {row.question_text}
-                    </label>
-                    {editable ? (
-                      row.options && row.options.length > 0 ? (
-                        <select
-                          id={`answer-${row.question_id}`}
-                          className="text-input"
-                          value={draftValues[row.question_id] ?? ''}
-                          disabled={saving}
-                          onChange={(event) =>
-                            setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
-                          }
-                        >
-                          <option value="">Chọn câu trả lời</option>
-                          {row.options.map((opt) => (
-                            <option key={opt.id ?? opt.option_value} value={opt.option_value}>
-                              {opt.option_text}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          id={`answer-${row.question_id}`}
-                          className="text-input"
-                          type="text"
-                          placeholder="Nhập câu trả lời…"
-                          value={draftValues[row.question_id] ?? ''}
-                          disabled={saving}
-                          onChange={(event) =>
-                            setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
-                          }
-                        />
-                      )
-                    ) : (
-                      <div className="mr-answer-box">
-                        {draftValues[row.question_id] || '—'}
+              hasPrefixedGroups ? (
+                <div className="mr-answer-groups">
+                  {answerGroups.map((group) => (
+                    <section key={group.key} className="mr-answer-group">
+                      <header className="mr-answer-group-header">
+                        <h3>{group.title}</h3>
+                        <span className="mr-answer-group-count">{group.items.length} mục</span>
+                      </header>
+                      <div className="mr-answers-list">
+                        {group.items.map((row, index) => renderAnswerField(row, index))}
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <div className="mr-answers-list">
+                  {rows.map((row, index) => renderAnswerField(row, index))}
+                </div>
+              )
             ) : (
               <p className="mr-muted">Chưa có câu hỏi nào trong phiếu. Bạn có thể thêm câu trả lời theo mã câu hỏi bên dưới.</p>
             )}
@@ -391,11 +426,18 @@ export function MedicalRecordAnswersView({
             <RouteLink className="button button-secondary" to={detailPath}>
               Về chi tiết
             </RouteLink>
-            {editable && (
-              <button className="button button-primary" type="submit" disabled={saving}>
-                {saving ? 'Đang lưu…' : 'Lưu câu trả lời'}
-              </button>
-            )}
+            {editable && (() => {
+              const isUnchanged = !changed
+              return (
+                <button
+                  className={`button ${isUnchanged ? 'button-secondary' : 'button-primary'}`}
+                  type="submit"
+                  disabled={saving || isUnchanged}
+                >
+                  {saving ? 'Đang lưu…' : 'Lưu câu trả lời'}
+                </button>
+              )
+            })()}
           </div>
         </form>
       )}

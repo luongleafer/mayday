@@ -5,9 +5,10 @@ import mayday.entities.hosobenhan.HoSoBenhAn;
 
 public record SetAcceptMedicalRecordsResponse(
         @JsonProperty("medical_record_id") Long maHoSo,
-        @JsonProperty("status") String trangThai
+        @JsonProperty("status") String trangThai,
+        @JsonProperty("assigned_doctor_id") Long maBacSi
 ) {
-    public SetAcceptMedicalRecordsResponse(HoSoBenhAn hoSoBenhAn) {
-        this(hoSoBenhAn.getMaHoSo(), hoSoBenhAn.getTrangThai());
+    public SetAcceptMedicalRecordsResponse(HoSoBenhAn hoSoBenhAn, Long maBacSi) {
+        this(hoSoBenhAn.getMaHoSo(), hoSoBenhAn.getTrangThai(), maBacSi);
     }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Modal } from '../../../shared/ui/Modal.jsx'
+import { WheelDateInput } from '../../../shared/ui/WheelDateInput.jsx'
 import { patientErrorMessage, patientsApi } from '../api/patients.js'
 import {
   buildCreatePatientPayload,
@@ -239,11 +240,10 @@ export function CreatePatientModal({
 
             <div className="field">
               <label htmlFor="patient-dob">Ngày sinh</label>
-              <input
+              <WheelDateInput
                 id="patient-dob"
-                className="text-input"
-                type="date"
                 value={values.dateOfBirth}
+                max={undefined}
                 disabled={busy}
                 onChange={(event) => updateField('dateOfBirth', event.target.value)}
               />
@@ -323,11 +323,10 @@ export function CreatePatientModal({
 
             <div className="field">
               <label htmlFor="patient-insurance-exp">Ngày hết hạn BHYT</label>
-              <input
+              <WheelDateInput
                 id="patient-insurance-exp"
-                className="text-input"
-                type="date"
                 value={values.insuranceExpireDate}
+                max={null}
                 disabled={busy}
                 onChange={(event) => updateField('insuranceExpireDate', event.target.value)}
               />

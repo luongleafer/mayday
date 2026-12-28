@@ -14,8 +14,8 @@
   margin: 0;
   color: var(--ink);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -.03em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.25;
 }
 
@@ -86,17 +86,33 @@
 
 .patients-table th,
 .patients-table td {
-  padding: 16px 24px;
+  padding: 10px 24px;
+  vertical-align: middle;
 }
 
 .patients-table th {
+  height: 44px;
   color: var(--muted);
-  background: #f8fafd;
+  background: var(--soft-blue);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  letter-spacing: .055em;
+  text-transform: none;
+}
+
+.patients-table th:last-child {
+  width: 100px;
+  text-align: right;
+}
+
+.patients-table td {
+  height: 64px;
+}
+
+.patients-actions-cell {
+  width: 100px;
+  white-space: nowrap;
 }
 
 .patients-table tbody tr {
@@ -128,23 +144,116 @@
 }
 
 .patients-actions-cell {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: center;
+  text-align: right;
 }
 
-.patients-row-action {
+.patients-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.patients-sort-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.patients-sort-control select {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 30px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}
+
+.patients-actions-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
-  background: none;
-  color: var(--primary);
-  font-weight: 600;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.patients-actions-trigger:hover,
+.patients-actions-trigger[aria-expanded="true"] {
+  color: var(--brand);
+  background: var(--icon-blue);
+}
+
+.patients-table tbody tr:has(.patients-actions-trigger[aria-expanded="true"]) {
+  background: var(--surface-hover);
+}
+
+.patients-actions-menu {
+  position: fixed;
+  z-index: 40;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgb(15 30 52 / 16%), 0 2px 6px rgb(15 30 52 / 6%);
+}
+
+.patients-actions-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.patients-actions-menu button:hover,
+.patients-actions-menu button:focus-visible {
+  background: var(--surface-hover);
+  color: var(--brand);
+}
+
+.patients-actions-menu .icon { width: 20px; height: 20px; flex: 0 0 20px; }
+.patient-detail-name { margin: 0 0 20px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.patient-detail-fields { display: grid; gap: 16px; margin: 0; }
+.patient-detail-fields > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+.patient-detail-fields dt { color: var(--muted); font-size: 13px; }
+.patient-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
+
+.patients-row-action {
+  min-height: 36px;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease-out);
 }
 
 .patients-row-action:hover {
+  background: var(--soft-blue);
   color: var(--brand);
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .patients-table-footer {
@@ -204,7 +313,7 @@
 .patients-empty-card h2 {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .patients-empty-card p {
@@ -290,4 +399,10 @@
   align-items: start;
   gap: 10px;
   margin-top: 20px;
+}
+
+@media (max-width: 700px) {
+  .patients-sort-control { flex-wrap: wrap; max-width: 100%; min-width: 0; }
+  .patients-sort-control select { min-width: 0; }
+  .patients-pagination-controls { flex-wrap: wrap; }
 }

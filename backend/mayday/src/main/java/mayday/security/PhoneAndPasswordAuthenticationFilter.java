@@ -25,15 +25,19 @@ public class PhoneAndPasswordAuthenticationFilter extends AbstractAuthentication
     private static final RequestMatcher DEFAULT_PATH_REQUEST_MATCHER = PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.POST, "/api/auth/login");
 
+    private final ObjectMapper objectMapper;
 
-    public PhoneAndPasswordAuthenticationFilter() {
+    public PhoneAndPasswordAuthenticationFilter(ObjectMapper objectMapper) {
         super(DEFAULT_PATH_REQUEST_MATCHER);
+        this.objectMapper = objectMapper;
     }
 
     public PhoneAndPasswordAuthenticationFilter(
+            ObjectMapper objectMapper,
             AuthenticationManager authenticationManager,
             AuthenticationSuccessHandler successHandler) {
         super(DEFAULT_PATH_REQUEST_MATCHER, authenticationManager);
+        this.objectMapper = objectMapper;
         this.setAuthenticationSuccessHandler(successHandler);
         this.setAuthenticationFailureHandler(new LoginFailureHandler());
 
@@ -47,9 +51,8 @@ public class PhoneAndPasswordAuthenticationFilter extends AbstractAuthentication
         if (!request.getMethod().equals("POST")) throw new AuthenticationServiceException("Method unsupported");
         try {
             var reader = request.getReader();
-            ObjectMapper objectMapper = new ObjectMapper();
             LoginRequestBody loginRequest = objectMapper.readValue(reader, LoginRequestBody.class);
-            if (loginRequest.getPhone() == null || loginRequest.getPassword() == null)
+            if (loginRequest.getPhone() == null || loginRequest.getPassword() == null || loginRequest.getPhone().isEmpty())
                 throw new MissingAuthParamException("");
             if (!TextUtils.validPhoneNumber(loginRequest.getPhone())) throw new InvalidAuthParamValueException("");
             UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.unauthenticated(

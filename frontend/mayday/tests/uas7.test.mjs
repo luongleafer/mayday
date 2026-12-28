@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { uas7Api } from '../src/features/uas7/api.js'
-import { scorePayload, uas7Route } from '../src/features/uas7/model.js'
+import { uas7Api, uas7Error } from '../src/features/uas7/api.js'
+import { addDays, cyclePayload, scorePayload, uas7Route } from '../src/features/uas7/model.js'
 import { canAccess } from '../src/app/permissions.js'
 import { loadDashboardStats } from '../src/features/dashboard/api.js'
 
@@ -54,5 +54,32 @@ test('dashboard uses patient pagination total and isolates partial errors withou
     assert.equal(data.rooms.status, 'error')
     assert.equal(data.doctors.status, 'unavailable')
     assert.equal(data.records.status, 'unavailable')
+  } finally { globalThis.fetch = original }
+})
+test('UAS7 cycles endpoints, validation, and /uas7/cycles/new route work as expected', async () => {
+  const original = globalThis.fetch
+  const captured = []
+  globalThis.fetch = async (url, options) => {
+    captured.push({ url, options })
+    return Response.json({
+      code: '1000',
+      data: options?.method === 'POST'
+        ? { cycle_id: '5', start_date: '2026-12-28', end_date: '2027-01-03', status: 'DANG_THEO_DOI' }
+        : [{ cycle_id: '5', start_date: '2026-12-28', end_date: '2027-01-03', status: 'DANG_THEO_DOI', valid_days: 0, total_score: 0 }],
+    }, { status: options?.method === 'POST' ? 201 : 200 })
+  }
+  try {
+    const payload = cyclePayload({ startDate: '2026-12-28' })
+    assert.deepEqual(payload, { start_date: '2026-12-28' })
+    assert.equal(addDays('2026-12-28', 6), '2027-01-03')
+    assert.throws(() => cyclePayload({ startDate: '2026-02-30' }))
+    assert.deepEqual(uas7Route('/uas7/cycles/new'), { page: 'create-cycle' })
+
+    const created = await uas7Api.createCycle(payload, { accessToken: 'fixture-token' })
+    const list = await uas7Api.cycles(undefined, { accessToken: 'fixture-token' })
+    assert.equal(created.end_date, '2027-01-03')
+    assert.equal(list.length, 1)
+    assert.deepEqual(captured.map(c => c.url), ['/api/v1/uas7-scores/cycles', '/api/v1/uas7-scores/cycles'])
+    assert.match(uas7Error({ code: '1010' }), /trùng thời gian/)
   } finally { globalThis.fetch = original }
 })

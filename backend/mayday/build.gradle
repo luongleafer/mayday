@@ -33,8 +33,39 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+configurations {
+    mockitoAgent
+}
+
+dependencies {
+    testImplementation(libs.mockito)
+    mockitoAgent(libs.mockito) {
+        transitive = false
+    }
+}
+
+abstract class MockitoAgentProvider implements CommandLineArgumentProvider {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getAgentJar()
+
+    @Override
+    Iterable<String> asArguments() {
+        return ["-javaagent:${agentJar.asPath}"]
+    }
+}
+
+tasks {
+    test {
+        jvmArgumentProviders.add(objects.newInstance(MockitoAgentProvider).tap {
+            agentJar.from(configurations.mockitoAgent)
+        })
+    }
 }

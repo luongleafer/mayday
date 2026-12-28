@@ -10,19 +10,54 @@ import {
 } from '../src/features/patients/model/patients.js'
 import { medicalRecordsApi, medicalRecordErrorMessage } from '../src/features/medical-records/api/medicalRecords.js'
 import {
+  buildTemplateQuestionMap,
   canAcceptRecord,
   canCompleteRecord,
   canDeleteRecord,
   canEditAnswers,
+  compareQuestionVersionPrefixes,
+  formatQuestionLabel,
   formatRecordCode,
+  groupAnswersByVersionPrefix,
   normalizeAnswersResponse,
   parseMedicalRecordRoute,
+  parseQuestionVersionPrefix,
+  sortAnswersByVersionPrefix,
 } from '../src/features/medical-records/model/medicalRecords.js'
+import {
+  QUESTION_DESCRIPTIONS,
+  getQuestionDescription,
+} from '../src/features/medical-records/model/questionDescriptions.js'
 import { sessionFromToken, getRoleLabel } from '../src/features/auth/session.js'
 
 const token = claims => 'header.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature'
 
 // Client contract checks against Slide 5 patient & medical-record controllers/DTOs; no live API writes.
+test('patient search sends accentless keywords, filters and both sort directions to the backend', async () => {
+  const original = globalThis.fetch
+  const captured = []
+  globalThis.fetch = async url => {
+    captured.push(new URL(url, 'http://localhost'))
+    return Response.json({ code: '1000', data: [], total_records: '0' })
+  }
+  try {
+    for (const sortBy of ['full_name', 'phone']) {
+      for (const sortDir of ['asc', 'desc']) {
+        await patientsApi.search({ keyword: '  nguyen van an  ', gender: 'Nam', minYear: 1980, maxYear: 2000, sortBy, sortDir, page: 2, limit: 2 })
+        const request = captured.at(-1)
+        assert.equal(request.pathname, '/api/v1/doctor/patients')
+        assert.deepEqual(Object.fromEntries(request.searchParams), {
+          keyword: 'nguyen van an', gender: 'Nam', min_year: '1980', max_year: '2000',
+          sort_by: sortBy, sort_dir: sortDir, page: '2', limit: '2',
+        })
+      }
+    }
+    await patientsApi.search({ sortBy: 'full_name' })
+    assert.equal(captured.at(-1).searchParams.has('keyword'), false)
+    assert.equal(captured.at(-1).searchParams.get('sort_dir'), 'asc')
+  } finally { globalThis.fetch = original }
+})
+
 test('docpat01 and docpat02 hit exact endpoints, read total_records, and surface 3006', async () => {
   const original = globalThis.fetch
   const captured = []
@@ -161,4 +196,136 @@ test('medical record routes, role permissions, session identity, and answer norm
   const fromObject = normalizeAnswersResponse({ maHoSo: 10, loaiBenhAn: 'CAP', thoiGianKhoiPhatTuan: 3, lichSuPhienKham: [{ danDo: 'Tái khám sau 7 ngày' }] })
   assert.equal(fromObject.items.length, 2)
   assert.equal(fromObject.rawInstructions, 'Tái khám sau 7 ngày')
+})
+
+test('question description lookup table resolves descriptions and falls back cleanly', () => {
+  assert.ok(Object.keys(QUESTION_DESCRIPTIONS).length >= 117)
+  assert.equal(getQuestionDescription('1.hanh-chinh_chanDoanTuyenTruoc'), 'Chẩn đoán tuyến trước')
+  assert.equal(getQuestionDescription('2.0.benh-an-cap_cdMayDayCapNang'), 'CĐ mày đay cấp nặng')
+  assert.equal(getQuestionDescription('2.0.benh-an-cap_thoiGianKeoDaiTb'), 'Thời gian kéo dài TB')
+  assert.equal(getQuestionDescription('2.0.benh-an-man_phanNhomCsu'), 'Phân nhóm CSU')
+  assert.equal(getQuestionDescription('2.0.benh-an-man_diemAas7'), 'Điểm AAS7')
+  assert.equal(getQuestionDescription('2.2.1.ton-thuong-cap-tinh'), 'Tổn thương cấp tính')
+  assert.equal(getQuestionDescription('2.2.2.ton-thuong-san-phu'), 'Tổn thương sẩn phù')
+  assert.equal(getQuestionDescription('3.1.benh-su_daTungNhapVien'), 'Đã từng nhập viện')
+  assert.equal(getQuestionDescription('3.2.nhiem-trung_tietNieuTieuBuot'), 'Nhiễm trùng tiết niệu - Tiểu buốt')
+  assert.equal(getQuestionDescription('q_unknown'), null)
+  assert.equal(getQuestionDescription('toString'), null)
+
+  const table = {
+    Q_ONSET_01: 'Thời gian khởi phát triệu chứng',
+    '102': 'Tần suất xuất hiện ban sẩn',
+    Q_BLANK: '   ',
+  }
+
+  assert.equal(getQuestionDescription('Q_ONSET_01', table), 'Thời gian khởi phát triệu chứng')
+  assert.equal(getQuestionDescription(102, table), 'Tần suất xuất hiện ban sẩn')
+  assert.equal(getQuestionDescription('Q_BLANK', table), null)
+
+  // Lookup table takes precedence over raw question_id or echoed text, with fallback when missing
+  assert.equal(formatQuestionLabel('Q_ONSET_01', '', table), 'Thời gian khởi phát triệu chứng')
+  assert.equal(formatQuestionLabel('Q_ONSET_01', 'Q_ONSET_01', table), 'Thời gian khởi phát triệu chứng')
+  assert.equal(formatQuestionLabel('Q_UNMAPPED', 'Explicit question text', table), 'Explicit question text')
+  assert.equal(formatQuestionLabel('Q_UNMAPPED', '', table), 'Q UNMAPPED')
+
+  const normalized = normalizeAnswersResponse(
+    [
+      { id: 1, question_id: 'Q_ONSET_01', answer_text: '3 tuần' },
+      { id: 2, question_id: 102, answer_text: 'Hàng ngày' },
+      { id: 3, question_id: 'Q_UNMAPPED', answer_text: 'Khác' },
+    ],
+    table,
+  )
+  assert.deepEqual(
+    normalized.items.map((item) => item.question_text),
+    ['Thời gian khởi phát triệu chứng', 'Tần suất xuất hiện ban sẩn', 'Q UNMAPPED'],
+  )
+
+  const tplMap = buildTemplateQuestionMap(
+    {
+      sections: [
+        {
+          title: 'Thông tin chung',
+          questions: [
+            { question_id: 'Q_ONSET_01', question_text: 'Q_ONSET_01' },
+            { question_id: 'Q_TEMPLATE_ONLY', question_text: 'Ghi chú thêm' },
+          ],
+        },
+      ],
+    },
+    table,
+  )
+  assert.equal(tplMap.get('Q_ONSET_01').question_text, 'Thời gian khởi phát triệu chứng')
+  assert.equal(tplMap.get('Q_TEMPLATE_ONLY').question_text, 'Ghi chú thêm')
+})
+
+test('answers sort and group by version-number-like question_id prefix', () => {
+  assert.deepEqual(parseQuestionVersionPrefix('1.hanh-chinh_chanDoanTuyenTruoc'), {
+    prefix: '1',
+    segments: [1],
+    sectionKey: '1.hanh-chinh',
+    sectionSlug: 'hanh-chinh',
+  })
+  assert.deepEqual(parseQuestionVersionPrefix('2.2.1.ton-thuong-cap-tinh'), {
+    prefix: '2.2.1',
+    segments: [2, 2, 1],
+    sectionKey: '2.2.1.ton-thuong-cap-tinh',
+    sectionSlug: 'ton-thuong-cap-tinh',
+  })
+  assert.deepEqual(parseQuestionVersionPrefix('102'), {
+    prefix: '',
+    segments: [],
+    sectionKey: '',
+    sectionSlug: '',
+  })
+
+  // Numeric version ordering: 1 < 2.0 < 2.1 < 2.2 < 2.2.1 < 2.2.2 < 3.1 < 3.2 < 10.1 < unprefixed
+  assert.ok(compareQuestionVersionPrefixes('2.0.benh-an-cap_nhapVien', '2.1.dau-hieu-sinh-ton') < 0)
+  assert.ok(compareQuestionVersionPrefixes('2.2.trieu-chung-lam-sang_coSanPhu', '2.2.1.ton-thuong-cap-tinh') < 0)
+  assert.ok(compareQuestionVersionPrefixes('3.2.nhiem-trung_hoHapHo', '10.1.khac_field') < 0)
+  assert.ok(compareQuestionVersionPrefixes('3.2.nhiem-trung_hoHapHo', 'custom_field') < 0)
+
+  // Chronic sample order has 2.1 before 2.0, and 3.1 splitting 2.0.benh-an-man into two batches
+  const outOfOrder = [
+    { question_id: '1.hanh-chinh_tienSuGiaDinh', answer_text: 'Khong' },
+    { question_id: '2.1.dau-hieu-sinh-ton', answer_text: [] },
+    { question_id: '2.0.benh-an-man_mayDayDoLanh', answer_text: 'true' },
+    { question_id: '3.1.benh-su_daTungNhapVien', answer_text: 'false' },
+    { question_id: '2.0.benh-an-man_diemAas7', answer_text: '12' },
+    { question_id: '2.2.2.ton-thuong-san-phu', answer_text: [] },
+    { question_id: 'unprefixed_note', answer_text: 'Ghi chú' },
+  ]
+
+  const sorted = sortAnswersByVersionPrefix(outOfOrder)
+  assert.deepEqual(
+    sorted.map((item) => item.question_id),
+    [
+      '1.hanh-chinh_tienSuGiaDinh',
+      '2.0.benh-an-man_mayDayDoLanh',
+      '2.0.benh-an-man_diemAas7',
+      '2.1.dau-hieu-sinh-ton',
+      '2.2.2.ton-thuong-san-phu',
+      '3.1.benh-su_daTungNhapVien',
+      'unprefixed_note',
+    ],
+  )
+
+  const normalized = normalizeAnswersResponse({ answers: outOfOrder })
+  assert.deepEqual(
+    normalized.items.map((item) => item.question_id),
+    sorted.map((item) => item.question_id),
+  )
+
+  const groups = groupAnswersByVersionPrefix(normalized.items)
+  assert.deepEqual(
+    groups.map((g) => ({ prefix: g.prefix, title: g.title, count: g.items.length })),
+    [
+      { prefix: '1', title: '1. Hành chính', count: 1 },
+      { prefix: '2.0', title: '2.0. Bệnh án mạn', count: 2 },
+      { prefix: '2.1', title: '2.1. Dấu hiệu sinh tồn', count: 1 },
+      { prefix: '2.2.2', title: '2.2.2. Tổn thương sẩn phù', count: 1 },
+      { prefix: '3.1', title: '3.1. Bệnh sử', count: 1 },
+      { prefix: '', title: 'Thông tin khác', count: 1 },
+    ],
+  )
 })
