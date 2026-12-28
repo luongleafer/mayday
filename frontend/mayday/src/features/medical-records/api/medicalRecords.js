@@ -14,6 +14,12 @@ function buildQuery(paramsObj) {
 }
 
 export const medicalRecordsApi = {
+  sessionTemplates(recordId, { page = 1, limit = 100 } = {}, options = {}) {
+    return apiRequest(`${basePath}/${encodeURIComponent(recordId)}/session-templates${buildQuery({ page, limit })}`, options)
+  },
+  createSession(recordId, payload, options = {}) {
+    return apiRequest(`${basePath}/${encodeURIComponent(recordId)}/sessions`, { ...options, method: 'POST', body: payload })
+  },
   async visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
     const data = await apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
     if (!Array.isArray(data)) throw new ApiError('Dữ liệu lịch sử khám chưa đúng định dạng. Vui lòng thử lại.')
