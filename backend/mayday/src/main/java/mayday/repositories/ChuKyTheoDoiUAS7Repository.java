@@ -10,6 +10,8 @@ import java.util.Optional;
 public interface ChuKyTheoDoiUAS7Repository extends JpaRepository<ChuKyTheoDoiUAS7, Long> {
     List<ChuKyTheoDoiUAS7> findByMaBenhNhanOrderByNgayBatDauDesc(Long maBenhNhan);
 
+    Optional<ChuKyTheoDoiUAS7> findByMaChuKyAndMaBenhNhan(Long maChuKy, Long maBenhNhan);
+
     boolean existsByMaBenhNhanAndNgayBatDauLessThanEqualAndNgayKetThucGreaterThanEqual(
             Long maBenhNhan,
             LocalDate ngayKetThuc,

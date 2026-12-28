@@ -6,6 +6,7 @@ export const uas7Api = {
   history: (patientId, options) => apiRequest(`${base}/patient/${encodeURIComponent(patientId)}`, options),
   create: (values, options) => apiRequest(base, { ...options, method: 'POST', body: values, successCodes: ['1001'] }),
   cycles: (_id, options) => apiRequest(`${base}/cycles`, options),
+  cycleScores: (cycleId, options) => apiRequest(`${base}/cycles/${encodeURIComponent(cycleId)}`, options),
   createCycle: (values, options) => apiRequest(`${base}/cycles`, { ...options, method: 'POST', body: values, successCodes: ['1000', '1001'] }),
 }
 

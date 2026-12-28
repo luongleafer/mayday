@@ -33,7 +33,18 @@
 .uas7-cycles-empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:18px;border:1px dashed #d3e1ef;border-radius:12px;background:#f8fbfe}
 .uas7-cycles-empty p{color:var(--muted);font-size:13px}
 .uas7-cycle-list{display:grid;gap:12px}
-.uas7-cycle-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #e3ebf3;border-radius:12px;background:#f9fbfd}
+.uas7-cycle-item{display:grid;border:1px solid #e3ebf3;border-radius:12px;background:#f9fbfd;overflow:hidden}
+.uas7-cycle-item.is-expanded{border-color:#bfd6ec;background:#fff}
+.uas7-cycle-trigger{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
+.uas7-cycle-trigger:hover{background:#f2f7fc}
+.uas7-cycle-chevron{display:inline-flex;align-items:center;justify-content:center;color:#61758c;transition:transform .2s}
+.uas7-cycle-chevron .icon{width:14px;height:14px}
+.uas7-cycle-item:not(.is-expanded) .uas7-cycle-chevron{transform:rotate(-90deg)}
+.uas7-cycle-detail{display:grid;gap:16px;padding:16px;border-top:1px solid #e3ebf3;background:#fff}
+.uas7-cycle-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.uas7-cycle-stats-grid>div{display:grid;gap:4px;padding:12px 14px;border-radius:10px;background:#f5f8fc}
+.uas7-cycle-stats-grid span{font-size:12px;color:var(--muted)}
+.uas7-cycle-stats-grid strong{font-size:18px;font-weight:600;color:var(--brand)}
 .uas7-cycle-dates{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .uas7-cycle-dates strong{font-size:14px;color:var(--ink)}
 .uas7-cycle-status{color:#26735a;background:#eaf6ef;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600}
