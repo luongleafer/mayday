@@ -27,3 +27,21 @@
 @keyframes uas7-confirm-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes uas7-check-in{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.uas7-page .uas7-loading-icon,.uas7-page .uas7-loading-lines i,.uas7-page .uas7-submit-busy::before,.uas7-page .uas7-success,.uas7-page .uas7-success-mark{animation:none!important}}
+.uas7-patient-home{display:grid;gap:20px}
+.uas7-cycles-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.uas7-cycles-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.uas7-cycles-empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:18px;border:1px dashed #d3e1ef;border-radius:12px;background:#f8fbfe}
+.uas7-cycles-empty p{color:var(--muted);font-size:13px}
+.uas7-cycle-list{display:grid;gap:12px}
+.uas7-cycle-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #e3ebf3;border-radius:12px;background:#f9fbfd}
+.uas7-cycle-dates{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.uas7-cycle-dates strong{font-size:14px;color:var(--ink)}
+.uas7-cycle-status{color:#26735a;background:#eaf6ef;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600}
+.uas7-cycle-meta{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted)}
+.uas7-cycle-meta b{color:var(--brand)}
+.uas7-cycle-modal-body{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:8px 0}
+.uas7-cycle-modal-body p{margin:0;color:var(--muted);font-size:14px}
+.uas7-cycle-modal-body b{color:var(--ink)}
+.uas7-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:4px}
+.uas7-pagination-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.uas7-page-num{min-width:38px;padding-left:10px;padding-right:10px}
