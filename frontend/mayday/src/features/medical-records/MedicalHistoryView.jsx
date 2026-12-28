@@ -99,8 +99,8 @@ export function MedicalHistoryView({
   async function handleLookupSubmit(event) {
     event.preventDefault()
     const trimmed = lookupInput.trim()
-    if (/^[1-9]\d*$/.test(trimmed)) {
-      navigate(`/medical-history/${trimmed}`)
+    if (/^(?:BN|P)\s*0*([1-9]\d*)$/i.test(trimmed)) {
+      navigate(`/medical-history/${trimmed.match(/^(?:BN|P)\s*0*([1-9]\d*)$/i)[1]}`)
       return
     }
     setLookupStatus('loading')
@@ -149,7 +149,8 @@ export function MedicalHistoryView({
             <input
               className="text-input"
               type="search"
-              placeholder="Nhập tên, số điện thoại hoặc mã số bệnh nhân"
+              aria-label="Tên, số điện thoại hoặc mã bệnh nhân"
+              placeholder="Nhập tên, số điện thoại hoặc mã bệnh nhân (P004)"
               value={lookupInput}
               onChange={(event) => setLookupInput(event.target.value)}
             />

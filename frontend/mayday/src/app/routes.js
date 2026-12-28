@@ -23,6 +23,7 @@ export function getAppRoute(pathname) {
     if (/^\/patients\/?$/.test(pathname)) return { page: 'patients', permissions: ['patients:view'] }
     const medical = parseMedicalRecordRoute(pathname)
     if (medical) {
+      if (medical.view === 'visit-detail') return { page: 'medical-records', permissions: [medical.scope === 'patient' ? 'patient-visits:view' : 'staff-visits:view'] }
       const permissions = medical.scope === 'patient'
         ? medical.view === 'my-history' ? ['my-history:view', 'my-medical-record:view'] : ['my-medical-record:view']
         : ['history', 'history-lookup'].includes(medical.view) ? ['medical-history:view'] : ['medical-records:view']

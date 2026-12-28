@@ -6,6 +6,7 @@ import { medicalRecordsApi } from './api/medicalRecords.js'
 import { CompleteMedicalRecordView } from './CompleteMedicalRecordView.jsx'
 import { CreateMedicalRecordView } from './CreateMedicalRecordView.jsx'
 import { MedicalHistoryView } from './MedicalHistoryView.jsx'
+import { VisitHistoryView } from './VisitHistoryView.jsx'
 import { MedicalRecordAnswersView } from './MedicalRecordAnswersView.jsx'
 import { MedicalRecordDetailView } from './MedicalRecordDetailView.jsx'
 import { MedicalRecordListView } from './MedicalRecordListView.jsx'
@@ -14,6 +15,7 @@ import './medical-records.css'
 
 function activeNavId(route) {
   if (!route) return undefined
+  if (route.view === 'visit-detail') return route.scope === 'patient' ? 'my-history' : 'medical-history'
   if (route.view === 'history' || route.view === 'history-lookup') return 'medical-history'
   if (route.view === 'my-history') return 'my-history'
   if (route.scope === 'patient') return 'my-medical-record'
@@ -33,6 +35,7 @@ export function MedicalRecordsPage({ session, sections, onSignOut, onExpired = (
 
   function isRouteAuthorized(r) {
     if (!r) return false
+    if (r.view === 'visit-detail') return r.scope === 'patient' ? patientOnly : session.roles.includes('doctor')
     if (r.scope === 'patient') {
       if (r.view === 'my-history') return myHistoryAllowed || myRecordsAllowed
       return myRecordsAllowed
@@ -68,6 +71,8 @@ export function MedicalRecordsPage({ session, sections, onSignOut, onExpired = (
         </section>
       </div>
     )
+  } else if (route.view === 'visit-detail' || (['history', 'my-history'].includes(route.view) && canAccess(session, 'visits:view'))) {
+    content = <VisitHistoryView key={pathname} session={session} patientId={route.scope === 'patient' ? session.userId : route.patientId} patientSelf={route.scope === 'patient'} sessionId={route.sessionId} api={api} onExpired={onExpired} />
   } else if (route.view === 'list') {
     content = <MedicalRecordListView key={pathname} session={session} onExpired={onExpired} api={api} />
   } else if (route.view === 'create') {

@@ -81,6 +81,8 @@ export function getTemplateDisplayName(templateId, fallbackName = '') {
 
 export function parseMedicalRecordRoute(pathname) {
   const clean = pathname.replace(/\/+$/, '') || '/'
+  const visit = clean.match(/^\/(medical-history|my-history)\/visits\/([1-9]\d*)$/)
+  if (visit) return { view: 'visit-detail', scope: visit[1] === 'my-history' ? 'patient' : 'staff', sessionId: visit[2] }
 
   if (clean === '/medical-records') return { view: 'list', scope: 'staff' }
   if (clean === '/medical-records/new') return { view: 'create', scope: 'staff', patientId: null }
