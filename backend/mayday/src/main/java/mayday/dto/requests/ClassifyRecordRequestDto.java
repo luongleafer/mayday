@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
@@ -13,6 +14,12 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ClassifyRecordRequestDto {
+
+    @JsonProperty("classification_template_id")
+    private Long classificationTemplateId;
+
+    @JsonProperty("patient_id")
+    private Long patientId;
 
     @JsonProperty("answers")
     private List<AnswerItem> answers;
@@ -26,6 +33,6 @@ public class ClassifyRecordRequestDto {
         private String questionId;
 
         @JsonProperty("option_value")
-        private String optionValue;
+        private JsonNode optionValue;
     }
 }

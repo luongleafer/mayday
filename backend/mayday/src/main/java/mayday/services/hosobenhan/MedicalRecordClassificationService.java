@@ -13,18 +13,29 @@ import mayday.entities.hosobenhan.BenhAnMayDayCap;
 import mayday.entities.hosobenhan.BenhAnMayDayMan;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.BenhNhan;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.InvalidRequestException;
+import mayday.exceptions.api.MissingParameterException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.CauHoiRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.MauBieuRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +45,12 @@ public class MedicalRecordClassificationService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final MauBieuRepository mauBieuRepository;
     private final CauHoiRepository cauHoiRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
+
+    private static final String CLASSIFICATION_RULE_VERSION = "legacy-v1";
+    private static final Set<String> STAFF_ROLES = Set.of("ROLE_ADMIN", "ROLE_DOCTOR", "ROLE_RECEPTIONIST");
+    private static final BigDecimal CHRONIC_DURATION_WEEKS = BigDecimal.valueOf(6);
 
     public static final String TMPL_URT_ACUTE = "TMPL_URT_ACUTE";
     public static final String TMPL_URT_CHRONIC = "TMPL_URT_CHRONIC";
@@ -67,70 +84,114 @@ public class MedicalRecordClassificationService {
     }
 
     // =========================================================================
-    // 2. medrec02: Xử lý câu trả lời & trả về template_id tương ứng
-    // Endpoint: POST /api/v1/medical_records/classify
+    // 2. medrec02: Lưu và nộp phiếu phân loại.
     // =========================================================================
-    public ClassifyRecordResponseDto classifyRecord(ClassifyRecordRequestDto request) {
-        // Kiểm tra request rỗng hoặc mảng answers rỗng -> Mã lỗi 4006
-        if (request == null || request.getAnswers() == null || request.getAnswers().isEmpty()) {
-            return buildIncompleteResponse();
+    @Transactional
+    public ClassifyRecordResponseDto classifyRecord(ClassifyRecordRequestDto request, Authentication user) {
+        if (request == null || request.getClassificationTemplateId() == null
+                || request.getAnswers() == null || request.getAnswers().isEmpty()) {
+            throw new MissingParameterException("classification_template_id and answers are required");
+        }
+        long actorId = resolveActorId(user);
+        Long patientId = resolvePatientId(request.getPatientId(), user, actorId);
+        if (!benhNhanRepository.existsById(patientId)) {
+            throw new NotFoundException("Patient", patientId);
         }
 
-        // Tìm câu trả lời xác định thời gian khởi phát (câu hỏi bắt buộc để phân loại)
-        ClassifyRecordRequestDto.AnswerItem durationAns = request.getAnswers().stream()
-                .filter(a -> Q_DURATION_WEEKS.equalsIgnoreCase(a.getQuestionId())
-                        && a.getOptionValue() != null
-                        && !a.getOptionValue().trim().isEmpty())
-                .findFirst()
-                .orElse(null);
+        Long templateId = lockPublishedClassificationTemplate(request.getClassificationTemplateId());
+        var questions = cauHoiRepository.findQuestionsWithOptionsByTemplateId(templateId);
+        var answers = ClassificationAnswers.validate(questions, request.getAnswers());
+        String suggestedType = suggestRecordType(answers);
+        Long formId = jdbcTemplate.queryForObject(
+                "select public.fn_tao_phieu_phan_loai(?, ?)", Long.class, patientId, actorId);
+        jdbcTemplate.queryForObject("select public.fn_luu_cau_tra_loi(?, cast(? as jsonb))",
+                Integer.class, formId, objectMapper.writeValueAsString(answers));
+        jdbcTemplate.queryForList("select public.fn_nop_phieu_phan_loai(?, ?, ?)",
+                formId, suggestedType, CLASSIFICATION_RULE_VERSION);
 
-        // Thiếu lựa chọn phân loại bắt buộc -> Mã lỗi 4006
-        if (durationAns == null) {
-            return buildIncompleteResponse();
-        }
-
-        boolean isChronic = false;
-
-        // Đánh giá thời gian khởi phát: >= 6 tuần là mạn tính
-        try {
-            double weeks = Double.parseDouble(durationAns.getOptionValue().trim());
-            if (weeks >= 6.0) {
-                isChronic = true;
-            }
-        } catch (NumberFormatException ignored) {
-        }
-
-        // Kiểm tra tiền sử từng có đợt tương tự trước đây
-        for (ClassifyRecordRequestDto.AnswerItem ans : request.getAnswers()) {
-            if (Q_PRIOR_EPISODES.equalsIgnoreCase(ans.getQuestionId())
-                    && "true".equalsIgnoreCase(ans.getOptionValue())) {
-                isChronic = true;
-                break;
-            }
-        }
-
-        String templateId = isChronic ? TMPL_URT_CHRONIC : TMPL_URT_ACUTE;
-        String templateName = isChronic ? "Mẫu bệnh án Mề đay Mạn tính" : "Mẫu bệnh án Mề đay Cấp tính";
-
-        ClassifyRecordResponseDto.TemplateData data = ClassifyRecordResponseDto.TemplateData.builder()
-                .templateId(templateId)
-                .templateName(templateName)
-                .structure(buildTemplateStructure(templateId))
-                .build();
-
+        boolean chronic = "MAN".equals(suggestedType);
+        String recordTemplate = chronic ? TMPL_URT_CHRONIC : TMPL_URT_ACUTE;
         return ClassifyRecordResponseDto.builder()
                 .code(ApiResponseEnum.OK.getCodeAsString())
                 .message(ApiResponseEnum.OK.getMessage())
-                .data(data)
+                .data(ClassifyRecordResponseDto.TemplateData.builder()
+                        .classificationFormId(formId)
+                        .suggestedType(suggestedType)
+                        .ruleVersion(CLASSIFICATION_RULE_VERSION)
+                        .templateId(recordTemplate)
+                        .templateName(chronic ? "Mẫu bệnh án Mề đay Mạn tính" : "Mẫu bệnh án Mề đay Cấp tính")
+                        .structure(buildTemplateStructure(recordTemplate))
+                        .build())
                 .build();
     }
 
-    private ClassifyRecordResponseDto buildIncompleteResponse() {
-        return ClassifyRecordResponseDto.builder()
-                .code(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getCodeAsString())
-                .message(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getMessage())
-                .data(null)
-                .build();
+    private Long lockPublishedClassificationTemplate(Long requestedTemplateId) {
+        var activeTemplates = jdbcTemplate.queryForList("""
+                select ma_mau from public.maubieu
+                where loai_mau = 'PHAN_LOAI' and trang_thai = 'DANG_DUNG'
+                for share
+                """, Long.class);
+        if (activeTemplates.isEmpty()) {
+            throw new NotFoundException("Published classification template", "PHAN_LOAI");
+        }
+        Long activeTemplateId = activeTemplates.getFirst();
+        if (!activeTemplateId.equals(requestedTemplateId)) {
+            throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Bộ câu hỏi phân loại đã thay đổi. Vui lòng tải lại.");
+        }
+        return activeTemplateId;
+    }
+
+    private long resolveActorId(Authentication user) {
+        try {
+            long actorId = Long.parseLong(user.getName());
+            if (actorId > 0) {
+                return actorId;
+            }
+        } catch (NumberFormatException exception) {
+            // Only application account IDs can own or submit forms.
+        }
+        throw new ApiException(HttpStatus.UNAUTHORIZED, ApiResponseEnum.INVALID_TOKEN, null);
+    }
+
+    private Long resolvePatientId(Long requestedPatientId, Authentication user, long actorId) {
+        var roles = user.getAuthorities().stream()
+                .map(authority -> authority.getAuthority().toUpperCase(Locale.ROOT))
+                .toList();
+        if (roles.stream().anyMatch(STAFF_ROLES::contains)) {
+            if (requestedPatientId == null) {
+                throw new MissingParameterException("patient_id is required for staff submissions");
+            }
+            if (requestedPatientId <= 0) {
+                throw new InvalidRequestException("Invalid patient_id");
+            }
+            return requestedPatientId;
+        }
+        if (roles.contains("ROLE_PATIENT") && (requestedPatientId == null || requestedPatientId == actorId)) {
+            return actorId;
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Cannot classify for this patient");
+    }
+
+    private String suggestRecordType(Map<String, JsonNode> answers) {
+        JsonNode duration = answers.getOrDefault("THOI_GIAN_BENH_TUAN", answers.get("DURATION_WEEKS"));
+        if (duration == null) {
+            throw new MissingParameterException("Answer required for THOI_GIAN_BENH_TUAN or DURATION_WEEKS");
+        }
+        BigDecimal weeks;
+        try {
+            weeks = duration.isNumber() ? duration.decimalValue() : new BigDecimal(duration.asString());
+        } catch (NumberFormatException exception) {
+            throw new InvalidRequestException("Duration must be a number of weeks");
+        }
+        if (weeks.signum() < 0) {
+            throw new InvalidRequestException("Duration cannot be negative");
+        }
+        JsonNode priorEpisodes = answers.get("HAS_PRIOR_EPISODES");
+        boolean hadPriorEpisodes = priorEpisodes != null
+                && (priorEpisodes.isBoolean() ? priorEpisodes.asBoolean()
+                                              : "TRUE".equalsIgnoreCase(priorEpisodes.asString()));
+        return (weeks.compareTo(CHRONIC_DURATION_WEEKS) >= 0 || hadPriorEpisodes) ? "MAN" : "CAP";
     }
 
     // =========================================================================
