@@ -62,4 +62,9 @@ public class MedicalRecordExtractionController {
             Authentication user) {
         return ApiResponse.ok(service.patientVisits(id, page, limit, user));
     }
+
+    @GetMapping("/visits/{sessionId}")
+    public ApiResponse<PatientVisitResponse> visitDetail(@PathVariable long sessionId, Authentication user) {
+        return ApiResponse.ok(service.visitDetail(sessionId, user));
+    }
 }

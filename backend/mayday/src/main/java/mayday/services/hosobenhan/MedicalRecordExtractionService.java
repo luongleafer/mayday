@@ -66,14 +66,31 @@ public class MedicalRecordExtractionService {
         if (page < 1 || limit < 1 || limit > 100 || (page - 1L) * limit > Integer.MAX_VALUE) {
             throw MedicalRecordException.invalid("Invalid page or limit. Limit must be between 1 and 100");
         }
-        boolean ownVisits = hasRole(user, "ROLE_PATIENT") && Long.toString(patientId).equals(user.getName());
-        if (!ownVisits && !hasRole(user, "ROLE_DOCTOR")) {
-            throw MedicalRecordException.forbidden();
-        }
+        requireVisitAccess(patientId, user);
         if (!benhNhanRepository.existsById(patientId)) {
             throw new NotFoundException("Patient", patientId);
         }
         return phienKhamRepository.findPatientVisits(patientId, PageRequest.of(page - 1, limit));
+    }
+
+    public PatientVisitResponse visitDetail(long sessionId, Authentication user) {
+        if (sessionId <= 0) {
+            throw MedicalRecordException.invalid("sessionId must be positive");
+        }
+        if (!hasRole(user, "ROLE_PATIENT") && !hasRole(user, "ROLE_DOCTOR")) {
+            throw MedicalRecordException.forbidden();
+        }
+        PatientVisitResponse visit = phienKhamRepository.findVisitDetail(sessionId)
+                .orElseThrow(() -> new NotFoundException("Medical session", sessionId));
+        requireVisitAccess(visit.patientId(), user);
+        return visit;
+    }
+
+    private void requireVisitAccess(long patientId, Authentication user) {
+        boolean ownVisits = hasRole(user, "ROLE_PATIENT") && Long.toString(patientId).equals(user.getName());
+        if (!ownVisits && !hasRole(user, "ROLE_DOCTOR")) {
+            throw MedicalRecordException.forbidden();
+        }
     }
 
     private boolean hasRole(Authentication user, String authority) {
