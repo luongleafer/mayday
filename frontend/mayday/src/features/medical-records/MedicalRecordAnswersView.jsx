@@ -6,12 +6,16 @@ import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecor
 import {
   buildTemplateQuestionMap,
   canEditAnswers,
+  formatQuestionLabel,
   formatRecordCode,
   getStatusMeta,
   getTemplateDisplayName,
+  groupAnswersByVersionPrefix,
   isPatientOnly,
   normalizeAnswersResponse,
+  sortAnswersByVersionPrefix,
 } from './model/medicalRecords.js'
+import { QUESTION_DESCRIPTIONS } from './model/questionDescriptions.js'
 
 export function MedicalRecordAnswersView({
   session,
@@ -19,6 +23,7 @@ export function MedicalRecordAnswersView({
   scope,
   onExpired,
   api = medicalRecordsApi,
+  questionDescriptions = QUESTION_DESCRIPTIONS,
 }) {
   const patientSelf = scope === 'patient' || isPatientOnly(session)
   const [version, setVersion] = useState(0)
@@ -49,7 +54,7 @@ export function MedicalRecordAnswersView({
     ])
       .then(async ([record, summary, rawAnswers]) => {
         if (!active) return
-        const normalized = normalizeAnswersResponse(rawAnswers)
+        const normalized = normalizeAnswersResponse(rawAnswers, questionDescriptions)
 
         let templateMap = new Map()
         if (record?.template_id) {
@@ -58,7 +63,7 @@ export function MedicalRecordAnswersView({
               accessToken: session.accessToken,
               signal: controller.signal,
             })
-            templateMap = buildTemplateQuestionMap(tpl)
+            templateMap = buildTemplateQuestionMap(tpl, questionDescriptions)
           } catch {
             // Template detail endpoint is optional; continue with answers returned by medrec08.
           }
@@ -92,8 +97,10 @@ export function MedicalRecordAnswersView({
           })
         }
 
+        const sortedRows = sortAnswersByVersionPrefix(mergedRows)
+
         const initialDraft = {}
-        for (const row of mergedRows) {
+        for (const row of sortedRows) {
           initialDraft[row.question_id] = row.answer_text
         }
 
@@ -103,7 +110,7 @@ export function MedicalRecordAnswersView({
           status: 'success',
           record,
           summary,
-          rows: mergedRows,
+          rows: sortedRows,
           hasSavedAnswers: normalized.items.length > 0,
           error: null,
         })
@@ -121,7 +128,7 @@ export function MedicalRecordAnswersView({
       active = false
       controller.abort()
     }
-  }, [recordId, version, session.accessToken, onExpired, api])
+  }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions])
 
   const recordCode = formatRecordCode(recordId)
   const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
@@ -138,12 +145,15 @@ export function MedicalRecordAnswersView({
     }
     const nextRow = {
       question_id: qid,
-      question_text: qid,
+      question_text: formatQuestionLabel(qid, '', questionDescriptions),
       question_option_id: null,
       options: [],
       answer_text: newAnswerText,
     }
-    setState((current) => ({ ...current, rows: [...current.rows, nextRow] }))
+    setState((current) => ({
+      ...current,
+      rows: sortAnswersByVersionPrefix([...current.rows, nextRow]),
+    }))
     setDraftValues((current) => ({ ...current, [qid]: newAnswerText }))
     setNewQuestionId('')
     setNewAnswerText('')
@@ -250,6 +260,54 @@ export function MedicalRecordAnswersView({
   }
 
   const showEmptyPrompt = !hasSavedAnswers && !fillingEmpty && rows.length === 0
+  const answerGroups = groupAnswersByVersionPrefix(rows)
+  const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
+
+  function renderAnswerField(row, index) {
+    return (
+      <div key={row.question_id} className="mr-answer-field">
+        <label htmlFor={`answer-${row.question_id}`}>
+          {index + 1}. {formatQuestionLabel(row.question_id, row.question_text, questionDescriptions)}
+        </label>
+        {editable ? (
+          row.options && row.options.length > 0 ? (
+            <select
+              id={`answer-${row.question_id}`}
+              className="text-input"
+              value={draftValues[row.question_id] ?? ''}
+              disabled={saving}
+              onChange={(event) =>
+                setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
+              }
+            >
+              <option value="">Chọn câu trả lời</option>
+              {row.options.map((opt) => (
+                <option key={opt.id ?? opt.option_value} value={opt.option_value}>
+                  {opt.option_text}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id={`answer-${row.question_id}`}
+              className="text-input"
+              type="text"
+              placeholder="Nhập câu trả lời…"
+              value={draftValues[row.question_id] ?? ''}
+              disabled={saving}
+              onChange={(event) =>
+                setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
+              }
+            />
+          )
+        ) : (
+          <div className="mr-answer-box">
+            {draftValues[row.question_id] || '—'}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="mr-page page-motion">
@@ -311,51 +369,25 @@ export function MedicalRecordAnswersView({
             <h2>{getTemplateDisplayName(record?.template_id)}</h2>
 
             {rows.length > 0 ? (
-              <div className="mr-answers-list">
-                {rows.map((row, index) => (
-                  <div key={row.question_id} className="mr-answer-field">
-                    <label htmlFor={`answer-${row.question_id}`}>
-                      {index + 1}. {row.question_text}
-                    </label>
-                    {editable ? (
-                      row.options && row.options.length > 0 ? (
-                        <select
-                          id={`answer-${row.question_id}`}
-                          className="text-input"
-                          value={draftValues[row.question_id] ?? ''}
-                          disabled={saving}
-                          onChange={(event) =>
-                            setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
-                          }
-                        >
-                          <option value="">Chọn câu trả lời</option>
-                          {row.options.map((opt) => (
-                            <option key={opt.id ?? opt.option_value} value={opt.option_value}>
-                              {opt.option_text}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          id={`answer-${row.question_id}`}
-                          className="text-input"
-                          type="text"
-                          placeholder="Nhập câu trả lời…"
-                          value={draftValues[row.question_id] ?? ''}
-                          disabled={saving}
-                          onChange={(event) =>
-                            setDraftValues((current) => ({ ...current, [row.question_id]: event.target.value }))
-                          }
-                        />
-                      )
-                    ) : (
-                      <div className="mr-answer-box">
-                        {draftValues[row.question_id] || '—'}
+              hasPrefixedGroups ? (
+                <div className="mr-answer-groups">
+                  {answerGroups.map((group) => (
+                    <section key={group.key} className="mr-answer-group">
+                      <header className="mr-answer-group-header">
+                        <h3>{group.title}</h3>
+                        <span className="mr-answer-group-count">{group.items.length} mục</span>
+                      </header>
+                      <div className="mr-answers-list">
+                        {group.items.map((row, index) => renderAnswerField(row, index))}
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <div className="mr-answers-list">
+                  {rows.map((row, index) => renderAnswerField(row, index))}
+                </div>
+              )
             ) : (
               <p className="mr-muted">Chưa có câu hỏi nào trong phiếu. Bạn có thể thêm câu trả lời theo mã câu hỏi bên dưới.</p>
             )}

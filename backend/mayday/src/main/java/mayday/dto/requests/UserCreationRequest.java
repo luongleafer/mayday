@@ -18,5 +18,6 @@ public class UserCreationRequest extends SignUpRequest {
     private Long roleId;
 
     @Range(min = 0, max = 1)
+    @JsonProperty("is_active")
     private Integer isActive;
 }

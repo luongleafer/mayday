@@ -65,6 +65,12 @@ test('admin01..06 hit exact Slide 3 endpoints and send DTOs', async () => {
       response: { code: '1001', message: 'Created successfully', data: { user_id: 52 } },
     },
     {
+      method: 'POST',
+      match: /^\/v1\/auth\/admin\/create-staff$/,
+      status: 200,
+      response: { code: '1000', message: 'OK', data: { user_id: 53, role_id: 2, branch_id: 1, department_id: 4 } },
+    },
+    {
       method: 'PUT',
       match: /^\/v1\/admin\/users\/21$/,
       response: { code: '1000', message: 'OK', data: { user_id: 21, is_active: 0 } },
@@ -109,6 +115,26 @@ test('admin01..06 hit exact Slide 3 endpoints and send DTOs', async () => {
       is_active: 1,
     })
     assert.deepEqual(calls[4].body, { branch_id: 1, department_id: 2, room_id: 3 })
+    const staff = await adminUsersApi.createStaff({
+      full_name: 'BS. Lê Minh',
+      phone: '0900000099',
+      password: 'secret123',
+      gender: 'male',
+      role_id: 2,
+      branch_id: 1,
+      department_id: 4,
+    }, { accessToken: 'tok' })
+    assert.equal(staff.user_id, 53)
+    assert.equal(calls[6].path, '/v1/auth/admin/create-staff')
+    assert.deepEqual(calls[6].body, {
+      full_name: 'BS. Lê Minh',
+      phone: '0900000099',
+      password: 'secret123',
+      gender: 'male',
+      role_id: 2,
+      branch_id: 1,
+      department_id: 4,
+    })
   } finally {
     restore()
   }

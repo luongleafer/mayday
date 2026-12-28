@@ -48,6 +48,25 @@ export const adminUsersApi = {
     })
   },
 
+  // create-staff: POST /api/v1/auth/admin/create-staff
+  createStaff(payload, options = {}) {
+    return apiRequest('/v1/auth/admin/create-staff', {
+      ...options,
+      method: 'POST',
+      successCodes: ['1000', '1001'],
+      body: {
+        full_name: String(payload.full_name ?? '').trim(),
+        phone: String(payload.phone ?? '').trim(),
+        password: String(payload.password ?? ''),
+        ...(payload.gender ? { gender: String(payload.gender).trim() } : {}),
+        role_id: Number(payload.role_id),
+        branch_id: Number(payload.branch_id),
+        department_id: Number(payload.department_id),
+        ...(payload.room_id ? { room_id: Number(payload.room_id) } : {}),
+      },
+    })
+  },
+
   // admin04: PUT /api/v1/admin/users/:id
   update(id, payload, options = {}) {
     const body = {}

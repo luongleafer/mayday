@@ -18,5 +18,6 @@ public class EntryPointHandler implements AuthenticationEntryPoint {
         ResponseUtils.writeResponse(response,
                                     HttpStatus.UNAUTHORIZED,
                                     ApiResponseEnum.INVALID_TOKEN.getResponse());
+        response.flushBuffer();
     }
 }

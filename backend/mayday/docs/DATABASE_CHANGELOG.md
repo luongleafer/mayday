@@ -172,3 +172,26 @@ CREATE INDEX IF NOT EXISTS idx_ketquaxn_ma_chi_tiet
 3. **Tính độc lập & Khả năng mở rộng (Scalability):**
    - Không làm xáo trộn các bảng lịch sử lâm sàng cũ; chỉ bổ sung cột/bảng phục vụ Slide 7.
    - Script migration idempotent (`IF NOT EXISTS`), có thể chạy lại an toàn.
+
+---
+
+## PHẦN 3: MIGRATION SLIDE 8 – ẢNH ĐÍNH KÈM VÀ ẢNH CÂU TRẢ LỜI
+
+Migration thủ công mới: `database/migration_2026_12_28_08_33_34.sql`.
+Chạy trên schema hiện tại của `origin/main`, sau khi đã có
+`tepdinhkem`, `cautraloi` và `phieutraloi`; không chạy lại như một schema
+được Hibernate quản lý. Backend tiếp tục dùng `ddl-auto=validate`.
+
+* `tepdinhkem.ma_ho_so` được phép NULL để lưu ảnh không gắn hồ sơ; `ma_cau_hoi`
+  là ngữ cảnh tùy chọn khi tải ảnh lên, có FK tới `cauhoi.ma_cau_hoi` với
+  `ON DELETE SET NULL` để xóa câu hỏi không xóa tệp đính kèm.
+* `tepdinhkem.duong_dan_luu_tru` giữ khóa object riêng tư của GCS, không lưu
+  signed URL. Tài khoản tải lên được lưu ở `ma_tai_khoan`; metadata được giữ
+  trong các cột tệp hiện có.
+* `answer_images` liên kết `ma_cau_tra_loi` tới `cautraloi.ma_cau_tra_loi`
+  và `ma_tep_dinh_kem` tới `tepdinhkem.ma_tep_dinh_kem`. Hai FK cascade khi
+  xóa bản ghi cha; unique trên cặp ID ngăn tạo liên kết trùng. Cột
+  `option_value VARCHAR(100) NULL` lưu giá trị tùy chọn của ảnh câu trả lời.
+* Không đổi FK `anhchuptonthuong.ma_tep_dinh_kem` hiện có
+  (`ON DELETE RESTRICT`). API phải từ chối xóa tệp đang được ảnh tổn thương
+  sử dụng; xóa một dòng `answer_images` chỉ gỡ liên kết và không xóa tệp GCS.

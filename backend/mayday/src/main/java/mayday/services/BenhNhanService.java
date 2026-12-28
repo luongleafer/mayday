@@ -244,9 +244,13 @@ public class BenhNhanService {
             }
         }
         if (editProfileRequest.yearOfBirth() != null) {
-            person.setNgaySinh(
-                    person.getNgaySinh().withYear(editProfileRequest.yearOfBirth())
-            );
+            if (person.getNgaySinh() == null) {
+                person.setNgaySinh(LocalDate.ofYearDay(editProfileRequest.yearOfBirth(), 1));
+            } else {
+                person.setNgaySinh(
+                        person.getNgaySinh().withYear(editProfileRequest.yearOfBirth())
+                );
+            }
         }
         if (TextUtils.validString(editProfileRequest.career())) {
             patient.setNgheNghiep(editProfileRequest.career().strip());

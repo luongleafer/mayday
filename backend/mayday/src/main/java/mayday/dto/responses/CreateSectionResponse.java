@@ -10,7 +10,7 @@ public record CreateSectionResponse(
         Long templateId,
         String title,
         Integer order,
-        Boolean isRequired,
+        String isRequired,
         String filledBy
 ) {
 
@@ -19,7 +19,7 @@ public record CreateSectionResponse(
              section.getTemplate().getMaMau(),
              section.getTieuDe(),
              section.getThuTu(),
-             section.getBatBuoc(),
+             (section.getBatBuoc() ? "1" : "0"),
              section.getNguoiTraLoi().getStringValue()
         );
     }

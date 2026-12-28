@@ -12,7 +12,7 @@ public record SectionDetailDTO(
         Long templateId,
         String title,
         Integer order,
-        Boolean isRequired,
+        String isRequired,
         String filledBy,
         List<QuestionDetailDTO> questions
 ) {
@@ -22,7 +22,7 @@ public record SectionDetailDTO(
                 section.getMaMau(),
                 section.getTieuDe(),
                 section.getThuTu(),
-                section.getBatBuoc(),
+                section.getBatBuoc() ? "1" : "0",
                 section.getNguoiTraLoi() != null ? section.getNguoiTraLoi().getStringValue() : null,
                 section.getQuestions() != null
                         ? section.getQuestions().stream().map(QuestionDetailDTO::new).toList()

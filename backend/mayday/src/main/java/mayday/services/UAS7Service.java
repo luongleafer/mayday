@@ -2,13 +2,17 @@ package mayday.services;
 
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.UAS7CreateRequestDto;
+import mayday.dto.requests.UAS7CycleCreateRequestDto;
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.UAS7CycleItemDto;
 import mayday.dto.UAS7EligibilityData;
 import mayday.dto.UAS7ScoreItemDto;
+import mayday.entities.ChuKyTheoDoiUAS7;
 import mayday.entities.NhatKyUASHangNgay;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.BenhNhanRepository;
+import mayday.repositories.ChuKyTheoDoiUAS7Repository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhatKyUASHangNgayRepository;
 import org.springframework.stereotype.Service;
@@ -16,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +30,7 @@ public class UAS7Service {
 
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final NhatKyUASHangNgayRepository nhatKyUASHangNgayRepository;
+    private final ChuKyTheoDoiUAS7Repository chuKyTheoDoiUAS7Repository;
     private final BenhNhanRepository benhNhanRepository;
 
     // UAS701: Kiểm tra điều kiện chấm điểm
@@ -105,8 +111,19 @@ public class UAS7Service {
         }
 
 
+        Optional<ChuKyTheoDoiUAS7> matchingCycle = chuKyTheoDoiUAS7Repository
+                .findFirstByMaBenhNhanAndNgayBatDauLessThanEqualAndNgayKetThucGreaterThanEqualOrderByNgayBatDauDesc(
+                        maBenhNhan, scoreDate, scoreDate);
+
+        Long maChuKy = matchingCycle.map(ChuKyTheoDoiUAS7::getMaChuKy).orElse(null);
+        Short ngayThuMay = matchingCycle
+                .map(cycle -> (short) (ChronoUnit.DAYS.between(cycle.getNgayBatDau(), scoreDate) + 1))
+                .orElse(null);
+
         NhatKyUASHangNgay entity = NhatKyUASHangNgay.builder()
                 .maBenhNhan(maBenhNhan)
+                .maChuKy(maChuKy)
+                .ngayThuMayTrongChuKy(ngayThuMay)
                 .maHoSoMan(maHoSoMan)
                 .ngayChamDiem(scoreDate)
                 .diemNguaIss(iss7)
@@ -169,5 +186,135 @@ public class UAS7Service {
                 .toList();
 
         return ApiResponse.ok(data);
+    }
+
+    // UAS705: Danh sách đợt chấm điểm UAS7 của bệnh nhân
+    @Transactional(readOnly = true)
+    public ApiResponse<List<UAS7CycleItemDto>> getMyUas7Cycles(Long maBenhNhan) {
+        if (!benhNhanRepository.existsById(maBenhNhan)) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        List<ChuKyTheoDoiUAS7> cycles = chuKyTheoDoiUAS7Repository
+                .findByMaBenhNhanOrderByNgayBatDauDesc(maBenhNhan);
+        List<NhatKyUASHangNgay> records = nhatKyUASHangNgayRepository
+                .findByMaBenhNhanOrderByNgayChamDiemDesc(maBenhNhan);
+
+        List<UAS7CycleItemDto> data = cycles.stream()
+                .map(cycle -> {
+                    List<NhatKyUASHangNgay> cycleRecords = records.stream()
+                            .filter(r -> cycle.getMaChuKy().equals(r.getMaChuKy())
+                                    || (r.getMaChuKy() == null
+                                    && !r.getNgayChamDiem().isBefore(cycle.getNgayBatDau())
+                                    && !r.getNgayChamDiem().isAfter(cycle.getNgayKetThuc())))
+                            .toList();
+                    int validDays = (int) cycleRecords.stream()
+                            .filter(r -> "HOP_LE".equalsIgnoreCase(r.getTrangThaiNgay()))
+                            .count();
+                    int totalScore = cycleRecords.stream()
+                            .mapToInt(r -> r.getDiemUasNgay() != null
+                                    ? r.getDiemUasNgay()
+                                    : r.getDiemNguaIss() + r.getDiemSanPhuHss())
+                            .sum();
+                    return toCycleItemDto(cycle, validDays, totalScore);
+                })
+                .toList();
+
+        return ApiResponse.ok(data);
+    }
+
+    // UAS706: Tạo đợt chấm điểm UAS7 mới (chu kỳ 7 ngày) cho bệnh nhân
+    @Transactional
+    public ApiResponse<UAS7CycleItemDto> createUas7Cycle(Long maBenhNhan, UAS7CycleCreateRequestDto request) {
+        if (!benhNhanRepository.existsById(maBenhNhan)) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        Optional<HoSoBenhAn> hoSoActive = hoSoBenhAnRepository.findActiveByMaBenhNhan(maBenhNhan);
+        if (hoSoActive.isEmpty()) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        LocalDate startDate;
+        try {
+            if (request == null || request.getStartDate() == null || request.getStartDate().isBlank()) {
+                return ApiResponseEnum.INVALID_PARAMETER_TYPE.withData(null);
+            }
+            startDate = LocalDate.parse(request.getStartDate().strip());
+        } catch (Exception e) {
+            return ApiResponseEnum.INVALID_PARAMETER_TYPE.withData(null);
+        }
+
+        LocalDate endDate = startDate.plusDays(6);
+
+        if (chuKyTheoDoiUAS7Repository.existsByMaBenhNhanAndNgayBatDauLessThanEqualAndNgayKetThucGreaterThanEqual(
+                maBenhNhan, endDate, startDate)) {
+            return ApiResponseEnum.ACTION_DONE.withData(null);
+        }
+
+        ChuKyTheoDoiUAS7 cycle = ChuKyTheoDoiUAS7.builder()
+                .maBenhNhan(maBenhNhan)
+                .ngayBatDau(startDate)
+                .ngayKetThuc(endDate)
+                .trangThaiChuKy("DANG_THEO_DOI")
+                .build();
+
+        ChuKyTheoDoiUAS7 saved = chuKyTheoDoiUAS7Repository.save(cycle);
+        return ApiResponse.created(toCycleItemDto(saved, 0, 0));
+    }
+
+    // UAS707: Chi tiết điểm từng ngày trong một đợt chấm điểm của bệnh nhân
+    @Transactional(readOnly = true)
+    public ApiResponse<List<UAS7ScoreItemDto>> getMyUas7CycleScores(Long maBenhNhan, String cycleIdStr) {
+        Long maChuKy;
+        try {
+            maChuKy = Long.parseLong(cycleIdStr);
+        } catch (NumberFormatException e) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        Optional<ChuKyTheoDoiUAS7> cycleOpt = chuKyTheoDoiUAS7Repository
+                .findByMaChuKyAndMaBenhNhan(maChuKy, maBenhNhan);
+        if (cycleOpt.isEmpty()) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        ChuKyTheoDoiUAS7 cycle = cycleOpt.get();
+        List<NhatKyUASHangNgay> records = nhatKyUASHangNgayRepository
+                .findByMaBenhNhanOrderByNgayChamDiemDesc(maBenhNhan);
+
+        List<UAS7ScoreItemDto> data = records.stream()
+                .filter(r -> maChuKy.equals(r.getMaChuKy())
+                        || (r.getMaChuKy() == null
+                        && !r.getNgayChamDiem().isBefore(cycle.getNgayBatDau())
+                        && !r.getNgayChamDiem().isAfter(cycle.getNgayKetThuc())))
+                .map(r -> UAS7ScoreItemDto.builder()
+                        .patientId(String.valueOf(r.getMaBenhNhan()))
+                        .medicalRecordId(r.getMaHoSoMan() != null ? String.valueOf(r.getMaHoSoMan()) : null)
+                        .scoreDate(r.getNgayChamDiem().toString())
+                        .iss7(String.valueOf(r.getDiemNguaIss()))
+                        .hss7(String.valueOf(r.getDiemSanPhuHss()))
+                        .dailyScore(String.valueOf(r.getDiemUasNgay() != null
+                                ? r.getDiemUasNgay()
+                                : r.getDiemNguaIss() + r.getDiemSanPhuHss()))
+                        .note(null)
+                        .build())
+                .toList();
+
+        return ApiResponse.ok(data);
+    }
+
+    private UAS7CycleItemDto toCycleItemDto(ChuKyTheoDoiUAS7 cycle, int validDays, int totalScore) {
+        return UAS7CycleItemDto.builder()
+                .cycleId(String.valueOf(cycle.getMaChuKy()))
+                .patientId(String.valueOf(cycle.getMaBenhNhan()))
+                .startDate(cycle.getNgayBatDau().toString())
+                .endDate(cycle.getNgayKetThuc().toString())
+                .status(cycle.getTrangThaiChuKy() != null ? cycle.getTrangThaiChuKy() : "DANG_THEO_DOI")
+                .validDays(validDays)
+                .totalScore(totalScore)
+                .createdAt(cycle.getThoiDiemTao() != null ? cycle.getThoiDiemTao().toString() : null)
+                .updatedAt(cycle.getThoiDiemCapNhat() != null ? cycle.getThoiDiemCapNhat().toString() : null)
+                .build();
     }
 }

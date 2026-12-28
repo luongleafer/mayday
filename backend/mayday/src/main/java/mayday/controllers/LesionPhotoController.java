@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/v1/lesion-photos")
+@RequestMapping({"/api/v1/lesion-photos", "/api/lesion-photos"})
 @RequiredArgsConstructor
 public class LesionPhotoController {
 

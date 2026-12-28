@@ -50,12 +50,14 @@ public class PhanMauService {
         if (TextUtils.validString(data.title()) && !data.title().trim().equals(oldSection.getTieuDe())) {
             oldSection.setTieuDe(data.title().trim());
         }
-        if (data.order() != null && !data.order().equals(oldSection.getThuTu())) {
-            oldSection.setThuTu(data.order());
+        if (data.order() != null) {
+            oldSection.setThuTu(Integer.parseInt(data.order()));
         }
-        if (data.isRequired() != null && !data.isRequired().equals(oldSection.getBatBuoc())) {
-            oldSection.setBatBuoc(data.isRequired());
-        }
+        if (data.isRequired() == null || data.isRequired().equals("0")) {
+            oldSection.setBatBuoc(false);
+        } else if (data.isRequired().equals("1")) {
+            oldSection.setBatBuoc(true);
+        } else throw new InvalidParameterValueException();
         if (data.filledBy() != null && !data.filledBy().isBlank()) {
             try {
                 oldSection.setNguoiTraLoi(NguoiTraLoiType.fromString(data.filledBy().trim()));

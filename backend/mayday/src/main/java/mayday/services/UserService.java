@@ -8,6 +8,7 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.NguoiRepository;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.utils.TextUtils;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +29,14 @@ public class UserService {
         this.accountService = accountService;
     }
 
-    public List<UserDetailResponse> getListUsers() {
-        return accountsRepository.findAll().stream().map(
-                UserDetailResponse::new
-        ).toList();
+    public List<UserDetailResponse> getListUsers(int page, int limit, Long roleId) {
+        var results = roleId == null ?
+                accountsRepository.loadAllAccounts(PageRequest.of(page - 1, limit)) :
+                accountsRepository.loadAllAccountsByRoleId(roleId, PageRequest.of(page - 1, limit));
+        return results.stream().map(UserDetailResponse::new).toList();
+//        return accountsRepository.findAll().stream().map(
+//                UserDetailResponse::new
+//        ).toList();
     }
 
     @Transactional
@@ -74,8 +79,8 @@ public class UserService {
     }
 
     public void deleteUser(Long userId) {
-//        if (!accountsRepository.existsById(userId))
-//            throw new NotFoundException("user", userId);
+        if (!accountsRepository.existsById(userId))
+            throw new NotFoundException("user", userId);
         accountsRepository.deleteById(userId);
 //        TaiKhoan account = accountsRepository.findById(userId).orElseThrow(
 //                () -> new NotFoundException("user", userId)

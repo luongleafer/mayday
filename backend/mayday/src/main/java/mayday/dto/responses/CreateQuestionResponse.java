@@ -9,6 +9,7 @@ import java.util.List;
 public record CreateQuestionResponse(
         Long questionId,
         Long sectionId,
+        String questionCode,
         String questionText,
         String typeQuestion,
         List<CreateQuestionOptionResponse> options
