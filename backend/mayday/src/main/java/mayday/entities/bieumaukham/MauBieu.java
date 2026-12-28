@@ -86,9 +86,11 @@ public class MauBieu {
             if (request.isActive() == null || request.isActive().isBlank()) {
                 newTemplate.trangThai = TrangThaiMauType.NHAP;
             } else {
-                newTemplate.trangThai = TrangThaiMauType.valueOf(
-                        request.isActive().trim()
-                );
+                if (request.isActive().equals("0")) {
+                    newTemplate.trangThai = TrangThaiMauType.NGUNG_DUNG;
+                } else if (request.isActive().equals("1")) {
+                    newTemplate.trangThai = TrangThaiMauType.NHAP;
+                } else throw new InvalidParameterValueException();
             }
         } catch (IllegalArgumentException _) {
             throw new InvalidParameterValueException();

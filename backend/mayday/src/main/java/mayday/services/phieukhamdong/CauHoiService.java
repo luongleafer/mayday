@@ -48,8 +48,19 @@ public class CauHoiService {
         } catch (IllegalArgumentException e) {
             throw new InvalidParameterValueException();
         }
-        newQuestion.setThuTu(request.order());
-        newQuestion.setBatBuoc(request.isRequired() != null ? request.isRequired() : section.getBatBuoc());
+        try {
+            int order = Integer.parseInt(request.order());
+            newQuestion.setThuTu(order);
+        } catch (NumberFormatException _) {
+            throw new InvalidParameterValueException();
+        }
+        if (request.isRequired() != null) {
+            if (request.isRequired().equals("0")) newQuestion.setBatBuoc(false);
+            else if (request.isRequired().equals("1")) newQuestion.setBatBuoc(true);
+            else throw new InvalidParameterValueException();
+        } else {
+            newQuestion.setBatBuoc(section.getBatBuoc());
+        }
         newQuestion.setDieuKienHienThi(request.showIfAnswer());
         if (request.parentQuestionId() != null) {
             newQuestion.setCauHoiCha(
@@ -70,6 +81,7 @@ public class CauHoiService {
         return new CreateQuestionResponse(
                 savedQuestion.getMaCauHoi(),
                 sectionId,
+                savedQuestion.getMaCode(),
                 request.questionText(),
                 savedQuestion.getLoaiCauHoi().getStringValue(),
                 savedOptions
@@ -145,6 +157,7 @@ public class CauHoiService {
         return new CreateQuestionResponse(
                 savedQuestion.getMaCauHoi(),
                 savedQuestion.getMaPhan(),
+                savedQuestion.getMaCode(),
                 savedQuestion.getNoiDung(),
                 savedQuestion.getLoaiCauHoi() != null ? savedQuestion.getLoaiCauHoi().getStringValue() : null,
                 savedOptions

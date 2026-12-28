@@ -1,6 +1,7 @@
 package mayday.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.Min;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -28,5 +29,6 @@ public class PatientItemDto {
     private Gender gender;
 
     @JsonProperty("year_of_birth")
+    @Min(1900)
     private Integer yearOfBirth;
 }

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import mayday.dto.requests.CreateSectionRequest;
+import mayday.exceptions.api.InvalidParameterValueException;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.util.List;
@@ -56,9 +57,25 @@ public class PhanMau {
         this.template = template;
         tieuDe = data.title();
         moTa = "";
-        thuTu = data.order();
-        batBuoc = data.isRequired();
-        nguoiTraLoi = NguoiTraLoiType.fromString(data.filledBy());
+        try {
+            int order = Integer.parseInt(data.order());
+            if (order < 0 || order >= 10000) {
+                throw new InvalidParameterValueException();
+            }
+            thuTu = order;
+        } catch (NumberFormatException e) {
+            throw new InvalidParameterValueException();
+        }
+        if (data.isRequired() == null || data.isRequired().equals("0")) {
+            batBuoc = false;
+        } else if (data.isRequired().equals("1")) {
+            batBuoc = true;
+        } else throw new InvalidParameterValueException();
+        if (data.filledBy() == null)
+            nguoiTraLoi = NguoiTraLoiType.BENH_NHAN;
+        else {
+            nguoiTraLoi = NguoiTraLoiType.fromString(data.filledBy());
+        }
     }
 
     @OneToMany(mappedBy = "phanMau", cascade = CascadeType.ALL, orphanRemoval = true)
