@@ -51,8 +51,9 @@ public class MauBieuController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<TemplateDetailResponse> getTemplateDetail(@PathVariable @Positive Long id) {
-        return ApiResponse.ok(mauBieuService.getTemplateDetail(id));
+    public ApiResponse<TemplateDetailResponse> getTemplateDetail(@PathVariable @Positive Long id,
+                                                                 Authentication authentication) {
+        return ApiResponse.ok(mauBieuService.getTemplateDetail(id, authentication));
     }
 
     @PutMapping("/{id}")

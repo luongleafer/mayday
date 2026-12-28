@@ -16,6 +16,7 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
     boolean existsByMaHoSo(Long maHoSo);
 
     List<PhienKham> findByMaHoSo(Long maHoSo);
+    Optional<PhienKham> findFirstByMaHoSoOrderByNgayKhamDescMaPhienKhamDesc(Long maHoSo);
 
     String VISIT_PROJECTION = """
             select new mayday.dto.responses.PatientVisitResponse(

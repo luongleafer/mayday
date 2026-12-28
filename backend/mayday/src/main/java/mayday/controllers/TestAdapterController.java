@@ -593,15 +593,22 @@ public class TestAdapterController {
                     Map.of("question_id", jsonQId, "answer_value", Map.of("key", uniquePrefix + "_value"))
             );
 
-            List<Map<String, Object>> screeningQuestions = buildScreeningQuestionsPayload();
+            var screening = classificationService.getClassifyQuestions();
+            List<Map<String, Object>> screeningQuestions = buildScreeningQuestionsPayload(screening.getData());
+            String durationQuestionId = screening.getData().stream()
+                    .map(ClassifyQuestionDto::getQuestionId)
+                    .filter(id -> "THOI_GIAN_BENH_TUAN".equals(id) || "DURATION_WEEKS".equals(id))
+                    .findFirst().orElseThrow();
+            List<Map<String, Object>> validAnswers = new ArrayList<>();
+            validAnswers.add(Map.of("question_id", durationQuestionId, "option_value", 5));
+            if (screening.getData().stream().anyMatch(q -> "HAS_PRIOR_EPISODES".equals(q.getQuestionId()))) {
+                validAnswers.add(Map.of("question_id", "HAS_PRIOR_EPISODES", "option_value", false));
+            }
             Map<String, Object> classification = new LinkedHashMap<>();
-            classification.put("validAnswers", List.of(
-                    Map.of("question_id", MedicalRecordClassificationService.Q_DURATION_WEEKS, "option_value", "5"),
-                    Map.of("question_id", MedicalRecordClassificationService.Q_PRIOR_EPISODES, "option_value", "false")
-            ));
+            classification.put("classificationTemplateId", screening.getClassificationTemplateId());
+            classification.put("validAnswers", validAnswers);
             classification.put("noMatchAnswers", List.of(
-                    Map.of("question_id", MedicalRecordClassificationService.Q_DURATION_WEEKS, "option_value", "no_match_" + tag),
-                    Map.of("question_id", MedicalRecordClassificationService.Q_PRIOR_EPISODES, "option_value", "no_match")
+                    Map.of("question_id", durationQuestionId, "option_value", "no_match_" + tag)
             ));
 
             Map<String, Object> absentValues = new LinkedHashMap<>();
@@ -1245,8 +1252,7 @@ public class TestAdapterController {
         return sessionId;
     }
 
-    private List<Map<String, Object>> buildScreeningQuestionsPayload() {
-        List<ClassifyQuestionDto> questions = classificationService.getClassifyQuestions().getData();
+    private List<Map<String, Object>> buildScreeningQuestionsPayload(List<ClassifyQuestionDto> questions) {
         if (questions == null) {
             return List.of();
         }

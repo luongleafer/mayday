@@ -1,6 +1,6 @@
 package mayday.services.hosobenhan;
 
-import mayday.dto.AnswerDTO;
+import mayday.dto.requests.MedicalRecordAnswersRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.MedicalRecordsAnswersResponse;
 import mayday.dto.responses.CreditMedicalRecordsResponse;
@@ -12,17 +12,22 @@ import mayday.entities.qa.Answer;
 import mayday.entities.qa.QuestionPrefix;
 import mayday.exceptions.api.ActionDoneException;
 import mayday.exceptions.api.InvalidParameterValueException;
+import mayday.exceptions.MedicalRecordException;
+import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.mappers.AnswerListMapper;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.TinhTrangNhiemTrungRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -34,13 +39,24 @@ public class MedicalRecordManagementService {
     private final PhienKhamRepository clinicSessionRepository;
     private final NhanVienRepository nhanVienRepository;
     private final TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository;
+    private final PreVisitFormService preVisitFormService;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
 
     public MedicalRecordManagementService(HoSoBenhAnRepository medicalRecordRepository,
-                                          PhienKhamRepository clinicSessionRepository, NhanVienRepository nhanVienRepository, TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository) {
+                                          PhienKhamRepository clinicSessionRepository,
+                                          NhanVienRepository nhanVienRepository,
+                                          TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository,
+                                          PreVisitFormService preVisitFormService,
+                                          JdbcTemplate jdbcTemplate,
+                                          ObjectMapper objectMapper) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.clinicSessionRepository = clinicSessionRepository;
         this.nhanVienRepository = nhanVienRepository;
         this.tinhTrangNhiemTrungRepository = tinhTrangNhiemTrungRepository;
+        this.preVisitFormService = preVisitFormService;
+        this.jdbcTemplate = jdbcTemplate;
+        this.objectMapper = objectMapper;
     }
 
     private void updateMedicalRecordStatus(Long recordId, String newStatus) {
@@ -54,7 +70,7 @@ public class MedicalRecordManagementService {
     @Transactional
     @PreAuthorize("hasRole('doctor')")
     public SetAcceptMedicalRecordsResponse setAcceptMedicalRecords(Long sessionId, Long doctorId) {
-        PhienKham session = clinicSessionRepository.getPhienKhamByMaHoSo(sessionId)
+        PhienKham session = clinicSessionRepository.findFirstByMaHoSoOrderByNgayKhamDescMaPhienKhamDesc(sessionId)
                 .orElseThrow(() -> new NotFoundException("medical session", sessionId));
         NhanVien doctor = nhanVienRepository.findById(doctorId)
                 .orElseThrow(() -> new NotFoundException("doctor", doctorId));
@@ -78,7 +94,7 @@ public class MedicalRecordManagementService {
             String instruction,
             Long doctorId
     ) {
-        PhienKham session = clinicSessionRepository.getPhienKhamByMaHoSo(sessionId)
+        PhienKham session = clinicSessionRepository.findFirstByMaHoSoOrderByNgayKhamDescMaPhienKhamDesc(sessionId)
                 .orElseThrow(() -> new NotFoundException("medical session", sessionId));
         if (!session.getMaBacSi().equals(doctorId)) throw new AccessDeniedException("");
         HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
@@ -95,28 +111,45 @@ public class MedicalRecordManagementService {
         return ApiResponse.ok(null);
     }
 
-    @Transactional
-    public MedicalRecordsAnswersResponse getMedicalRecordsAnswers(Long recordId, Long viewerId) {
-        PhienKham session = clinicSessionRepository.getPhienKhamByMaHoSo(recordId)
-                .orElseThrow(() -> new NotFoundException("medical session", recordId));
-        if (!session.getMaBacSi().equals(viewerId) && !session.getHoSoBenhAn().getMaBenhNhan().equals(viewerId))
-            throw new AccessDeniedException("");
-//        HoSoBenhAn medicalRecord = medicalRecordRepository.findById(recordId).orElse(null);
-        return new MedicalRecordsAnswersResponse(session);
+    @Transactional(readOnly = true)
+    public MedicalRecordsAnswersResponse getMedicalRecordsAnswers(long recordId, Authentication viewer) {
+        long viewerId = Long.parseLong(viewer.getName());
+        RecordState record = recordState(recordId, false);
+        boolean patient = isPatientOwner(viewer, viewerId, record);
+        if (patient) {
+            var form = preVisitFormService.read(recordId, record.isBeforeVisit(), record.isBeforeVisit());
+            if (form.isPresent()) {
+                return new MedicalRecordsAnswersResponse(form.get());
+            }
+        }
+        PhienKham session = latestSession(recordId, viewer, viewerId, patient);
+        return new MedicalRecordsAnswersResponse(session, !patient && record.isInProgress(),
+                preVisitFormService.read(recordId, false, false).orElse(null));
     }
 
     @Transactional
-    public int updateMedicalRecordsAnswers(Long recordId, AnswerDTO answersDTO, Long viewerId) {
-        var answers = answersDTO.getAnswers();
-        PhienKham session = clinicSessionRepository.getPhienKhamByMaHoSo(recordId)
-                .orElseThrow(() -> new NotFoundException("medical session", recordId));
-        if (!session.getMaBacSi().equals(viewerId) && !session.getHoSoBenhAn().getMaBenhNhan().equals(viewerId))
-            throw new AccessDeniedException("");
-
-
+    public int updateMedicalRecordsAnswers(long recordId, MedicalRecordAnswersRequest request, Authentication viewer) {
+        long viewerId = Long.parseLong(viewer.getName());
+        RecordState record = recordState(recordId, true);
+        if (isPatientOwner(viewer, viewerId, record)) {
+            if (!record.isBeforeVisit()) {
+                throw PreVisitFormService.closedForm();
+            }
+            return preVisitFormService.save(recordId, viewerId, request);
+        }
+        PhienKham session = latestSession(recordId, viewer, viewerId, false);
+        if (!record.isInProgress()) {
+            throw PreVisitFormService.closedForm();
+        }
+        List<Answer> answers = request.answers().stream()
+                .map(answer -> new Answer(answer.questionId(), answer.value() == null || answer.value().isNull()
+                        ? null : objectMapper.convertValue(answer.value(), Object.class)))
+                .toList();
         HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
-//        medicalRecord.getGenericRecordInformation().updateFromListOfAnswers(answers);
         int updated = 0;
+        if (medicalRecord.getGenericRecordInformation() == null) {
+            medicalRecord.setGenericRecordInformation(new GenericRecordInformation());
+        }
         updated += AnswerListMapper.updateFromAnswers(GenericRecordInformation.class, medicalRecord.getGenericRecordInformation(), QuestionPrefix.HANH_CHINH.toString(), answers);
         if (medicalRecord.getLoaiBenhAn().equals("CAP")) {
             BenhAnMayDayCap acuteRecord = medicalRecord.getBenhAnMayDayCap();
@@ -153,5 +186,49 @@ public class MedicalRecordManagementService {
         }
         medicalRecordRepository.save(medicalRecord);
         return updated;
+    }
+
+    private boolean isPatientOwner(Authentication viewer, long viewerId, RecordState record) {
+        if (hasRole(viewer, "ROLE_DOCTOR")) {
+            return false;
+        }
+        if (!hasRole(viewer, "ROLE_PATIENT") || record.patientId() != viewerId) {
+            throw MedicalRecordException.forbidden();
+        }
+        return true;
+    }
+
+    private PhienKham latestSession(long recordId, Authentication viewer, long viewerId, boolean patient) {
+        PhienKham session = clinicSessionRepository.findFirstByMaHoSoOrderByNgayKhamDescMaPhienKhamDesc(recordId)
+                .orElseThrow(() -> new NotFoundException("Medical session for record", recordId));
+        if (!patient && (!hasRole(viewer, "ROLE_DOCTOR") || session.getMaBacSi() == null
+                || session.getMaBacSi() != viewerId)) {
+            throw MedicalRecordException.forbidden();
+        }
+        return session;
+    }
+
+    private boolean hasRole(Authentication viewer, String authority) {
+        return viewer.getAuthorities().stream().anyMatch(role -> authority.equalsIgnoreCase(role.getAuthority()));
+    }
+
+    private RecordState recordState(long recordId, boolean lock) {
+        if (recordId <= 0) {
+            throw new InvalidRequestException("Invalid medical record ID");
+        }
+        String query = "select ma_benh_nhan, trang_thai from public.hosobenhan where ma_ho_so = ?";
+        return jdbcTemplate.query(lock ? query + " for update" : query,
+                (row, index) -> new RecordState(row.getLong(1), row.getString(2)), recordId)
+                .stream().findFirst().orElseThrow(MedicalRecordException::notFound);
+    }
+
+    private record RecordState(long patientId, String status) {
+        boolean isBeforeVisit() {
+            return "draft".equals(status) || "pending".equals(status);
+        }
+
+        boolean isInProgress() {
+            return "in_progress".equals(status);
+        }
     }
 }

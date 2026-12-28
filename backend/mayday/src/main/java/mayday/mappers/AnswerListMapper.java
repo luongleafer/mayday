@@ -32,6 +32,9 @@ public class AnswerListMapper {
     }
 
     public static <T> int updateFromAnswers(Class<T> type, T oldRecord, String prefix, List<Answer> answers) {
+        if (oldRecord == null) {
+            return 0;
+        }
         HashMap<String, Object> map = new HashMap<>();
         answers.stream().filter(
                 answer -> answer.getQuestionId().startsWith(prefix)
