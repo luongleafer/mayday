@@ -1,5 +1,5 @@
 INSERT INTO public.vaitro (ten_vai_tro, ten_hien_thi)
-VALUES ('patient', 'Bệnh nhân'), ('doctor', 'Bác sĩ'), ('bac_si', 'Bác sĩ có quyền phiếu tùy chỉnh'),
+VALUES ('patient', 'Bệnh nhân'), ('doctor', 'Bác sĩ'),
        ('receptionist', 'Lễ tân'), ('admin', 'Quản trị viên')
 ON CONFLICT (ten_vai_tro) DO NOTHING;
 
@@ -12,7 +12,7 @@ INSERT INTO public.vaitroquyenhan (ma_vai_tro, ma_quyen_han)
 SELECT v.ma_vai_tro, q.ma_quyen_han
 FROM public.vaitro v CROSS JOIN public.quyenhan q
 WHERE (v.ten_vai_tro = 'admin' AND q.nhom_quyen = 'MOCK')
-   OR (v.ten_vai_tro IN ('doctor', 'bac_si') AND q.ten_quyen_han IN ('MOCK_XEM_HO_SO', 'MOCK_TIEP_NHAN'))
+   OR (v.ten_vai_tro = 'doctor' AND q.ten_quyen_han IN ('MOCK_XEM_HO_SO', 'MOCK_TIEP_NHAN'))
    OR (v.ten_vai_tro = 'receptionist' AND q.ten_quyen_han = 'MOCK_XEM_HO_SO')
 ON CONFLICT (ma_vai_tro, ma_quyen_han) DO NOTHING;
 
@@ -60,7 +60,7 @@ SELECT n, '09081' || lpad(n::text, 5, '0') AS phone, 'patient' AS role, n % 37 <
               lpad(n::text, 3, '0')) AS name
 FROM generate_series(1, 170) AS g(n)
 UNION ALL
-SELECT n, '090818' || lpad(n::text, 4, '0'), CASE WHEN n <= 4 THEN 'bac_si' ELSE 'doctor' END,
+SELECT n, '090818' || lpad(n::text, 4, '0'), 'doctor',
        n <> 16, format('[MOCKFULL] Bác sĩ %s', lpad(n::text, 2, '0'))
 FROM generate_series(1, 16) AS g(n)
 UNION ALL

@@ -79,7 +79,7 @@ public class MauBieuService {
         return new TemplateDetailResponse(template, patient);
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @Transactional
     @SetDoctor
     public CreateTemplateResponse createTemplate(CreateTemplateRequest request, Long doctorId) {
@@ -96,7 +96,7 @@ public class MauBieuService {
         return new CreateTemplateResponse(newTemplate);
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @Transactional
     @SetDoctor
     public EditTemplateResponse editTemplate(Long id, EditTemplateRequest request, Long doctorId) {
@@ -132,7 +132,7 @@ public class MauBieuService {
         return new EditTemplateResponse(template);
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @Transactional
     @SetDoctor
     public void deleteTemplate(Long templateId, Long doctorId) {

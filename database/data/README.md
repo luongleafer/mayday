@@ -2,7 +2,7 @@
 
 ## Bộ đầy đủ
 
-Nạp `mock_full.sql` khi cần test phân trang, phân quyền và nhiều hồ sơ liên kết. Script tự nạp bộ nhỏ trước, rồi chạy lần lượt ba phần trong `full/`. Các migration PostgreSQL của repo cần được áp dụng trước, gồm migration ảnh Slide 8.
+Nạp `mock_full.sql` khi cần test phân trang, phân quyền và nhiều hồ sơ liên kết. Script tự nạp bộ nhỏ trước, rồi chạy lần lượt ba phần trong `full/`. Các migration PostgreSQL của repo cần được áp dụng trước, gồm migration ảnh Slide 8 và migration hợp nhất vai trò bác sĩ.
 
 ```bash
 docker compose -f backend/mayday/docker-compose.yml exec -T db \
@@ -18,8 +18,8 @@ Trên database mới, kết quả gồm **200 tài khoản, 674 bệnh án, 957 
 | Bệnh nhân có bộ hồ sơ khác để kiểm tra phân quyền | `0908100002` |
 | Bệnh nhân chưa có hồ sơ | `0908100161` |
 | Bệnh nhân bị khóa | `0908100037` |
-| Bác sĩ được cấp quyền làm phiếu tùy chỉnh | `0908180001`, `0908180002` |
-| Bác sĩ khám phiếu cố định | `0908180005` |
+| Bác sĩ có ca tùy chỉnh được phân công | `0908180001`, `0908180002` |
+| Bác sĩ có ca cố định được phân công | `0908180005` |
 | Lễ tân | `0908170001` |
 | Quản trị viên | `0908190001` |
 

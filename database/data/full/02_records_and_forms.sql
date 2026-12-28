@@ -8,7 +8,7 @@ WITH source AS (
                     ELSE CASE WHEN p.n % 11 = 0 THEN 'cancelled' ELSE 'completed' END END AS status,
            current_date - 20 * (r.n - 1) - (p.n % 12) AS first_visit
     FROM seed_account p CROSS JOIN generate_series(1, 4) AS r(n)
-    JOIN seed_account d ON d.role IN ('doctor','bac_si') AND d.n = 1 + (p.n - 1) % 15
+    JOIN seed_account d ON d.role = 'doctor' AND d.n = 1 + (p.n - 1) % 15
     JOIN public.nhanvien staff ON staff.ma_nhan_vien = d.ma_nguoi
     WHERE p.role = 'patient' AND p.n <= 160
 ), inserted AS (
@@ -79,7 +79,7 @@ DECLARE
     visit_total integer;
 BEGIN
     -- Một mẫu riêng, một mẫu công khai, một mẫu nháp và một mẫu đã ngừng dùng.
-    FOR item IN SELECT n, ma_nguoi FROM seed_account WHERE role = 'bac_si' ORDER BY n LOOP
+    FOR item IN SELECT n, ma_nguoi FROM seed_account WHERE role = 'doctor' AND n <= 4 ORDER BY n LOOP
         PERFORM set_config('mayday.ma_nguoi', item.ma_nguoi::text, true);
         INSERT INTO public.maubieu (ma_code, loai_mau, ten_mau, ma_nguoi_tao, pham_vi_chia_se)
         VALUES ('MOCKFULL_CLINICAL_' || item.n, 'BENH_AN',
@@ -114,7 +114,7 @@ BEGIN
     FOR item IN
         SELECT p.n, p.ma_nguoi, d.ma_nguoi AS doctor_id, m.ma_mau
         FROM seed_account p
-        JOIN seed_account d ON d.role = 'bac_si' AND d.n = 1 + p.n % 2
+        JOIN seed_account d ON d.role = 'doctor' AND d.n = 1 + p.n % 2
         JOIN public.maubieu m ON m.ma_code = 'MOCKFULL_CLINICAL_' || d.n
         WHERE p.role = 'patient' AND p.n <= 30
         ORDER BY p.n

@@ -1652,9 +1652,8 @@ public class TestAdapterController {
                         "FROM taikhoan t " +
                         "JOIN vaitro v ON t.ma_vai_tro = v.ma_vai_tro " +
                         "LEFT JOIN nhanvien nv ON nv.ma_nhan_vien = t.ma_nguoi " +
-                        "WHERE LOWER(v.ten_vai_tro) IN ('doctor', 'bac_si') " +
+                        "WHERE v.ten_vai_tro = 'doctor' " +
                         "ORDER BY " +
-                        "CASE LOWER(v.ten_vai_tro) WHEN 'doctor' THEN 0 ELSE 1 END, " +
                         "CASE WHEN nv.ma_nhan_vien IS NOT NULL THEN 0 ELSE 1 END, " +
                         "CASE WHEN t.trang_thai_hoat_dong THEN 0 ELSE 1 END, " +
                         "t.ma_tai_khoan ASC " +
@@ -1667,8 +1666,8 @@ public class TestAdapterController {
 
         List<Long> doctorRoles = jdbcTemplate.queryForList(
                 "SELECT ma_vai_tro FROM vaitro " +
-                        "WHERE LOWER(ten_vai_tro) IN ('doctor', 'bac_si') " +
-                        "ORDER BY CASE LOWER(ten_vai_tro) WHEN 'doctor' THEN 0 ELSE 1 END, ma_vai_tro ASC " +
+                        "WHERE ten_vai_tro = 'doctor' " +
+                        "ORDER BY ma_vai_tro ASC " +
                         "LIMIT 1",
                 Long.class
         );

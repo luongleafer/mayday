@@ -30,9 +30,6 @@ public class JwtService {
 
         TaiKhoan taiKhoan = accountDetails.getTaiKhoan();
         String role = taiKhoan.getVaiTro().getTenVaiTro();
-        if ("bac_si".equals(role)) {
-            role = "doctor";
-        }
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("mayday")
