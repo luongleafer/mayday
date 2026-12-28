@@ -28,16 +28,22 @@ Tests explicitly use isolated H2 databases and disable imported database credent
 
 ## Image storage foundation
 
-`GcsStorageService` uploads image bytes to a private Google Cloud Storage bucket using generated object names, deletes stored objects, and creates 15-minute signed read URLs. It enforces the 5 MiB limit and image content types. Bucket and credential configuration are external; see [GCS storage](docs/GCS_STORAGE.md). The storage component does not itself define HTTP routes or persistence mappings.
+`GcsStorageService` uploads image bytes to a private Google Cloud Storage bucket using generated object names, deletes stored objects, and creates 15-minute signed read URLs. It enforces the 10 MiB limit and supported image content types. Bucket and credential configuration are external; see [GCS storage](docs/GCS_STORAGE.md). The storage component does not itself define HTTP routes or persistence mappings.
 
 The Slide 8 image attachment API uses that storage service through
 `ImageAttachmentController` and `ImageAttachmentService`. Persist only the
-generated object key in `tepdinhkem.duong_dan_luu_tru`; create signed URLs for
-response DTOs. Authorization is limited to the authenticated owner. Upload
-context may include a medical record and/or question, and answer-image links
-are validated against the answer owner, question and record. Deleting a link
-removes only its mapping; deleting an attachment checks the lesion-photo
-foreign key before deleting the row and GCS object.
+generated object key in `tepdinhkem.duong_dan_luu_tru`; response DTOs include a
+signed URL and its typed `file_url_expires_at` timestamp. Patients may upload,
+list, delete, link, and unlink only their own media. Attachment ownership is
+checked by account ID while the external user ID and JWT subject are person
+IDs. Doctors may only read answer images when assigned to the exact session
+referenced by the answer; a record-level assignment without that session is
+insufficient. Other roles, including admins, do not receive a media
+authorization bypass. Batch and single answer linking lock the answer row in a
+transaction before checking the shared ten-image limit; a failed batch rolls
+back all of its mappings. Removing an answer link leaves its attachment intact;
+attachment deletion checks the lesion-photo foreign key and deletes the GCS
+object only after its database row commits.
 
 Routes are `POST /api/v1/image-attachments/upload` (multipart `file` plus
 optional `medical_record_id`, `question_id`, `media_type`, `category`, and
@@ -45,16 +51,24 @@ optional `medical_record_id`, `question_id`, `media_type`, `category`, and
 validated independently), `GET /api/v1/image-attachments/user/{user_id}`,
 `DELETE /api/v1/image-attachments/{id}`, `POST /api/v1/answer-images` (JSON
 `answer_id`, `attachment_id`, and optional `option_value` up to 100 characters),
+`POST /api/v1/answer-images/batch` (JSON `answer_id` and an `attachments` array
+of `attachment_id` values),
 `GET /api/v1/answer-images/{answer_id}`, and `DELETE /api/v1/answer-images/{id}`.
 The external `user_id` is the Mayday person ID (`ma_nguoi`); uploaded
 attachments store the account ID (`ma_tai_khoan`) internally. Responses use
-`ApiResponse`; creation uses code `1000` (HTTP 201 for POST). Shared response
-codes are `1001` for database connection errors, `1002` for missing
-parameters/files, `1003` for invalid parameter types or unsupported image
-formats, `1004` for invalid values, `1006` for oversized files, `1007` for GCS
-upload failures, `1009` for access denied, `1010` for duplicate links or
-completed records, `9992` for missing resources, and `9999` for unexpected
-errors.
+`ApiResponse`; creation uses code `1000` (HTTP 201 for POST), including batch
+creation, whose data contains string `total` and `data` entries with only `id`,
+`answer_id`, and `attachment_id`. Each answer-image response identifies its
+mapping with `id`. Error
+codes use the shared `ApiResponseEnum` values: `1002` for missing
+parameters/files, `1003` for malformed or unsupported image types, `1004` for
+invalid values or closed records, `1006` for files over 10 MiB, `1007` for GCS
+upload failures, `1008` for the ten-image answer limit, `1009` for denied
+access, `1010` for duplicate links, `9992` for missing attachments/answers/users,
+and `9999` for unexpected failures. The shared `ApiResponseEnum` codes are used;
+Slide 8 supplies its specified messages for `1010` and `9992`. Multipart request
+size is configured above the 10 MiB file limit to accommodate multipart
+overhead.
 
 The PostgreSQL change is a manual migration:
 `database/migration_2026_12_28_08_33_34.sql`. It depends on the current main

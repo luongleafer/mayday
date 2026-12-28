@@ -3,7 +3,9 @@ package mayday.storage;
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
+import mayday.services.storage.GcsUploadException;
 import mayday.services.storage.GcsStorageService;
+import mayday.services.storage.SignedReadUrl;
 import mayday.services.storage.UnsupportedImageFormatException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +61,7 @@ class GcsStorageServiceTests {
     }
 
     @Test
-    void rejectsImageLargerThanFiveMegabytesBeforeUploading() {
+    void rejectsImageLargerThanTenMegabytesBeforeUploading() {
         byte[] oversizedImage = new byte[GcsStorageService.MAX_IMAGE_SIZE_BYTES + 1];
 
         assertThrows(IllegalArgumentException.class, () -> service.uploadImage(oversizedImage, "image/png"));
@@ -68,7 +70,7 @@ class GcsStorageServiceTests {
     }
 
     @Test
-    void acceptsImageAtFiveMegabyteLimit() throws IOException {
+    void acceptsImageAtTenMegabyteLimit() throws IOException {
         byte[] validPng = validPngBytes();
         byte[] imageAtLimit = Arrays.copyOf(validPng, GcsStorageService.MAX_IMAGE_SIZE_BYTES);
 
@@ -83,6 +85,15 @@ class GcsStorageServiceTests {
                 () -> service.uploadImage(new byte[]{1}, "application/pdf"));
 
         verifyNoInteractions(storage);
+    }
+
+    @Test
+    void wrapsUnexpectedCloudClientUploadFailures() throws IOException {
+        byte[] image = validPngBytes();
+        when(storage.create(any(BlobInfo.class), eq(image), any(Storage.BlobTargetOption[].class)))
+                .thenThrow(new IllegalStateException("client unavailable"));
+
+        assertThrows(GcsUploadException.class, () -> service.uploadImage(image, "image/png"));
     }
 
     @Test
@@ -156,7 +167,8 @@ class GcsStorageServiceTests {
     @Test
     void createsShortLivedSignedReadUrl() throws Exception {
         String objectName = "images/123e4567-e89b-12d3-a456-426614174000";
-        URL signedUrl = new URL("https://storage.example/signed-image");
+        URL signedUrl = new URL("https://storage.example/signed-image"
+                + "?X-Goog-Date=20261228T010000Z&X-Goog-Expires=900&X-Goog-Signature=irrelevant");
         when(storage.signUrl(
                 any(BlobInfo.class),
                 eq(15L),
@@ -164,7 +176,7 @@ class GcsStorageServiceTests {
                 any(Storage.SignUrlOption[].class)
         )).thenReturn(signedUrl);
 
-        URL actualUrl = service.createSignedReadUrl(objectName);
+        SignedReadUrl actualUrl = service.createSignedReadUrl(objectName);
 
         ArgumentCaptor<BlobInfo> blobInfoCaptor = ArgumentCaptor.forClass(BlobInfo.class);
         verify(storage).signUrl(
@@ -174,7 +186,8 @@ class GcsStorageServiceTests {
                 any(Storage.SignUrlOption[].class)
         );
         assertEquals(objectName, blobInfoCaptor.getValue().getName());
-        assertEquals(signedUrl, actualUrl);
+        assertEquals(signedUrl, actualUrl.url());
+        assertEquals("2026-12-28T01:15Z", actualUrl.expiresAt().toString());
     }
 
     @Test
