@@ -1,10 +1,10 @@
 package mayday.dto.requests;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Positive;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
+
+import java.time.LocalDate;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record EditProfileRequest(
@@ -12,6 +12,7 @@ public record EditProfileRequest(
         String gender,
         @Positive
         Integer yearOfBirth,
+        LocalDate dateOfBirth,
         String career,
         String ethnic,
         String hamletAddress,
