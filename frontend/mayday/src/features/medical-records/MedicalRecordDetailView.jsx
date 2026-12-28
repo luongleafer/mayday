@@ -6,6 +6,7 @@ import { getRouteState, navigate } from '../../app/navigation.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { DeleteRecordModal } from './components/DeleteRecordModal.jsx'
 import { RecordHeaderCard } from './components/RecordHeaderCard.jsx'
+import { CreateVisitModal } from './components/CreateVisitModal.jsx'
 import {
   canAcceptRecord,
   canCompleteRecord,
@@ -34,6 +35,7 @@ export function MedicalRecordDetailView({
   const initialFlash = getRouteState()?.flash || null
 
   const [tab, setTab] = useState('overview')
+  const [createVisitOpen, setCreateVisitOpen] = useState(false)
   const [version, setVersion] = useState(0)
   const [banner, setBanner] = useState(initialFlash)
   const [staleAccept, setStaleAccept] = useState(false)
@@ -242,7 +244,7 @@ export function MedicalRecordDetailView({
   const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
   const isCompleted = status === 'completed'
   const showAccept = canAcceptRecord(session, status)
-  const showEditAnswers = !state.answersError && canEditAnswers(session, status)
+  const showEditAnswers = !state.answersError && answers?.editable === true && canEditAnswers(session, status)
   const showComplete = canCompleteRecord(session, status)
   const showDelete = !patientSelf && canDeleteRecord(session)
 
@@ -309,6 +311,7 @@ export function MedicalRecordDetailView({
       </InlineNotice>
 
       <div className="mr-action-bar">
+        {session.roles.includes('doctor') && status === 'in_progress' && <button className="button button-primary" type="button" onClick={() => setCreateVisitOpen(true)}>Tạo phiên khám</button>}
         <RouteLink className="button button-secondary" to={listPath}>
           Về danh sách
         </RouteLink>
@@ -402,7 +405,7 @@ export function MedicalRecordDetailView({
           <section className="mr-card">
             <h3>Thông tin khám</h3>
             <p className="mr-info-strong">
-              Mẫu phiếu: {getTemplateDisplayName(record?.template_id)}
+              Mẫu phiếu: {getTemplateDisplayName(record?.template_id ?? answers?.templateId)}
             </p>
           </section>
 
@@ -525,6 +528,11 @@ export function MedicalRecordDetailView({
         </section>
       )}
 
+      {createVisitOpen && <CreateVisitModal recordId={recordId} session={session} api={api} onExpired={onExpired} onDismiss={() => setCreateVisitOpen(false)} onCreated={created => {
+        setCreateVisitOpen(false)
+        setBanner({ tone: 'success', text: `Đã tạo phiên khám #${created.session_id}.` })
+        setVersion(v => v + 1)
+      }} />}
       {deleteOpen && (
         <DeleteRecordModal
           recordId={recordId}

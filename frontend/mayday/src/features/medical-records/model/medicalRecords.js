@@ -81,14 +81,8 @@ export function getTemplateDisplayName(templateId, fallbackName = '') {
 
 export function parseMedicalRecordRoute(pathname) {
   const clean = pathname.replace(/\/+$/, '') || '/'
-  const visitMatch = clean.match(/^\/(medical-history|my-history)\/visits\/([1-9]\d*)$/)
-  if (visitMatch) {
-    return {
-      view: 'visit-detail',
-      scope: visitMatch[1] === 'my-history' ? 'patient' : 'staff',
-      sessionId: visitMatch[2],
-    }
-  }
+  const visit = clean.match(/^\/(medical-history|my-history)\/visits\/([1-9]\d*)$/)
+  if (visit) return { view: 'visit-detail', scope: visit[1] === 'my-history' ? 'patient' : 'staff', sessionId: visit[2] }
 
   if (clean === '/medical-records') return { view: 'list', scope: 'staff' }
   if (clean === '/medical-records/new') return { view: 'create', scope: 'staff', patientId: null }
@@ -315,7 +309,7 @@ export function groupAnswersByVersionPrefix(items = [], sectionTitles = QUESTION
 }
 
 export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTIONS) {
-  if (!raw) return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null, templateId: null, formId: null, editable: null, preVisitForm: null }
+  if (!raw) return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null }
 
   if (Array.isArray(raw)) {
     let latestUpdatedAt = null
@@ -324,9 +318,9 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
       if (updated && (!latestUpdatedAt || String(updated) > String(latestUpdatedAt))) {
         latestUpdatedAt = updated
       }
-      const text = entry.answer_text !== null && entry.answer_text !== undefined
-        ? String(entry.answer_text)
-        : stringifyAnswerValue(entry.answer_value)
+      const value = entry.answer_value ?? entry.answer_text
+      const optionText = code => (entry.options || []).find(option => String(option.option_value) === String(code))?.option_text || String(code)
+      const text = typeof value === 'boolean' ? value ? 'Có' : 'Không' : Array.isArray(value) ? value.map(optionText).join(', ') : value == null ? '' : typeof value === 'object' ? stringifyAnswerValue(value) : optionText(value)
       const hasQuestionId =
         entry.question_id !== null
         && entry.question_id !== undefined
@@ -342,20 +336,13 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
         updated_at: updated,
       }
     }))
-    return { items, latestUpdatedAt, sessions: [], rawInstructions: null, templateId: null, formId: null, editable: null, preVisitForm: null }
+    return { items, latestUpdatedAt, sessions: [], rawInstructions: null }
   }
 
   // Fallback for BenhAnResponse object shape returned by local Spring Boot controller
   if (typeof raw === 'object') {
     if (Array.isArray(raw.answers)) {
-      const normalized = normalizeAnswersResponse(raw.answers, lookupTable)
-      return {
-        ...normalized,
-        templateId: raw.template_id ?? raw.templateId ?? null,
-        formId: raw.form_id ?? raw.formId ?? null,
-        editable: typeof raw.editable === 'boolean' ? raw.editable : null,
-        preVisitForm: raw.pre_visit_form ?? raw.preVisitForm ?? null,
-      }
+      return { ...normalizeAnswersResponse(raw.answers, lookupTable), templateId: raw.template_id, editable: raw.editable === true, preVisitItems: raw.pre_visit_form ? normalizeAnswersResponse(raw.pre_visit_form, lookupTable).items : [] }
     }
 
     const items = []
@@ -392,14 +379,10 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
       latestUpdatedAt: raw.thoiDiemKhamLanDau || null,
       sessions,
       rawInstructions: lastWithDanDo?.danDo || null,
-      templateId: raw.template_id ?? raw.templateId ?? null,
-      formId: raw.form_id ?? raw.formId ?? null,
-      editable: typeof raw.editable === 'boolean' ? raw.editable : null,
-      preVisitForm: raw.pre_visit_form ?? raw.preVisitForm ?? null,
     }
   }
 
-  return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null, templateId: null, formId: null, editable: null, preVisitForm: null }
+  return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null }
 }
 
 export function buildTemplateQuestionMap(templateDetail, lookupTable = QUESTION_DESCRIPTIONS) {

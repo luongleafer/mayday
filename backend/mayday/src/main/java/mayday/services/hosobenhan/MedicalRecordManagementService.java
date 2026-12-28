@@ -22,7 +22,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -35,15 +34,13 @@ public class MedicalRecordManagementService {
     private final PhienKhamRepository clinicSessionRepository;
     private final NhanVienRepository nhanVienRepository;
     private final TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository;
-    private final JdbcTemplate jdbc;
 
     public MedicalRecordManagementService(HoSoBenhAnRepository medicalRecordRepository,
-                                          PhienKhamRepository clinicSessionRepository, NhanVienRepository nhanVienRepository, TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository, JdbcTemplate jdbc) {
+                                          PhienKhamRepository clinicSessionRepository, NhanVienRepository nhanVienRepository, TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.clinicSessionRepository = clinicSessionRepository;
         this.nhanVienRepository = nhanVienRepository;
         this.tinhTrangNhiemTrungRepository = tinhTrangNhiemTrungRepository;
-        this.jdbc = jdbc;
     }
 
     private void updateMedicalRecordStatus(Long recordId, String newStatus) {
@@ -57,16 +54,20 @@ public class MedicalRecordManagementService {
     @Transactional
     @PreAuthorize("hasRole('doctor')")
     public SetAcceptMedicalRecordsResponse setAcceptMedicalRecords(Long sessionId, Long doctorId) {
-        var records = jdbc.queryForList("select trang_thai from hosobenhan where ma_ho_so = ? for update", sessionId);
-        if (records.isEmpty()) throw new NotFoundException("medical record", sessionId);
-        String status = records.getFirst().get("trang_thai").toString();
-        if (status.equals("in_progress"))
+        PhienKham session = clinicSessionRepository.getPhienKhamByMaHoSo(sessionId)
+                .orElseThrow(() -> new NotFoundException("medical session", sessionId));
+        NhanVien doctor = nhanVienRepository.findById(doctorId)
+                .orElseThrow(() -> new NotFoundException("doctor", doctorId));
+        HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
+        if (medicalRecord.getTrangThai().equals("in_progress"))
             throw new ActionDoneException();
-        if (!status.equals("pending"))
+        if (!medicalRecord.getTrangThai().equals("pending"))
             throw new InvalidParameterValueException();
-        if (!nhanVienRepository.existsById(doctorId)) throw new NotFoundException("doctor", doctorId);
-        jdbc.update("update hosobenhan set trang_thai = 'in_progress' where ma_ho_so = ?", sessionId);
-        return new SetAcceptMedicalRecordsResponse(sessionId, "in_progress", doctorId);
+        medicalRecord.setTrangThai("in_progress");
+        session.setBacSi(doctor);
+        medicalRecordRepository.save(medicalRecord);
+        // TODO: cập nhật mã bác sĩ trong phiên khám tùy theo người dùng gọi API
+        return new SetAcceptMedicalRecordsResponse(medicalRecord, doctorId);
     }
 
     @Transactional
