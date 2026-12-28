@@ -34,9 +34,10 @@ public class MedicalRecordClassificationController {
 
     @PostMapping({"", "/"})
     public ResponseEntity<CreateMedicalRecordResponseDto> set_medicalrecords_create(
-            @RequestBody CreateMedicalRecordRequestDto request
+            @RequestBody CreateMedicalRecordRequestDto request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(medicalRecordClassificationService.createMedicalRecord(request));
+        return ResponseEntity.ok(medicalRecordClassificationService.createMedicalRecord(request, authentication));
 
     }
 
