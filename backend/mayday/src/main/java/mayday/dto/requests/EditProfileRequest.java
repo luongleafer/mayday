@@ -11,6 +11,7 @@ public record EditProfileRequest(
         String fullName,
         String gender,
         @Positive
+        @Min(1900)
         Integer yearOfBirth,
         LocalDate dateOfBirth,
         String career,

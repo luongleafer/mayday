@@ -12,7 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/medical_records")
+@RequestMapping({"/api/v1/medical_records", "/api/medical_records"})
 @RequiredArgsConstructor
 public class MedicalRecordClassificationController {
 

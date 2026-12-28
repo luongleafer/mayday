@@ -23,7 +23,10 @@ public record CreateTemplateResponse(
                 template.getTenMau(),
                 template.getMoTa(),
                 template.getPhienBan().toString(),
-                template.getTrangThai().toString(),
+                switch (template.getTrangThai()) {
+                    case NHAP, DANG_DUNG -> "1";
+                    case NGUNG_DUNG -> "0";
+                },
                 template.getThoiDiemTao().toString(),
                 template.getThoiDiemCapNhat().toString()
         );

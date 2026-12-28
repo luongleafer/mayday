@@ -61,7 +61,9 @@ public class BenhNhanService {
                 || !List.of("asc", "desc").contains(sortDir)) {
             throw new InvalidRequestException("Invalid patient sort");
         }
-        if (searchKeyword != null) {
+        // Use the same Vietnamese ordering for explicit sorts with or without a query.
+        // Database collation can otherwise disagree with PatientSearch's ordering.
+        if (searchKeyword != null || sortBy != null) {
             var matches = PatientSearch.ranked(benhNhanRepository.searchCandidates(gender, minYear, maxYear),
                     searchKeyword, sortBy, "desc".equals(sortDir));
             int start = (int) Math.min((long) pageIndex * pageSize, matches.size());
@@ -69,10 +71,6 @@ public class BenhNhanService {
             return searchResponse(matches.subList(start, end), matches.size());
         }
         Sort sort = Sort.by("maBenhNhan");
-        if (sortBy != null) {
-            String field = sortBy.equals("phone") ? "nguoi.soDienThoai" : "nguoi.hoTen";
-            sort = Sort.by(Sort.Direction.fromString(sortDir), field).and(sort);
-        }
         Pageable pageable = PageRequest.of(pageIndex, pageSize, sort);
 
         Page<BenhNhan> benhNhanPage = benhNhanRepository.timKiemBenhNhan(

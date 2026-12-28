@@ -8,6 +8,7 @@ import { navigate } from '../../app/navigation.js'
 import { canAccess, getHomePath } from '../../app/permissions.js'
 import { patientErrorMessage, patientsApi } from './api/patients.js'
 import { CreatePatientModal } from './components/CreatePatientModal.jsx'
+import { PatientActionsMenu } from './components/PatientActionsMenu.jsx'
 import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
@@ -323,21 +324,34 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
         {state.status === 'success' && state.items.length > 0 && (
           <section className="patients-table-card" aria-label="Danh sách bệnh nhân">
+            <div className="patients-table-toolbar">
+              <span>{state.totalRecords} bệnh nhân</span>
+              <label className="patients-sort-control">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 6h16M4 12h11M4 18h6" />
+                </svg>
+                <span>Sắp xếp</span>
+                <select aria-label="Sắp xếp danh sách bệnh nhân"
+                  value={sort ? `${sort.key}:${sort.dir}` : ''}
+                  onChange={event => {
+                    const [key, dir] = event.target.value.split(':')
+                    setPage(1)
+                    setSort(key ? { key, dir } : null)
+                  }}>
+                  <option value="">{appliedKeyword ? 'Phù hợp nhất' : 'Mặc định'}</option>
+                  <option value="full_name:asc">Họ tên: A → Z</option>
+                  <option value="full_name:desc">Họ tên: Z → A</option>
+                  <option value="phone:asc">Số điện thoại: tăng dần</option>
+                  <option value="phone:desc">Số điện thoại: giảm dần</option>
+                </select>
+              </label>
+            </div>
             <div className="patients-table-wrap">
               <table className="patients-table">
                 <thead>
                   <tr>
-                    {[['full_name', 'Họ tên'], ['phone', 'Số điện thoại']].map(([key, label]) => {
-                      const active = sort?.key === key
-                      return <th key={key} scope="col" aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-                        <button type="button" className="patients-sort" onClick={() => {
-                          setPage(1)
-                          setSort({ key, dir: active && sort.dir === 'asc' ? 'desc' : 'asc' })
-                        }}>
-                          {label}<span aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : '↕'}</span>
-                        </button>
-                      </th>
-                    })}
+                    <th scope="col" aria-sort={sort?.key === 'full_name' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>Họ tên</th>
+                    <th scope="col" aria-sort={sort?.key === 'phone' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>Số điện thoại</th>
                     <th scope="col">Thao tác</th>
                   </tr>
                 </thead>
@@ -359,31 +373,8 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                         ? <MatchText query={appliedKeyword}>{formatPhoneDisplay(patient.phone)}</MatchText>
                         : <EntityStatus tone="warning">Chưa có số liên hệ</EntityStatus>}</td>
                       <td className="patients-actions-cell">
-                        <div className="patients-row-actions">
-                          <button
-                            className="patients-create-record"
-                            type="button"
-                            onClick={() => goToCreateRecord(patient)}
-                          >
-                            Tạo bệnh án
-                          </button>
-                          <button
-                            className="patients-row-action"
-                            type="button"
-                            onClick={() => goToHistory(patient)}
-                          >
-                            Xem lịch sử
-                          </button>
-                          {canAccess(session, 'uas7:view') && (
-                            <button
-                              className="patients-row-action"
-                              type="button"
-                              onClick={() => goToUas7(patient)}
-                            >
-                              Theo dõi UAS7
-                            </button>
-                          )}
-                        </div>
+                        <PatientActionsMenu patient={patient} canViewUas7={canAccess(session, 'uas7:view')}
+                          onCreateRecord={goToCreateRecord} onViewHistory={goToHistory} onViewUas7={goToUas7} />
                       </td>
                     </tr>
                   ))}
@@ -455,6 +446,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             <div><dt>Số điện thoại</dt><dd>{selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : 'Chưa có thông tin'}</dd></div>
             <div><dt>Giới tính</dt><dd>{formatGenderLabel(selectedPatient.gender) === '—' ? 'Chưa có thông tin' : formatGenderLabel(selectedPatient.gender)}</dd></div>
             <div><dt>Năm sinh</dt><dd>{selectedPatient.year_of_birth || 'Chưa có thông tin'}</dd></div>
+            <div><dt>Nghề nghiệp</dt><dd>{selectedPatient.occupation || selectedPatient.career || 'Chưa có thông tin'}</dd></div>
           </dl>
         </Modal>}
 

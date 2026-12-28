@@ -1,3 +1,11 @@
+import {
+  QUESTION_DESCRIPTIONS,
+  QUESTION_SECTION_TITLES,
+  getQuestionDescription,
+} from './questionDescriptions.js'
+
+export { QUESTION_DESCRIPTIONS, QUESTION_SECTION_TITLES, getQuestionDescription }
+
 export const STATUS_META = {
   draft: { label: 'Bản nháp', listLabel: 'Bản nháp', tone: 'draft' },
   pending: { label: 'Chờ tiếp nhận', listLabel: 'Chờ tiếp nhận', tone: 'pending' },
@@ -176,18 +184,134 @@ const KNOWN_QUESTION_LABELS = {
   ketQuaDieuTriBaoHiem: 'Kết quả điều trị',
 }
 
-export function formatQuestionLabel(questionId, explicitText = '') {
+export function formatQuestionLabel(questionId, explicitText = '', lookupTable = QUESTION_DESCRIPTIONS) {
+  const mappedDescription = getQuestionDescription(questionId, lookupTable)
+  if (mappedDescription) return mappedDescription
   if (explicitText && String(explicitText).trim()) return String(explicitText).trim()
-  if (KNOWN_QUESTION_LABELS[questionId]) return KNOWN_QUESTION_LABELS[questionId]
-  return String(questionId ?? '').replace(/[_-]+/g, ' ').trim() || 'Câu hỏi'
+  const key = String(questionId ?? '').trim()
+  if (key && Object.prototype.hasOwnProperty.call(KNOWN_QUESTION_LABELS, key)) {
+    return KNOWN_QUESTION_LABELS[key]
+  }
+  return key.replace(/[_-]+/g, ' ').trim() || 'Câu hỏi'
 }
 
-export function normalizeAnswersResponse(raw) {
+export function parseQuestionVersionPrefix(questionId) {
+  const raw = String(questionId ?? '').trim()
+  if (!raw || !raw.includes('.')) {
+    return { prefix: '', segments: [], sectionKey: '', sectionSlug: '' }
+  }
+  const match = raw.match(/^(\d+(?:\.\d+)*)(?:\.([a-z0-9-]+)(?:_|$)|(?:_|$))/i)
+  if (!match) {
+    return { prefix: '', segments: [], sectionKey: '', sectionSlug: '' }
+  }
+  const prefix = match[1]
+  const segments = prefix.split('.').map((part) => Number(part))
+  const sectionSlug = match[2] || ''
+  const sectionKey = sectionSlug ? `${prefix}.${sectionSlug}` : prefix
+  return { prefix, segments, sectionKey, sectionSlug }
+}
+
+export function compareQuestionVersionPrefixes(questionIdA, questionIdB) {
+  const a = parseQuestionVersionPrefix(questionIdA)
+  const b = parseQuestionVersionPrefix(questionIdB)
+
+  const aHas = a.segments.length > 0
+  const bHas = b.segments.length > 0
+  if (aHas && !bHas) return -1
+  if (!aHas && bHas) return 1
+  if (!aHas && !bHas) return 0
+
+  const len = Math.min(a.segments.length, b.segments.length)
+  for (let i = 0; i < len; i += 1) {
+    if (a.segments[i] !== b.segments[i]) {
+      return a.segments[i] - b.segments[i]
+    }
+  }
+  return a.segments.length - b.segments.length
+}
+
+export function sortAnswersByVersionPrefix(items = []) {
+  return [...items].sort((left, right) =>
+    compareQuestionVersionPrefixes(left?.question_id, right?.question_id),
+  )
+}
+
+function resolveSectionSubtitle(parsed, sectionTitles = QUESTION_SECTION_TITLES) {
+  if (
+    parsed.sectionKey
+    && sectionTitles
+    && Object.prototype.hasOwnProperty.call(sectionTitles, parsed.sectionKey)
+  ) {
+    return String(sectionTitles[parsed.sectionKey]).trim()
+  }
+  if (
+    parsed.prefix
+    && sectionTitles
+    && Object.prototype.hasOwnProperty.call(sectionTitles, parsed.prefix)
+  ) {
+    return String(sectionTitles[parsed.prefix]).trim()
+  }
+  if (parsed.sectionSlug) {
+    return parsed.sectionSlug.replace(/[-_]+/g, ' ').trim()
+  }
+  return ''
+}
+
+export function groupAnswersByVersionPrefix(items = [], sectionTitles = QUESTION_SECTION_TITLES) {
+  const sorted = sortAnswersByVersionPrefix(items)
+  const groups = []
+  const byPrefix = new Map()
+
+  for (const item of sorted) {
+    const parsed = parseQuestionVersionPrefix(item?.question_id)
+    const groupKey = parsed.prefix || ''
+    let group = byPrefix.get(groupKey)
+    if (!group) {
+      group = {
+        key: groupKey || 'other',
+        prefix: groupKey,
+        sectionKeys: [],
+        subtitles: [],
+        title: '',
+        items: [],
+      }
+      byPrefix.set(groupKey, group)
+      groups.push(group)
+    }
+
+    if (parsed.sectionKey && !group.sectionKeys.includes(parsed.sectionKey)) {
+      group.sectionKeys.push(parsed.sectionKey)
+    }
+    const subtitle = resolveSectionSubtitle(parsed, sectionTitles)
+    if (subtitle && !group.subtitles.includes(subtitle)) {
+      group.subtitles.push(subtitle)
+    }
+    group.items.push(item)
+  }
+
+  return groups.map((group) => {
+    const subtitleText = group.subtitles.join(' / ')
+    const title = group.prefix
+      ? subtitleText
+        ? `${group.prefix}. ${subtitleText}`
+        : group.prefix
+      : 'Thông tin khác'
+    return {
+      key: group.key,
+      prefix: group.prefix,
+      sectionKey: group.sectionKeys[0] || group.prefix,
+      title,
+      items: group.items,
+    }
+  })
+}
+
+export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTIONS) {
   if (!raw) return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null }
 
   if (Array.isArray(raw)) {
     let latestUpdatedAt = null
-    const items = raw.map((entry, index) => {
+    const items = sortAnswersByVersionPrefix(raw.map((entry, index) => {
       const updated = entry.updated_at || entry.created_at || null
       if (updated && (!latestUpdatedAt || String(updated) > String(latestUpdatedAt))) {
         latestUpdatedAt = updated
@@ -195,23 +319,28 @@ export function normalizeAnswersResponse(raw) {
       const text = entry.answer_text !== null && entry.answer_text !== undefined
         ? String(entry.answer_text)
         : stringifyAnswerValue(entry.answer_value)
+      const hasQuestionId =
+        entry.question_id !== null
+        && entry.question_id !== undefined
+        && String(entry.question_id).trim() !== ''
+      const questionId = hasQuestionId ? entry.question_id : `question_${index + 1}`
       return {
-        key: entry.id ? String(entry.id) : `${entry.question_id || 'q'}-${index}`,
-        question_id: entry.question_id || `question_${index + 1}`,
-        question_text: formatQuestionLabel(entry.question_id, entry.question_text),
+        key: entry.id ? String(entry.id) : `${questionId}-${index}`,
+        question_id: questionId,
+        question_text: formatQuestionLabel(entry.question_id, entry.question_text, lookupTable),
         question_option_id: entry.question_option_id ?? null,
         answer_text: text,
         answer_value: entry.answer_value ?? null,
         updated_at: updated,
       }
-    })
+    }))
     return { items, latestUpdatedAt, sessions: [], rawInstructions: null }
   }
 
   // Fallback for BenhAnResponse object shape returned by local Spring Boot controller
   if (typeof raw === 'object') {
     if (Array.isArray(raw.answers)) {
-      return normalizeAnswersResponse(raw.answers)
+      return normalizeAnswersResponse(raw.answers, lookupTable)
     }
 
     const items = []
@@ -232,7 +361,7 @@ export function normalizeAnswersResponse(raw) {
         items.push({
           key,
           question_id: key,
-          question_text: formatQuestionLabel(key),
+          question_text: formatQuestionLabel(key, '', lookupTable),
           question_option_id: null,
           answer_text: display,
           answer_value: null,
@@ -254,7 +383,7 @@ export function normalizeAnswersResponse(raw) {
   return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null }
 }
 
-export function buildTemplateQuestionMap(templateDetail) {
+export function buildTemplateQuestionMap(templateDetail, lookupTable = QUESTION_DESCRIPTIONS) {
   const map = new Map()
   if (!templateDetail || !Array.isArray(templateDetail.sections)) return map
   for (const section of templateDetail.sections) {
@@ -263,7 +392,7 @@ export function buildTemplateQuestionMap(templateDetail) {
       if (q?.question_id) {
         map.set(q.question_id, {
           question_id: q.question_id,
-          question_text: q.question_text || formatQuestionLabel(q.question_id),
+          question_text: formatQuestionLabel(q.question_id, q.question_text, lookupTable),
           type_question: q.type_question || 'text',
           options: Array.isArray(q.options) ? q.options : [],
           section_title: section.title || '',

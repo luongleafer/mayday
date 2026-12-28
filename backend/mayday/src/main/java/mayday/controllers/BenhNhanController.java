@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/doctor/patients")
+@RequestMapping({"/api/v1/doctor/patients", "/api/doctor/patients"})
 @RequiredArgsConstructor
 public class BenhNhanController {
 

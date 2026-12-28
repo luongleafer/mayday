@@ -8,23 +8,21 @@ import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
-import mayday.entities.bieumaukham.TrangThaiMauType;
-import mayday.exceptions.api.ApiException;
-import mayday.exceptions.api.InvalidRequestException;
-import mayday.exceptions.api.MissingParameterException;
+import mayday.entities.hosobenhan.*;
+import mayday.entities.nguoi.BenhNhan;
+import mayday.entities.phienkham.PhienKham;
+import mayday.entities.phienkham.PhienKhamCap;
+import mayday.entities.phienkham.PhienKhamMan;
 import mayday.exceptions.api.NotFoundException;
-import mayday.repositories.BenhNhanRepository;
-import mayday.repositories.CauHoiRepository;
-import mayday.repositories.MauBieuRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.Authentication;
+import mayday.repositories.*;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -250,6 +248,7 @@ public class MedicalRecordClassificationService {
             throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "Classification form has not been submitted");
         }
+        HoSoBenhAn savedHoSo = hoSoBenhAnRepository.save(hoSo);
 
         Long recordId = form.recordId();
         if (recordId == null) {

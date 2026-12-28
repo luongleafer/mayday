@@ -7,7 +7,7 @@ import mayday.exceptions.api.InvalidParameterValueException;
 public enum NguoiTraLoiType {
     BAC_SI("doctor"),
     BENH_NHAN("patient"),
-    BAC_SI_HOAC_BENH_NHAN("docpat");
+    BAC_SI_HOAC_BENH_NHAN("patdoc");
 
     private final String stringValue;
 

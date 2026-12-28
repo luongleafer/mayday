@@ -40,15 +40,14 @@ public class AccountController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logOut(Authentication authentication) {
+    public ResponseEntity<ApiResponse<Object>> logOut(Authentication authentication) {
         Jwt token = (Jwt) authentication.getCredentials();
-        if (token == null)
-            return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_TOKEN.getResponse());
+        assert token != null;
         jwtService.addTokenToBlacklist(token.getTokenValue());
-        return ResponseEntity.ok(ApiResponse.ok(null));
+        return ResponseEntity.ok(ApiResponse.ok(new Object()));
     }
 
-    @PutMapping("/change-password")
+    @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@RequestBody @Valid ChangePasswordRequest changePasswordRequest, Authentication authentication) {
         if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmPassword())) {
             return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
