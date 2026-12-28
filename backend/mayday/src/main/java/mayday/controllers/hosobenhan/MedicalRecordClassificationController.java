@@ -8,6 +8,7 @@ import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
 import mayday.services.hosobenhan.MedicalRecordClassificationService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -32,9 +33,10 @@ public class MedicalRecordClassificationController {
 
     @PostMapping({"", "/"})
     public ResponseEntity<CreateMedicalRecordResponseDto> set_medicalrecords_create(
-            @RequestBody CreateMedicalRecordRequestDto request
+            @RequestBody CreateMedicalRecordRequestDto request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(medicalRecordClassificationService.createMedicalRecord(request));
+        return ResponseEntity.ok(medicalRecordClassificationService.createMedicalRecord(request, Long.parseLong(authentication.getName())));
 
     }
 

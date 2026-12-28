@@ -1,5 +1,6 @@
 package mayday.controllers.hosobenhan;
 
+import mayday.dto.AnswerDTO;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.requests.CreditMedicalRecordsRequestBody;
 import mayday.dto.responses.MedicalRecordsAnswersResponse;
@@ -51,7 +52,7 @@ public class MedicalRecordManagementController {
     }
 
     @PutMapping("/{id}/answers")
-    ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody List<Answer> answers, Authentication authentication) {
+    ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody AnswerDTO answers, Authentication authentication) {
         Long viewerId = Long.parseLong(authentication.getName());
         return ApiResponse.ok(medicalRecordManagementService.updateMedicalRecordsAnswers(id, answers, viewerId));
     }

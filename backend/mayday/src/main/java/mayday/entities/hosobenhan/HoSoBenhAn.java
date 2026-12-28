@@ -6,8 +6,11 @@ import jakarta.persistence.*;
 import lombok.*;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.nguoi.BenhNhan;
+import mayday.entities.nguoi.NhanVien;
 import mayday.entities.phienkham.PhienKham;
 import org.hibernate.annotations.EmbeddedColumnNaming;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,6 +27,7 @@ import java.util.List;
 public class HoSoBenhAn {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long maHoSo;
 
     @Column(name = "maBenhNhan", insertable = false, updatable = false)
@@ -51,11 +55,11 @@ public class HoSoBenhAn {
     @Column(insertable = false, updatable = false)
     private Long maSubtypeCap;
 
-    @OneToOne(mappedBy = "hoSoBenhAn", cascade = CascadeType.ALL)
+    @OneToOne(mappedBy = "hoSoBenhAn", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JsonIgnore
     private BenhAnMayDayCap benhAnMayDayCap;
 
-    @OneToOne(mappedBy = "hoSoBenhAn", cascade = CascadeType.ALL)
+    @OneToOne(mappedBy = "hoSoBenhAn", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JsonIgnore
     private BenhAnMayDayMan benhAnMayDayMan;
 
@@ -67,6 +71,7 @@ public class HoSoBenhAn {
     @Embedded
     @EmbeddedColumnNaming("%s")
     @JsonUnwrapped
+    @Fetch(FetchMode.JOIN)
     private GenericRecordInformation genericRecordInformation;
 
     @Column(insertable = false, updatable = false)
@@ -75,5 +80,13 @@ public class HoSoBenhAn {
     @ManyToOne
     @JoinColumn(name = "maMauBanDau", referencedColumnName = "maMau")
     private MauBieu mauBanDau;
+
+    @Column(insertable = false, updatable = false)
+    private Long maNguoiTao;
+
+    @ManyToOne
+    @JoinColumn(name = "maNguoiTao", referencedColumnName = "maNhanVien")
+    @Setter
+    private NhanVien nguoiTao;
 
 }
