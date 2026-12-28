@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
 import { isTemplateActive, templateStatusLabel, templateStatusTone, validateTemplateForm } from './model/templates.js'
@@ -314,20 +315,13 @@ export function TemplatesListView({ session, onExpired }) {
               Trang trước
             </button>
             <div className="tmpl-page-numbers">
-              {Array.from({ length: bounds.totalPages }, (_, idx) => idx + 1).map((pageNum) => (
-                <button
-                  key={pageNum}
-                  type="button"
-                  className={`button tmpl-page-num ${pageNum === page ? 'button-primary' : 'button-secondary'}`}
-                  aria-current={pageNum === page ? 'page' : undefined}
-                  disabled={loading}
-                  onClick={() => {
-                    if (pageNum !== page) setPage(pageNum)
-                  }}
-                >
-                  {pageNum}
-                </button>
-              ))}
+              <PaginationNumbers
+                currentPage={page}
+                totalPages={bounds.totalPages}
+                buttonClass="tmpl-page-num"
+                disabled={loading}
+                onPageChange={setPage}
+              />
             </div>
             <button
               type="button"

@@ -5,6 +5,7 @@ import { navigate, usePathname } from '../../app/navigation.js'
 import { canAccess } from '../../app/permissions.js'
 import { Icon } from '../../shared/ui/Icon.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { Card } from '../../shared/stageshow/parts/Card'
 import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
 import { uas7Api, uas7Error } from './api.js'
@@ -190,9 +191,12 @@ function Pagination({ page, totalItems, onPageChange }) {
     <span className="uas7-muted">Hiển thị {start}–{end} trên {totalItems} mục</span>
     <div className="uas7-pagination-controls">
       <button className="button button-secondary" type="button" disabled={safePage <= 1} onClick={() => onPageChange(safePage - 1)}>Trang trước</button>
-      {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(pageNum => (
-        <button key={pageNum} type="button" className={`button uas7-page-num ${pageNum === safePage ? 'button-primary' : 'button-secondary'}`} onClick={() => onPageChange(pageNum)}>{pageNum}</button>
-      ))}
+      <PaginationNumbers
+        currentPage={safePage}
+        totalPages={totalPages}
+        buttonClass="uas7-page-num"
+        onPageChange={onPageChange}
+      />
       <button className="button button-secondary" type="button" disabled={safePage >= totalPages} onClick={() => onPageChange(safePage + 1)}>Trang sau</button>
     </div>
   </div>

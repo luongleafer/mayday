@@ -3,6 +3,7 @@ import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { adminErrorMessage, permissionsApi, rolePermissionsApi, rolesApi } from './api/admin.js'
 import { buildRoleTree, filterPermissionsByQuery, formatRoleLabel } from './model/admin.js'
@@ -490,20 +491,13 @@ function RolesTreeView({
               Trang trước
             </button>
             <div className="admin-page-numbers">
-              {Array.from({ length: bounds.totalPages }, (_, i) => i + 1).map((pageNum) => (
-                <button
-                  key={pageNum}
-                  type="button"
-                  className={`button admin-page-num ${pageNum === page ? 'button-primary' : 'button-secondary'}`}
-                  aria-current={pageNum === page ? 'page' : undefined}
-                  disabled={loading}
-                  onClick={() => {
-                    if (pageNum !== page) setPage(pageNum)
-                  }}
-                >
-                  {pageNum}
-                </button>
-              ))}
+              <PaginationNumbers
+                currentPage={page}
+                totalPages={bounds.totalPages}
+                buttonClass="admin-page-num"
+                disabled={loading}
+                onPageChange={setPage}
+              />
             </div>
             <button
               type="button"
@@ -990,20 +984,13 @@ function PermissionsListView({
               Trang trước
             </button>
             <div className="admin-page-numbers">
-              {Array.from({ length: bounds.totalPages }, (_, i) => i + 1).map((pageNum) => (
-                <button
-                  key={pageNum}
-                  type="button"
-                  className={`button admin-page-num ${pageNum === page ? 'button-primary' : 'button-secondary'}`}
-                  aria-current={pageNum === page ? 'page' : undefined}
-                  disabled={loading}
-                  onClick={() => {
-                    if (pageNum !== page) setPage(pageNum)
-                  }}
-                >
-                  {pageNum}
-                </button>
-              ))}
+              <PaginationNumbers
+                currentPage={page}
+                totalPages={bounds.totalPages}
+                buttonClass="admin-page-num"
+                disabled={loading}
+                onPageChange={setPage}
+              />
             </div>
             <button
               type="button"

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
@@ -408,21 +409,15 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                   Trang trước
                 </button>
                 <div className="patients-page-numbers">
-                  {Array.from({ length: bounds.totalPages }, (_, idx) => idx + 1).map((pageNum) => (
-                    <button
-                      key={pageNum}
-                      className={`button patients-page-num ${pageNum === page ? 'button-primary' : 'button-secondary'}`}
-                      type="button"
-                      aria-current={pageNum === page ? 'page' : undefined}
-                      onClick={() => {
-                        if (pageNum === page) return
-                        setState((current) => ({ ...current, status: 'loading', error: null }))
-                        setPage(pageNum)
-                      }}
-                    >
-                      {pageNum}
-                    </button>
-                  ))}
+                  <PaginationNumbers
+                    currentPage={page}
+                    totalPages={bounds.totalPages}
+                    buttonClass="patients-page-num"
+                    onPageChange={(pageNum) => {
+                      setState((current) => ({ ...current, status: 'loading', error: null }))
+                      setPage(pageNum)
+                    }}
+                  />
                 </div>
                 <button
                   className="button button-secondary patients-page-btn"
