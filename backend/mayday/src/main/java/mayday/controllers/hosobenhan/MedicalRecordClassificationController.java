@@ -25,9 +25,10 @@ public class MedicalRecordClassificationController {
 
     @PostMapping("/classify")
     public ResponseEntity<ClassifyRecordResponseDto> classify(
-            @RequestBody ClassifyRecordRequestDto request
+            @RequestBody ClassifyRecordRequestDto request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(medicalRecordClassificationService.classifyRecord(request));
+        return ResponseEntity.ok(medicalRecordClassificationService.classifyRecord(request, authentication));
 
     }
 
@@ -36,7 +37,7 @@ public class MedicalRecordClassificationController {
             @RequestBody CreateMedicalRecordRequestDto request,
             Authentication authentication
     ) {
-        return ResponseEntity.ok(medicalRecordClassificationService.createMedicalRecord(request, Long.parseLong(authentication.getName())));
+        return ResponseEntity.ok(medicalRecordClassificationService.createMedicalRecord(request, authentication));
 
     }
 

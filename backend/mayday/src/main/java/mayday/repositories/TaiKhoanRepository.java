@@ -14,6 +14,8 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
 
     Optional<TaiKhoan> findByTenDangNhap(String username);
 
+    Optional<TaiKhoan> findByNguoi_MaNguoi(Long maNguoi);
+
     void deleteTaiKhoanByTenDangNhap(String username);
 
     @Query("select a from TaiKhoan a join fetch a.nguoi join fetch a.vaiTro where a.tenDangNhap = :username")
