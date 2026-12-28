@@ -1,13 +1,16 @@
 package mayday.controllers;
 
 import lombok.RequiredArgsConstructor;
+import mayday.dto.UAS7CycleItemDto;
 import mayday.dto.UAS7EligibilityData;
 import mayday.dto.requests.UAS7CreateRequestDto;
+import mayday.dto.requests.UAS7CycleCreateRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.UAS7ScoreItemDto;
 import mayday.services.UAS7Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,5 +45,34 @@ public class UAS7Controller {
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> getPatientHistory(
             @PathVariable("patient_id") String patientId) {
         return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId));
+    }
+
+    // uas705
+    @GetMapping("/cycles")
+    @PreAuthorize("hasRole('patient')")
+    public ResponseEntity<ApiResponse<List<UAS7CycleItemDto>>> getMyCycles(Authentication authentication) {
+        Long maBenhNhan = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(uas7Service.getMyUas7Cycles(maBenhNhan));
+    }
+
+    // uas706
+    @PostMapping("/cycles")
+    @PreAuthorize("hasRole('patient')")
+    public ResponseEntity<ApiResponse<UAS7CycleItemDto>> createCycle(
+            @RequestBody UAS7CycleCreateRequestDto request,
+            Authentication authentication) {
+        Long maBenhNhan = Long.parseLong(authentication.getName());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(uas7Service.createUas7Cycle(maBenhNhan, request));
+    }
+
+    // uas707
+    @GetMapping("/cycles/{cycle_id}")
+    @PreAuthorize("hasRole('patient')")
+    public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> getMyCycleScores(
+            @PathVariable("cycle_id") String cycleId,
+            Authentication authentication) {
+        Long maBenhNhan = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(uas7Service.getMyUas7CycleScores(maBenhNhan, cycleId));
     }
 }

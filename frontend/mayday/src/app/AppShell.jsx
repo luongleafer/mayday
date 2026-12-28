@@ -13,6 +13,13 @@ import './header-notifications.css'
 
 export function AppShell({ sections, activeSectionId, session, onSearch, onSignOut, children }) {
   const pathname = usePathname()
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('mayday.sidebar.collapsed')
+      if (saved !== null) return saved === 'true'
+    } catch { /* Navigation remains available when storage is blocked. */ }
+    return window.matchMedia('(max-width: 700px)').matches
+  })
   const [notifications, setNotifications] = useState([])
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false)
   const [selectedNotif, setSelectedNotif] = useState(null)
@@ -20,6 +27,12 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   const notifWrapRef = useRef(null)
   const canViewNotif = canAccess(session, 'notifications:view')
   const unreadCount = notifications.filter((n) => !isNotificationRead(n)).length
+
+  function toggleSidebar() {
+    const next = !sidebarCollapsed
+    setSidebarCollapsed(next)
+    try { window.localStorage.setItem('mayday.sidebar.collapsed', String(next)) } catch { /* Optional preference. */ }
+  }
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
@@ -102,7 +115,8 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   }
   return (
     <div className="app-shell resource-shell">
-      <ResourceSidebar sections={sections} activeSectionId={activeSectionId} pathname={pathname} session={session} />
+      <ResourceSidebar sections={sections} activeSectionId={activeSectionId} pathname={pathname} session={session}
+        collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       <div className="workspace-body">
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <header className="app-header">

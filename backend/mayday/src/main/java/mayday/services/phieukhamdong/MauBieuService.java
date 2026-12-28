@@ -105,9 +105,11 @@ public class MauBieuService {
             template.setPhienBan(request.version());
         }
         if (request.isActive() != null) {
-            try {
-                template.setTrangThai(TrangThaiMauType.valueOf(request.isActive().trim()));
-            } catch (IllegalArgumentException e) {
+            if (request.isActive().equals("0")) {
+                template.setTrangThai(TrangThaiMauType.NGUNG_DUNG);
+            } else if (request.isActive().equals("1")) {
+                template.setTrangThai(TrangThaiMauType.NHAP);
+            } else {
                 throw new InvalidParameterValueException();
             }
         }

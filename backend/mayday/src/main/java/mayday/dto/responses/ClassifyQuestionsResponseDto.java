@@ -23,6 +23,12 @@ public class ClassifyQuestionsResponseDto {
     @JsonProperty("message")
     private String message;
 
+    @JsonProperty("classification_template_id")
+    private Long classificationTemplateId;
+
+    @JsonProperty("classification_template_version")
+    private Integer classificationTemplateVersion;
+
     @JsonProperty("data")
     private List<ClassifyQuestionDto> data;
 }

@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.EmbeddedColumnNaming;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 @Entity
 @Table(name = "benhanmaydayman")
@@ -28,6 +30,7 @@ public class BenhAnMayDayMan {
     @Embedded
     @EmbeddedColumnNaming("%s")
     @JsonUnwrapped
+    @Fetch(FetchMode.JOIN)
     private ChronicRecordInformation chronicRecordInformation;
 
     @OneToOne(mappedBy = "benhAnMayDayMan")

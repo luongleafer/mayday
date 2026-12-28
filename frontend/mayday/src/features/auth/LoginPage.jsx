@@ -157,7 +157,7 @@ export function LoginPage({ notice, onSignIn }) {
           <p>
             {isRegister
               ? 'Đã có tài khoản DrMayDay? Đăng nhập để tiếp tục theo dõi hồ sơ của bạn.'
-              : 'Nhập thông tin cá nhân và bắt đầu hành trình cùng chúng tôi.'}
+              : 'Quản lý hồ sơ, theo dõi điều trị.'}
           </p>
           <button
             className="login-pill login-welcome-switch"

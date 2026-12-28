@@ -111,6 +111,74 @@ function RoleSelect({ id, value, options, onChange, placeholder = 'Chọn vai tr
   )
 }
 
+function StaffAssignmentFields({ idPrefix, catalog, loading, values, onChange }) {
+  const branches = catalog?.branches ?? []
+  const departments = (catalog?.departments ?? []).filter(
+    (d) => String(d.branch_id) === String(values.branch_id),
+  )
+  const rooms = (catalog?.rooms ?? []).filter(
+    (r) => String(r.department_id) === String(values.department_id),
+  )
+
+  return (
+    <div className="admin-form-grid">
+      <div className="admin-field">
+        <label htmlFor={`${idPrefix}-branch`}>Chi nhánh làm việc *</label>
+        <select
+          id={`${idPrefix}-branch`}
+          className="admin-select"
+          disabled={loading}
+          value={values.branch_id}
+          onChange={(e) => {
+            const nextBranch = e.target.value
+            const nextDepts = (catalog?.departments ?? []).filter((d) => String(d.branch_id) === nextBranch)
+            onChange({
+              branch_id: nextBranch,
+              department_id: nextDepts[0]?.id ? String(nextDepts[0].id) : '',
+              room_id: '',
+            })
+          }}
+        >
+          <option value="">{loading ? 'Đang tải…' : 'Chọn chi nhánh'}</option>
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>{b.name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="admin-field">
+        <label htmlFor={`${idPrefix}-department`}>Khoa phòng *</label>
+        <select
+          id={`${idPrefix}-department`}
+          className="admin-select"
+          disabled={loading || !values.branch_id}
+          value={values.department_id}
+          onChange={(e) => onChange({ ...values, department_id: e.target.value, room_id: '' })}
+        >
+          <option value="">{loading ? 'Đang tải…' : 'Chọn khoa phòng'}</option>
+          {departments.map((d) => (
+            <option key={d.id} value={d.id}>{d.name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="admin-field admin-field-full">
+        <label htmlFor={`${idPrefix}-room`}>Phòng khám</label>
+        <select
+          id={`${idPrefix}-room`}
+          className="admin-select"
+          disabled={loading || !values.department_id}
+          value={values.room_id}
+          onChange={(e) => onChange({ ...values, room_id: e.target.value })}
+        >
+          <option value="">Không gán phòng cố định</option>
+          {rooms.map((r) => (
+            <option key={r.id} value={r.id}>{r.name}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}
+
 export function UsersPage({ route, session, sections, onSignOut, onExpired }) {
   const allowed = canAccess(session, 'users:view')
   const [roles, setRoles] = useState([])
@@ -224,7 +292,12 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
     gender: 'female',
     role_id: '',
     is_active: 1,
+    branch_id: '',
+    department_id: '',
+    room_id: '',
   })
+  const [createCatalog, setCreateCatalog] = useState({ branches: [], departments: [], rooms: [] })
+  const [createCatalogLoading, setCreateCatalogLoading] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [detailTarget, setDetailTarget] = useState(null)
@@ -467,8 +540,46 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
   }
 
   const effectiveCreateRoleId = createForm.role_id || (roles[0]?.id ? String(roles[0].id) : '')
+  const createIsStaff = isStaffRole(effectiveCreateRoleId, roles)
+
+  useEffect(() => {
+    if (!createOpen || !createIsStaff || createCatalog.branches.length > 0) return
+    let active = true
+    setCreateCatalogLoading(true)
+    Promise.all([
+      loadBranches(undefined, { accessToken: session.accessToken }),
+      loadDepartments(undefined, { accessToken: session.accessToken }),
+      loadRooms(undefined, { accessToken: session.accessToken }),
+    ])
+      .then(([bList, dList, rList]) => {
+        if (!active) return
+        const b = Array.isArray(bList) ? bList : []
+        const d = Array.isArray(dList) ? dList : []
+        const r = Array.isArray(rList) ? rList : []
+        setCreateCatalog({ branches: b, departments: d, rooms: r })
+        const initBranch = b[0]?.id ? String(b[0].id) : ''
+        const matchingDepts = d.filter((dep) => String(dep.branch_id) === initBranch)
+        const initDept = matchingDepts[0]?.id ? String(matchingDepts[0].id) : ''
+        setCreateForm((p) => ({
+          ...p,
+          branch_id: p.branch_id || initBranch,
+          department_id: p.department_id || initDept,
+        }))
+      })
+      .catch((err) => {
+        if (!active) return
+        if (err?.status === 401) onExpired?.(session.accessToken)
+        else setCreateError(adminErrorMessage(err, 'Không thể tải danh mục chi nhánh, khoa phòng.'))
+      })
+      .finally(() => {
+        if (active) setCreateCatalogLoading(false)
+      })
+    return () => { active = false }
+  }, [createOpen, createIsStaff, createCatalog.branches.length, session.accessToken, onExpired])
 
   function openCreateModal() {
+    const firstBranch = createCatalog.branches[0]?.id ? String(createCatalog.branches[0].id) : ''
+    const firstDept = createCatalog.departments.find((d) => String(d.branch_id) === firstBranch)?.id
     setCreateForm({
       full_name: '',
       phone: '',
@@ -476,6 +587,9 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
       gender: 'female',
       role_id: roles[0]?.id ? String(roles[0].id) : '',
       is_active: 1,
+      branch_id: firstBranch,
+      department_id: firstDept ? String(firstDept) : '',
+      room_id: '',
     })
     setCreateError('')
     setCreateOpen(true)
@@ -490,10 +604,18 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
       setCreateError(validationError)
       return
     }
+    if (createIsStaff && (!payload.branch_id || !payload.department_id)) {
+      setCreateError('Vui lòng chọn chi nhánh và khoa phòng cho nhân viên.')
+      return
+    }
     setCreating(true)
     setCreateError('')
     try {
-      await adminUsersApi.create(payload, { accessToken: session.accessToken })
+      if (createIsStaff) {
+        await adminUsersApi.createStaff(payload, { accessToken: session.accessToken })
+      } else {
+        await adminUsersApi.create(payload, { accessToken: session.accessToken })
+      }
       setCreateOpen(false)
       onBanner?.({ tone: 'success', text: `Đã tạo tài khoản ${createForm.full_name.trim()}.` })
       loadList()
@@ -758,6 +880,16 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 />
               </div>
             </div>
+
+            {createIsStaff && (
+              <StaffAssignmentFields
+                idPrefix="modal-staff"
+                catalog={createCatalog}
+                loading={createCatalogLoading}
+                values={createForm}
+                onChange={(next) => setCreateForm((p) => ({ ...p, ...next }))}
+              />
+            )}
 
             <div className="admin-modal-actions">
               <button
@@ -1085,11 +1217,52 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
     gender: 'female',
     role_id: '',
     is_active: 1,
+    branch_id: '',
+    department_id: '',
+    room_id: '',
   })
+  const [catalog, setCatalog] = useState({ branches: [], departments: [], rooms: [] })
+  const [catalogLoading, setCatalogLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   const effectiveRoleId = form.role_id || (roles[0]?.id ? String(roles[0].id) : '')
+  const staffRole = isStaffRole(effectiveRoleId, roles)
+
+  useEffect(() => {
+    if (!staffRole || catalog.branches.length > 0) return
+    let active = true
+    setCatalogLoading(true)
+    Promise.all([
+      loadBranches(undefined, { accessToken: session.accessToken }),
+      loadDepartments(undefined, { accessToken: session.accessToken }),
+      loadRooms(undefined, { accessToken: session.accessToken }),
+    ])
+      .then(([bList, dList, rList]) => {
+        if (!active) return
+        const b = Array.isArray(bList) ? bList : []
+        const d = Array.isArray(dList) ? dList : []
+        const r = Array.isArray(rList) ? rList : []
+        setCatalog({ branches: b, departments: d, rooms: r })
+        const initBranch = b[0]?.id ? String(b[0].id) : ''
+        const matchingDepts = d.filter((dep) => String(dep.branch_id) === initBranch)
+        const initDept = matchingDepts[0]?.id ? String(matchingDepts[0].id) : ''
+        setForm((p) => ({
+          ...p,
+          branch_id: p.branch_id || initBranch,
+          department_id: p.department_id || initDept,
+        }))
+      })
+      .catch((err) => {
+        if (!active) return
+        if (err?.status === 401) onExpired?.(session.accessToken)
+        else setError(adminErrorMessage(err, 'Không thể tải danh mục chi nhánh, khoa phòng.'))
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false)
+      })
+    return () => { active = false }
+  }, [staffRole, catalog.branches.length, session.accessToken, onExpired])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -1100,10 +1273,18 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
       setError(validationError)
       return
     }
+    if (staffRole && (!payload.branch_id || !payload.department_id)) {
+      setError('Vui lòng chọn chi nhánh và khoa phòng cho nhân viên.')
+      return
+    }
     setSubmitting(true)
     setError('')
     try {
-      await adminUsersApi.create(payload, { accessToken: session.accessToken })
+      if (staffRole) {
+        await adminUsersApi.createStaff(payload, { accessToken: session.accessToken })
+      } else {
+        await adminUsersApi.create(payload, { accessToken: session.accessToken })
+      }
       onSuccess(`Đã tạo tài khoản ${form.full_name.trim()}.`)
     } catch (err) {
       if (err?.status === 401) {
@@ -1216,6 +1397,16 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
         </div>
+
+        {staffRole && (
+          <StaffAssignmentFields
+            idPrefix="user-create-staff"
+            catalog={catalog}
+            loading={catalogLoading}
+            values={form}
+            onChange={(next) => setForm((p) => ({ ...p, ...next }))}
+          />
+        )}
 
         <div className="admin-form-actions">
           <button type="button" className="button button-secondary" onClick={() => navigate('/users')}>

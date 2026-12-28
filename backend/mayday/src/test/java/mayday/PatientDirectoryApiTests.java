@@ -8,6 +8,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -22,6 +24,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WithMockUser(username = "1", roles = "doctor")
 @Transactional
 class PatientDirectoryApiTests {
+    @DynamicPropertySource
+    static void testKeys(DynamicPropertyRegistry properties) throws Exception {
+        PatientTestKeys.register(properties);
+    }
+
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
 

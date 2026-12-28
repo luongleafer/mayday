@@ -12,7 +12,9 @@ import java.util.Optional;
 
 public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
     boolean existsByMaHoSoAndMaBacSi(Long maHoSo, Long maBacSi);
+
     boolean existsByMaHoSo(Long maHoSo);
+
     List<PhienKham> findByMaHoSo(Long maHoSo);
 
     String VISIT_PROJECTION = """

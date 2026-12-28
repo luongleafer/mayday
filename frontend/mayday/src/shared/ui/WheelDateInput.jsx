@@ -63,10 +63,9 @@ export function WheelDateInput({ id, value, onChange, disabled = false, min = ''
     setError(''); setDisplay(displayDate(next)); emit(next); setOpen(false)
   }
 
-  const maxDate = new Date(effectiveMax + 'T00:00:00Z')
-  const maxYear = maxDate.getUTCFullYear()
-  const maxMonth = maxDate.getUTCMonth()
-  const maxDay = maxDate.getUTCDate()
+  const maxDate = effectiveMax ? new Date(effectiveMax + 'T00:00:00Z') : null
+  const maxYear = maxDate ? maxDate.getUTCFullYear() : new Date().getUTCFullYear() + 100
+  const maxMonth = maxDate ? maxDate.getUTCMonth() : 11
   const daysInMonth = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate()
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1).filter(day => { const candidate = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`; return (!min || candidate >= min) && (!effectiveMax || candidate <= effectiveMax) })
   const availableMonths = Array.from({ length: 12 }, (_, i) => i).filter(month => !effectiveMax || cursor.year < maxYear || month <= maxMonth)
