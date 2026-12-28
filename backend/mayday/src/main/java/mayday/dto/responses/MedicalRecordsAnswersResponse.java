@@ -72,13 +72,10 @@ public record MedicalRecordsAnswersResponse(
         @JsonProperty("form_id") Long formId,
         boolean editable,
         List<?> answers,
-        @JsonProperty("pre_visit_form") PreVisitAnswersResponse preVisitForm
+        @JsonProperty("pre_visit_form") PreVisitAnswersResponse preVisitForm,
+        @JsonProperty("session_id") Long sessionId
 ) {
-    public MedicalRecordsAnswersResponse(PhienKham session, boolean editable, PreVisitAnswersResponse preVisitForm) {
-        this(null, null, editable, AnswerListMapper.map(session), preVisitForm);
-    }
-
     public MedicalRecordsAnswersResponse(PreVisitAnswersResponse form) {
-        this(form.templateId(), form.formId(), form.editable(), form.answers(), null);
+        this(form.templateId(), form.formId(), form.editable(), form.answers(), null, null);
     }
 }

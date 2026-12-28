@@ -41,16 +41,20 @@ public class PreVisitFormService {
             return Optional.empty();
         }
         Form form = existing.orElseGet(() -> new Form(null, activeTemplate(false), null));
-        JsonNode values = form.id() == null ? objectMapper.createObjectNode() :
+        return Optional.of(readAnswers(form.templateId(), form.id(),
+                editable && !"DA_NOP".equals(form.status()), "BENH_NHAN"));
+    }
+
+    PreVisitAnswersResponse readAnswers(Long templateId, Long formId, boolean editable, String respondent) {
+        JsonNode values = formId == null ? objectMapper.createObjectNode() :
                 objectMapper.readTree(jdbcTemplate.queryForObject(
-                        "select cast(public.fn_doc_cau_tra_loi(?) as text)", String.class, form.id()));
-        var answers = questions(form.templateId()).values().stream()
+                        "select cast(public.fn_doc_cau_tra_loi(?) as text)", String.class, formId));
+        var answers = questions(templateId, respondent).values().stream()
                 .map(question -> new PreVisitAnswersResponse.Item(
                         question.id(), question.code(), question.text(), question.type().getStringValue(),
                         question.required(), question.options(), values.get(question.code())))
                 .toList();
-        return Optional.of(new PreVisitAnswersResponse(form.templateId(), form.id(),
-                editable && !"DA_NOP".equals(form.status()), answers));
+        return new PreVisitAnswersResponse(templateId, formId, editable, answers);
     }
 
     // The caller holds a write lock on hosobenhan before entering this method.
@@ -59,11 +63,24 @@ public class PreVisitFormService {
         if ("DA_NOP".equals(form.status())) {
             throw closedForm();
         }
-        if (request.templateId() != null && !request.templateId().equals(form.templateId())) {
+        Map<String, Object> values = answerValues(form.templateId(), request, "BENH_NHAN");
+        Long formId = form.id();
+        if (formId == null) {
+            formId = jdbcTemplate.queryForObject("""
+                    insert into public.phieutraloi (ma_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi)
+                    values (?, ?, ?, ?)
+                    returning ma_phieu
+                    """, Long.class, form.templateId(), patientId, recordId, patientId);
+        }
+        return persistAnswers(formId, values);
+    }
+
+    Map<String, Object> answerValues(Long templateId, MedicalRecordAnswersRequest request, String respondent) {
+        if (request.templateId() != null && !request.templateId().equals(templateId)) {
             throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "Mẫu phiếu đã thay đổi. Vui lòng tải lại.");
         }
-        Map<Long, Question> questions = questions(form.templateId());
+        Map<Long, Question> questions = questions(templateId, respondent);
         Map<String, Question> byIdOrCode = new LinkedHashMap<>();
         for (Question question : questions.values()) {
             byIdOrCode.put(question.code(), question);
@@ -77,14 +94,10 @@ public class PreVisitFormService {
             }
             values.put(question.code(), normalize(question, answer.value()));
         }
-        Long formId = form.id();
-        if (formId == null) {
-            formId = jdbcTemplate.queryForObject("""
-                    insert into public.phieutraloi (ma_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi)
-                    values (?, ?, ?, ?)
-                    returning ma_phieu
-                    """, Long.class, form.templateId(), patientId, recordId, patientId);
-        }
+        return values;
+    }
+
+    int persistAnswers(Long formId, Map<String, Object> values) {
         return Objects.requireNonNull(jdbcTemplate.queryForObject(
                 "select public.fn_luu_cau_tra_loi(?, cast(? as jsonb))", Integer.class,
                 formId, objectMapper.writeValueAsString(values)));
@@ -118,7 +131,7 @@ public class PreVisitFormService {
                 .stream().findFirst().orElseThrow(() -> new NotFoundException("Published pre-visit template", FORM_TYPE));
     }
 
-    private Map<Long, Question> questions(long templateId) {
+    private Map<Long, Question> questions(long templateId, String respondent) {
         Map<Long, Question> questions = new LinkedHashMap<>();
         jdbcTemplate.query("""
                 select q.ma_cau_hoi, q.ma_code, q.noi_dung, q.loai_cau_hoi, q.bat_buoc,
@@ -127,7 +140,7 @@ public class PreVisitFormService {
                 from public.cauhoi q
                 join public.phanmau p on p.ma_phan = q.ma_phan and p.ma_mau = q.ma_mau
                 left join public.luachon l on l.ma_cau_hoi = q.ma_cau_hoi
-                where q.ma_mau = ? and p.nguoi_tra_loi in ('BENH_NHAN', 'BAC_SI_HOAC_BENH_NHAN')
+                where q.ma_mau = ? and p.nguoi_tra_loi in (?, 'BAC_SI_HOAC_BENH_NHAN')
                 order by p.thu_tu, q.thu_tu, l.thu_tu
                 """, row -> {
             long id = row.getLong("ma_cau_hoi");
@@ -143,7 +156,7 @@ public class PreVisitFormService {
                 question.options().add(new QuestionOptionDTO(optionId, row.getString("option_text"),
                         row.getString("option_code"), row.getInt("option_order")));
             }
-        }, templateId);
+        }, templateId, respondent);
         return questions;
     }
 
