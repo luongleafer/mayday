@@ -1,6 +1,7 @@
 package mayday.utils;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -8,7 +9,15 @@ import java.util.regex.Pattern;
 import mayday.entities.nguoi.Gender;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidParameterValueException;
+
+import java.util.regex.Pattern;
+
+import mayday.exceptions.api.InvalidRequestException;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.InvalidParameterValueException;
 import mayday.exceptions.api.MissingParameterException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.parameters.P;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -104,7 +113,6 @@ public final class TextUtils {
     }
 
     public static String getUniqueName(String prefix) {
-        return prefix + Instant.now().getEpochSecond();
+        return prefix + OffsetDateTime.now();
     }
-
 }

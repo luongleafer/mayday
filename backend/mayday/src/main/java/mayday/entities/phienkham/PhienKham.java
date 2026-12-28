@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.NhanVien;
 import mayday.entities.hosobenhan.BenhAnType;
@@ -70,8 +71,7 @@ public class PhienKham {
     private Integer lanKhamThu;
 
 
-    @Enumerated(EnumType.STRING)
-    private BenhAnType loaiPhienKham;
+    private String loaiPhienKham;
 
     private Boolean luuHuyetThanh;
 
@@ -88,6 +88,13 @@ public class PhienKham {
 
     @Setter
     private String danDo;
+
+    @Column(insertable = false, updatable = false)
+    private Long maMau;
+
+    @ManyToOne
+    @JoinColumn(name = "maMau", referencedColumnName = "maMau")
+    private MauBieu mauBieu;
 
     @JsonIgnore
     public PhienKhamCap getPhienKhamCap() {

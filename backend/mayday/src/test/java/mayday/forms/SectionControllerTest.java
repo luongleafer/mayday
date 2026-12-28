@@ -71,8 +71,8 @@ public class SectionControllerTest extends DoctorFunctionalityBaseTest {
     public void createNewValidSectionShouldSuccess() throws Exception {
         CreateSectionRequest request = new CreateSectionRequest(
                 getUniqueName("Section "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         long newSectionId = successfullyCreateNewSection(request);
@@ -89,8 +89,8 @@ public class SectionControllerTest extends DoctorFunctionalityBaseTest {
     public void cannotCreateSectionForATemplateThatDoesNotExist() throws Exception {
         CreateSectionRequest request = new CreateSectionRequest(
                 getUniqueName("Section "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         mockMvc.perform(
@@ -105,14 +105,14 @@ public class SectionControllerTest extends DoctorFunctionalityBaseTest {
     public void cannotCreateTwoSectionsWithTheSameOrder() throws Exception {
         CreateSectionRequest request1 = new CreateSectionRequest(
                 getUniqueName("Section "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         CreateSectionRequest request2 = new CreateSectionRequest(
                 getUniqueName("Section 2 "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         long newSectionId = successfullyCreateNewSection(request1);
@@ -126,8 +126,8 @@ public class SectionControllerTest extends DoctorFunctionalityBaseTest {
     public void validEditShouldBeSuccessful() throws Exception {
         CreateSectionRequest createRequest = new CreateSectionRequest(
                 getUniqueName("Section "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         CreateSectionRequest editRequest = new CreateSectionRequest(
@@ -150,19 +150,19 @@ public class SectionControllerTest extends DoctorFunctionalityBaseTest {
     public void sectionOrderCannotBeChangedToExistingOrder() throws Exception {
         CreateSectionRequest request1 = new CreateSectionRequest(
                 getUniqueName("Section "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         CreateSectionRequest request2 = new CreateSectionRequest(
                 getUniqueName("Section 2 "),
-                2,
-                true,
+                "2",
+                "1",
                 "doctor"
         );
         long firstSectionId = successfullyCreateNewSection(request1);
         long secondSectionId = successfullyCreateNewSection(request2);
-        CreateSectionRequest editRequest = new CreateSectionRequest(null, 2, null, null);
+        CreateSectionRequest editRequest = new CreateSectionRequest(null, "2", null, null);
         editSection(firstSectionId, editRequest)
                 .andExpect(jsonPath("$.code").value(ApiResponseEnum.INVALID_PARAMETER_VALUE.getCode()));
         deleteSection(firstSectionId);

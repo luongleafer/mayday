@@ -19,4 +19,6 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
 
     @Query("select s from PhienKham s join fetch s.hoSoBenhAn where s.maHoSo = :recordId order by s.maPhienKham limit 1")
     Optional<PhienKham> getPhienKhamByMaHoSo(Long recordId);
+
+    Integer countByMaHoSo(Long maHoSo);
 }
