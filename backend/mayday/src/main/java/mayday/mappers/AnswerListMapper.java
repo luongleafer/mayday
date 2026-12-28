@@ -1,13 +1,10 @@
 package mayday.mappers;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import mayday.entities.hosobenhan.BenhAnMayDayCap;
-import mayday.entities.hosobenhan.BenhAnMayDayMan;
-import mayday.entities.hosobenhan.HoSoBenhAn;
-import mayday.entities.phienkham.PhienKham;
-import mayday.entities.phienkham.PhienKhamCap;
-import mayday.entities.phienkham.PhienKhamMan;
+import mayday.entities.hosobenhan.*;
+import mayday.entities.phienkham.*;
 import mayday.entities.qa.Answer;
+import mayday.entities.qa.Option;
 import mayday.entities.qa.QuestionPrefix;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -17,6 +14,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 
 public class AnswerListMapper {
     public static <T> List<Answer> toListOfAnswers(T record, String prefix) {
@@ -27,7 +25,7 @@ public class AnswerListMapper {
         if (values == null || values.isEmpty()) return answers;
         values.forEach((key, value) ->
                        {
-                           if (value != null) answers.add(new Answer(prefix + key, value.toString()));
+                           answers.add(new Answer(prefix + key, value == null ? null : String.valueOf(value)));
                        }
         );
         return answers;
@@ -40,7 +38,7 @@ public class AnswerListMapper {
         ).forEach(
                 answer -> map.put(
                         answer.getQuestionId().substring(prefix.length()),
-                        answer.getAnswerValue()
+                        answer.getAnswerValue() == null || String.valueOf(answer.getAnswerValue()).isBlank() ? null : answer.getAnswerValue()
                 )
         );
         int updatedCount = 0;
@@ -68,21 +66,34 @@ public class AnswerListMapper {
         var answers = new ArrayList<Answer>();
         answers.addAll(toListOfAnswers(medicalRecord.getGenericRecordInformation(), QuestionPrefix.HANH_CHINH.toString()));
         answers.add(new Answer(QuestionPrefix.DAU_HIEU_SINH_TON.toString(), session.getBangDauHieuSinhTon()));
-        answers.add(new Answer(QuestionPrefix.HOAN_CANH_KHOI_PHAT.toString(), medicalRecord.getHoanCanhKhoiphatDiUng()));
+//        answers.add(new Answer(QuestionPrefix.HOAN_CANH_KHOI_PHAT.toString(),
+//                               Optional.ofNullable(medicalRecord.getHoanCanhKhoiphatDiUng()).orElse(new HoanCanhKhoiphatDiUng())
+//        ));
         if (medicalRecord.getLoaiBenhAn().equals("CAP")) {
             BenhAnMayDayCap acuteRecord = medicalRecord.getBenhAnMayDayCap();
             PhienKhamCap acuteSession = session.getPhienKhamCap();
-            answers.addAll(toListOfAnswers(acuteRecord.getAcuteRecordInformation(), QuestionPrefix.BENH_AN_CAP.toString()));
-            answers.addAll(toListOfAnswers(acuteRecord.getInfectionStatus(), QuestionPrefix.NHIEM_TRUNG.toString()));
-            answers.addAll(toListOfAnswers(acuteSession.getThongTinKhamCap(), QuestionPrefix.TRIEU_CHUNG_LAM_SANG.toString()));
-            answers.add(new Answer(QuestionPrefix.TON_THUONG_CAP_TINH.toString(), acuteSession.getTonThuongCapTinh()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(acuteRecord.getAcuteRecordInformation()).orElse(new AcuteRecordInformation()),
+                    QuestionPrefix.BENH_AN_CAP.toString()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(acuteRecord.getInfectionStatus()).orElse(new InfectionStatus()), QuestionPrefix.NHIEM_TRUNG.toString()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(acuteSession.getThongTinKhamCap()).orElse(new AcuteSessionInformation()), QuestionPrefix.TRIEU_CHUNG_LAM_SANG.toString()));
+            answers.add(new Answer(QuestionPrefix.TON_THUONG_CAP_TINH.toString(),
+                                   acuteSession.getTonThuongCapTinh()
+            ));
         } else {
             BenhAnMayDayMan chronicRecord = medicalRecord.getBenhAnMayDayMan();
             PhienKhamMan chronicSession = session.getPhienKhamMan();
-            answers.addAll(toListOfAnswers(chronicRecord.getChronicRecordInformation(), QuestionPrefix.BENH_AN_MAN.toString()));
-            answers.addAll(toListOfAnswers(chronicRecord.getClinicHistoryDetail(), QuestionPrefix.BENH_SU.toString()));
-            answers.addAll(toListOfAnswers(chronicRecord.getPersonalMedicalHistory(), QuestionPrefix.TIEN_SU_BAN_THAN.toString()));
-            answers.addAll(toListOfAnswers(chronicSession.getThongTinKhamMan(), QuestionPrefix.BENH_AN_MAN.toString()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(chronicRecord.getChronicRecordInformation()).orElse(new ChronicRecordInformation()),
+                    QuestionPrefix.BENH_AN_MAN.toString()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(chronicRecord.getClinicHistoryDetail()).orElse(new ClinicHistoryDetail()), QuestionPrefix.BENH_SU.toString()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(chronicRecord.getPersonalMedicalHistory()).orElse(new PersonalMedicalHistory()), QuestionPrefix.TIEN_SU_BAN_THAN.toString()));
+            answers.addAll(toListOfAnswers(
+                    Optional.ofNullable(chronicSession.getThongTinKhamMan()).orElse(new ChronicSessionInformation()), QuestionPrefix.BENH_AN_MAN.toString()));
             answers.add(new Answer(QuestionPrefix.TON_THUONG_SAN_PHU.toString(), chronicSession.getTonThuongSanPhu()));
         }
         return answers;

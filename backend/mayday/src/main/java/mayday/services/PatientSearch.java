@@ -13,16 +13,19 @@ final class PatientSearch {
 
     static List<PatientItemDto> ranked(List<PatientItemDto> candidates, String keyword, String sortBy, boolean desc) {
         var query = FuzzySearch.query(keyword);
-        Comparator<Hit> order = Comparator.comparing(Hit::match, FuzzySearch.BEST_FIRST);
+        Comparator<Hit> order = keyword == null
+                ? Comparator.comparing(hit -> hit.patient.getUserId())
+                : Comparator.comparing(Hit::match, FuzzySearch.BEST_FIRST);
         if (sortBy != null) {
             var collator = Collator.getInstance(Locale.forLanguageTag("vi"));
+            Comparator<String> values = collator::compare;
+            if (desc) values = values.reversed();
             order = Comparator.comparing(hit -> "phone".equals(sortBy) ? hit.patient.getPhone() : hit.patient.getFullName(),
-                    Comparator.nullsLast(collator));
-            if (desc) order = order.reversed();
+                    Comparator.nullsLast(values));
         }
         return candidates.stream()
                 .map(patient -> new Hit(patient, query.match(Arrays.asList(patient.getFullName(), patient.getPhone()))))
-                .filter(hit -> hit.match.matches())
+                .filter(hit -> keyword == null || hit.match.matches())
                 .sorted(order.thenComparing(hit -> hit.patient.getUserId()))
                 .map(Hit::patient).toList();
     }

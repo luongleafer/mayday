@@ -2,6 +2,8 @@ package mayday.entities.phienkham;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.NhanVien;
 import mayday.entities.hosobenhan.BenhAnType;
@@ -12,13 +14,13 @@ import java.util.List;
 
 @Entity
 @Table(name = "phienkham")
+@Getter
+@Setter
 public class PhienKham {
 
-    public Long getMaPhienKham() {
-        return maPhienKham;
-    }
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long maPhienKham;
 
     @Column(insertable = false, updatable = false)
@@ -33,15 +35,12 @@ public class PhienKham {
     @JoinColumn(name = "maHoSo", referencedColumnName = "maHoSo")
     private HoSoBenhAn hoSoBenhAn;
 
-    public Long getMaBacSi() {
-        return maBacSi;
-    }
 
-    @OneToOne(mappedBy = "phienKham", cascade = CascadeType.ALL)
+    @OneToOne(mappedBy = "phienKham", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JsonIgnore
     PhienKhamCap phienKhamCap;
 
-    @OneToOne(mappedBy = "phienKham", cascade = CascadeType.ALL)
+    @OneToOne(mappedBy = "phienKham", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JsonIgnore
     PhienKhamMan phienKhamMan;
 
@@ -50,6 +49,7 @@ public class PhienKham {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "maBacSi", referencedColumnName = "maNhanVien")
+    @Setter
     private NhanVien bacSi;
 
     @OneToMany(fetch = FetchType.EAGER, mappedBy = "phienKham")
@@ -69,9 +69,6 @@ public class PhienKham {
 
     private Integer lanKhamThu;
 
-    public BenhAnType getLoaiPhienKham() {
-        return loaiPhienKham;
-    }
 
     @Enumerated(EnumType.STRING)
     private BenhAnType loaiPhienKham;
@@ -89,11 +86,8 @@ public class PhienKham {
 
     private String huongXuTriLanSau;
 
+    @Setter
     private String danDo;
-
-    public void setDanDo(String danDo) {
-        this.danDo = danDo;
-    }
 
     @JsonIgnore
     public PhienKhamCap getPhienKhamCap() {

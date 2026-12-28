@@ -3,8 +3,7 @@ package mayday.entities.hosobenhan;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.EmbeddedColumnNaming;
+import org.hibernate.annotations.*;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -17,13 +16,16 @@ import java.time.OffsetDateTime;
 @AllArgsConstructor
 @Builder
 public class BenhAnMayDayCap {
+
     @Id
+    @Column(insertable = false, updatable = false)
     private Long maHoSo;
 
     @Embedded
     @EmbeddedColumnNaming("%s")
     @JsonUnwrapped
-    private AcuteRecordInformation acuteRecordInformation;
+    @Fetch(FetchMode.JOIN)
+    private AcuteRecordInformation acuteRecordInformation = new AcuteRecordInformation();
 
     @Column(updatable = false, insertable = false)
     @ColumnDefault("'CAP'")
@@ -34,12 +36,12 @@ public class BenhAnMayDayCap {
     private HoSoBenhAn hoSoBenhAn;
 
 
-    @ColumnDefault("CURRENT_TIMESTAMP")
+    @CurrentTimestamp(source = SourceType.DB)
     @Column(nullable = false)
     private OffsetDateTime thoiDiemCapNhat;
 
 
-    @OneToOne(mappedBy = "benhAnMayDayCap")
+    @OneToOne(mappedBy = "benhAnMayDayCap", fetch = FetchType.EAGER)
     private TinhTrangNhiemTrung tinhTrangNhiemTrung;
 
     public InfectionStatus getInfectionStatus() {

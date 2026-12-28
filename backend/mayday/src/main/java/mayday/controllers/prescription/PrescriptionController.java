@@ -11,7 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/prescriptions")
+@RequestMapping({"/api/v1/prescriptions", "/api/prescriptions"})
 @RequiredArgsConstructor
 public class PrescriptionController {
 

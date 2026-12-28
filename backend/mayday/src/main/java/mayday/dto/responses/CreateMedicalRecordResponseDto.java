@@ -11,7 +11,7 @@ import lombok.*;
 public class CreateMedicalRecordResponseDto {
 
     @JsonProperty("code")
-    private String code; // 1001
+    private String code;
 
     @JsonProperty("message")
     private String message;
@@ -28,8 +28,14 @@ public class CreateMedicalRecordResponseDto {
         @JsonProperty("medical_record_id")
         private Long medicalRecordId;
 
+        @JsonProperty("classification_form_id")
+        private Long classificationFormId;
+
         @JsonProperty("patient_id")
         private Long patientId;
+
+        @JsonProperty("record_type")
+        private String recordType;
 
         @JsonProperty("assigned_doctor_id")
         private Long assignedDoctorId;
