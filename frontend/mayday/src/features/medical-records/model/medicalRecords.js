@@ -342,7 +342,15 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
   // Fallback for BenhAnResponse object shape returned by local Spring Boot controller
   if (typeof raw === 'object') {
     if (Array.isArray(raw.answers)) {
-      return { ...normalizeAnswersResponse(raw.answers, lookupTable), templateId: raw.template_id, editable: raw.editable === true, preVisitItems: raw.pre_visit_form ? normalizeAnswersResponse(raw.pre_visit_form, lookupTable).items : [] }
+      const preVisitForm = raw.pre_visit_form ?? raw.preVisitForm ?? null
+      return {
+        ...normalizeAnswersResponse(raw.answers, lookupTable),
+        templateId: raw.template_id ?? raw.templateId ?? null,
+        formId: raw.form_id ?? raw.formId ?? null,
+        editable: typeof raw.editable === 'boolean' ? raw.editable : null,
+        preVisitForm,
+        preVisitItems: preVisitForm ? normalizeAnswersResponse(preVisitForm, lookupTable).items : [],
+      }
     }
 
     const items = []
