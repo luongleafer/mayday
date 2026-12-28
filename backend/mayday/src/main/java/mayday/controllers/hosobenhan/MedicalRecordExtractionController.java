@@ -3,7 +3,6 @@ package mayday.controllers.hosobenhan;
 import mayday.dto.MedicalRecord;
 import mayday.dto.MedicalRecordQuery;
 import mayday.dto.MedicalRecordSummary;
-import mayday.dto.responses.PatientVisitResponse;
 import mayday.services.hosobenhan.MedicalRecordExtractionService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,19 +51,5 @@ public class MedicalRecordExtractionController {
             @RequestParam(defaultValue = "20") int limit,
             Authentication user) {
         return ApiResponse.ok(service.history(new MedicalRecordQuery(status, id, page, limit), user));
-    }
-
-    @GetMapping("/patients/{id}/visits")
-    public ApiResponse<List<PatientVisitResponse>> patientVisits(
-            @PathVariable long id,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int limit,
-            Authentication user) {
-        return ApiResponse.ok(service.patientVisits(id, page, limit, user));
-    }
-
-    @GetMapping("/visits/{sessionId}")
-    public ApiResponse<PatientVisitResponse> visitDetail(@PathVariable long sessionId, Authentication user) {
-        return ApiResponse.ok(service.visitDetail(sessionId, user));
     }
 }

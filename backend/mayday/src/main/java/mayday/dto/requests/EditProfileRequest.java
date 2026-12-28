@@ -1,7 +1,6 @@
 package mayday.dto.requests;
 
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Min;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
