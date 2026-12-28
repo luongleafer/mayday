@@ -1,24 +1,27 @@
 package mayday.services.hosobenhan;
 
 import lombok.RequiredArgsConstructor;
-import mayday.dto.*;
+import mayday.dto.ClassifyQuestionDto;
 import mayday.dto.requests.ClassifyRecordRequestDto;
 import mayday.dto.requests.CreateMedicalRecordRequestDto;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
+import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.entities.hosobenhan.BenhAnMayDayCap;
 import mayday.entities.hosobenhan.BenhAnMayDayMan;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.BenhNhan;
+import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
+import mayday.repositories.CauHoiRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.MauBieuRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +32,8 @@ public class MedicalRecordClassificationService {
 
     private final BenhNhanRepository benhNhanRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
+    private final MauBieuRepository mauBieuRepository;
+    private final CauHoiRepository cauHoiRepository;
 
     public static final String TMPL_URT_ACUTE = "TMPL_URT_ACUTE";
     public static final String TMPL_URT_CHRONIC = "TMPL_URT_CHRONIC";
@@ -43,89 +48,20 @@ public class MedicalRecordClassificationService {
     // 1. medrec01: Lấy danh sách câu hỏi sàng lọc phân loại
     // Endpoint: GET /api/v1/medical_records/classify-questions
     // =========================================================================
+    @Transactional(readOnly = true)
     public ClassifyQuestionsResponseDto getClassifyQuestions() {
-        List<ClassifyQuestionDto> questions = Arrays.asList(
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_DURATION_WEEKS)
-                        .questionText("Thời gian khởi phát đợt tổn thương da kéo dài bao nhiêu tuần?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(1)
-                                        .optionText("Dưới 6 tuần (Cấp tính)")
-                                        .optionValue("5")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(2)
-                                        .optionText("Từ 6 tuần trở lên (Mạn tính)")
-                                        .optionValue("6")
-                                        .build()
-                        ))
-                        .build(),
-
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_PRIOR_EPISODES)
-                        .questionText("Trước đây bạn đã từng mắc các đợt phát ban, mẩn ngứa tương tự chưa?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(3)
-                                        .optionText("Có")
-                                        .optionValue("true")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(4)
-                                        .optionText("Không")
-                                        .optionValue("false")
-                                        .build()
-                        ))
-                        .build(),
-
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_TREATED_BEFORE)
-                        .questionText("Bạn đã từng điều trị đợt bệnh này trước khi đến khám chưa?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(5)
-                                        .optionText("Có")
-                                        .optionValue("true")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(6)
-                                        .optionText("Không")
-                                        .optionValue("false")
-                                        .build()
-                        ))
-                        .build(),
-
-                ClassifyQuestionDto.builder()
-                        .questionId(Q_FAMILY_HISTORY)
-                        .questionText("Tiền sử gia đình có ai mắc bệnh lý dị ứng hoặc mề đay không?")
-                        .typeQuestion("radio")
-                        .options(Arrays.asList(
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(7)
-                                        .optionText("Có")
-                                        .optionValue("Co")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(8)
-                                        .optionText("Không")
-                                        .optionValue("Khong")
-                                        .build(),
-                                ClassifyQuestionDto.OptionItem.builder()
-                                        .id(9)
-                                        .optionText("Không rõ")
-                                        .optionValue("Khong ro")
-                                        .build()
-                        ))
-                        .build()
-        );
+        var template = mauBieuRepository.findByLoaiMauAndTrangThai("PHAN_LOAI", TrangThaiMauType.DANG_DUNG)
+                .orElseThrow(() -> new NotFoundException("Published classification template", "PHAN_LOAI"));
+        List<ClassifyQuestionDto> questions = cauHoiRepository.findQuestionsWithOptionsByTemplateId(template.getMaMau())
+                .stream()
+                .map(ClassifyQuestionDto::from)
+                .toList();
 
         return ClassifyQuestionsResponseDto.builder()
                 .code(ApiResponseEnum.OK.getCodeAsString())
                 .message(ApiResponseEnum.OK.getMessage())
+                .classificationTemplateId(template.getMaMau())
+                .classificationTemplateVersion(template.getPhienBan())
                 .data(questions)
                 .build();
     }
