@@ -6,11 +6,12 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import mayday.entities.nguoi.Gender;
-import mayday.exceptions.ApiException;
-import mayday.exceptions.InvalidParameterValueException;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.InvalidParameterValueException;
+
 import java.util.regex.Pattern;
-import mayday.exceptions.ApiException;
-import mayday.exceptions.InvalidRequestException;
+
+import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidParameterValueException;
 import mayday.exceptions.api.MissingParameterException;
@@ -109,9 +110,4 @@ public final class TextUtils {
         }
         return gioiTinh;
     }
-
-    public static String getUniqueName(String prefix) {
-        return prefix + Instant.now().getEpochSecond();
-    }
-
 }
