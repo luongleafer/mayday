@@ -12,12 +12,15 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+
 import java.time.OffsetDateTime;
 
-/** Anh xa bang khoaphong theo NAMING_CONVENTION.md; moi khoa bat buoc thuoc mot chi nhanh. */
+/**
+ * Anh xa bang khoaphong theo NAMING_CONVENTION.md; moi khoa bat buoc thuoc mot chi nhanh.
+ */
 @Entity
 @Table(name = "khoaphong", uniqueConstraints =
-        @UniqueConstraint(name = "uq_khoa_phong_chi_nhanh_ten", columnNames = {"ma_chi_nhanh", "ten_khoa_phong"}))
+@UniqueConstraint(name = "uq_khoa_phong_chi_nhanh_ten", columnNames = {"ma_chi_nhanh", "ten_khoa_phong"}))
 public class KhoaPhong {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -34,7 +37,7 @@ public class KhoaPhong {
 
     // Chi tai entity cha khi can; khong cascade xoa cha khi xoa entity nay.
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ma_chi_nhanh", nullable = false)
+    @JoinColumn(name = "maChiNhanh", nullable = false)
     private ChiNhanh chiNhanh;
 
     @Column(nullable = false)
@@ -72,7 +75,10 @@ public class KhoaPhong {
         this.thoiDiemCapNhat = OffsetDateTime.now();
     }
 
-    public Long getMaKhoaPhong() { return maKhoaPhong; }
+    public Long getMaKhoaPhong() {
+        return maKhoaPhong;
+    }
+
     public void updateDetails(String tenKhoaPhong, String loaiKhoa, String moTa, ChiNhanh chiNhanh) {
         this.tenKhoaPhong = tenKhoaPhong;
         this.loaiKhoa = loaiKhoa != null ? loaiKhoa : "CHUYEN_KHOA";
@@ -80,16 +86,52 @@ public class KhoaPhong {
         this.chiNhanh = java.util.Objects.requireNonNull(chiNhanh, "chiNhanh");
         this.thoiDiemCapNhat = OffsetDateTime.now();
     }
-    public String getTenKhoaPhong() { return tenKhoaPhong; }
-    public void setTenKhoaPhong(String tenKhoaPhong) { this.tenKhoaPhong = tenKhoaPhong; }
-    public String getLoaiKhoa() { return loaiKhoa; }
-    public void setLoaiKhoa(String loaiKhoa) { this.loaiKhoa = loaiKhoa; }
-    public String getMoTa() { return moTa; }
-    public void setMoTa(String moTa) { this.moTa = moTa; }
-    public ChiNhanh getChiNhanh() { return chiNhanh; }
-    public void setChiNhanh(ChiNhanh chiNhanh) { this.chiNhanh = chiNhanh; }
-    public OffsetDateTime getThoiDiemTao() { return thoiDiemTao; }
-    public void setThoiDiemTao(OffsetDateTime thoiDiemTao) { this.thoiDiemTao = thoiDiemTao; }
-    public OffsetDateTime getThoiDiemCapNhat() { return thoiDiemCapNhat; }
-    public void setThoiDiemCapNhat(OffsetDateTime thoiDiemCapNhat) { this.thoiDiemCapNhat = thoiDiemCapNhat; }
+
+    public String getTenKhoaPhong() {
+        return tenKhoaPhong;
+    }
+
+    public void setTenKhoaPhong(String tenKhoaPhong) {
+        this.tenKhoaPhong = tenKhoaPhong;
+    }
+
+    public String getLoaiKhoa() {
+        return loaiKhoa;
+    }
+
+    public void setLoaiKhoa(String loaiKhoa) {
+        this.loaiKhoa = loaiKhoa;
+    }
+
+    public String getMoTa() {
+        return moTa;
+    }
+
+    public void setMoTa(String moTa) {
+        this.moTa = moTa;
+    }
+
+    public ChiNhanh getChiNhanh() {
+        return chiNhanh;
+    }
+
+    public void setChiNhanh(ChiNhanh chiNhanh) {
+        this.chiNhanh = chiNhanh;
+    }
+
+    public OffsetDateTime getThoiDiemTao() {
+        return thoiDiemTao;
+    }
+
+    public void setThoiDiemTao(OffsetDateTime thoiDiemTao) {
+        this.thoiDiemTao = thoiDiemTao;
+    }
+
+    public OffsetDateTime getThoiDiemCapNhat() {
+        return thoiDiemCapNhat;
+    }
+
+    public void setThoiDiemCapNhat(OffsetDateTime thoiDiemCapNhat) {
+        this.thoiDiemCapNhat = thoiDiemCapNhat;
+    }
 }

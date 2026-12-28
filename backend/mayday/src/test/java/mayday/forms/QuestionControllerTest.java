@@ -65,8 +65,8 @@ public class QuestionControllerTest extends DoctorFunctionalityBaseTest {
 
         CreateSectionRequest sectionRequest = new CreateSectionRequest(
                 getUniqueName("Section "),
-                1,
-                true,
+                "1",
+                "1",
                 "doctor"
         );
         var sectionCreateResultString = mockMvc.perform(

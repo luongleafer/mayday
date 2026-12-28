@@ -1,4 +1,4 @@
-package mayday.controllers;
+package mayday.controllers.phieukhamdong;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -7,15 +7,12 @@ import mayday.dto.requests.EditTemplateRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateTemplateResponse;
 import mayday.dto.responses.EditTemplateResponse;
-import mayday.dto.responses.TemplateDTO;
 import mayday.dto.responses.TemplateDetailResponse;
 import mayday.dto.responses.TemplateListResponse;
 import mayday.services.phieukhamdong.MauBieuService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @ResponseBody
