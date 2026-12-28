@@ -5,6 +5,7 @@ import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
@@ -88,14 +89,19 @@ public class GcsStorageService {
             throw new IllegalArgumentException("Image must not exceed 5 MB");
         }
         if (contentType == null) {
-            throw new IllegalArgumentException("Image content type is required");
+            throw new UnsupportedImageFormatException("Image content type is required");
         }
 
-        MediaType declaredType = MediaType.parseMediaType(contentType);
+        MediaType declaredType;
+        try {
+            declaredType = MediaType.parseMediaType(contentType);
+        } catch (InvalidMediaTypeException exception) {
+            throw new UnsupportedImageFormatException("Unsupported image content type", exception);
+        }
         String mimeType = (declaredType.getType() + "/" + declaredType.getSubtype()).toLowerCase(Locale.ROOT);
         String expectedFormat = SUPPORTED_IMAGE_FORMATS.get(mimeType);
         if (expectedFormat == null) {
-            throw new IllegalArgumentException("Unsupported image content type");
+            throw new UnsupportedImageFormatException("Unsupported image content type");
         }
         validateImageBytes(imageBytes, expectedFormat);
         return mimeType;

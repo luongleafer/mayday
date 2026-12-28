@@ -28,4 +28,36 @@ Tests explicitly use isolated H2 databases and disable imported database credent
 
 ## Image storage foundation
 
-`GcsStorageService` uploads image bytes to a private Google Cloud Storage bucket using generated object names, deletes stored objects, and creates 15-minute signed read URLs. It enforces the 5 MiB limit and image content types. Bucket and credential configuration are external; see [GCS storage](docs/GCS_STORAGE.md). No HTTP endpoint or persistence mapping is part of this foundation.
+`GcsStorageService` uploads image bytes to a private Google Cloud Storage bucket using generated object names, deletes stored objects, and creates 15-minute signed read URLs. It enforces the 5 MiB limit and image content types. Bucket and credential configuration are external; see [GCS storage](docs/GCS_STORAGE.md). The storage component does not itself define HTTP routes or persistence mappings.
+
+The Slide 8 image attachment API uses that storage service through
+`ImageAttachmentController` and `ImageAttachmentService`. Persist only the
+generated object key in `tepdinhkem.duong_dan_luu_tru`; create signed URLs for
+response DTOs. Authorization is limited to the authenticated owner. Upload
+context may include a medical record and/or question, and answer-image links
+are validated against the answer owner, question and record. Deleting a link
+removes only its mapping; deleting an attachment checks the lesion-photo
+foreign key before deleting the row and GCS object.
+
+Routes are `POST /api/v1/image-attachments/upload` (multipart `file` plus
+optional `medical_record_id`, `question_id`, `media_type`, `category`, and
+`description`; `media_type` defaults to `image` and the file MIME type is
+validated independently), `GET /api/v1/image-attachments/user/{user_id}`,
+`DELETE /api/v1/image-attachments/{id}`, `POST /api/v1/answer-images` (JSON
+`answer_id`, `attachment_id`, and optional `option_value` up to 100 characters),
+`GET /api/v1/answer-images/{answer_id}`, and `DELETE /api/v1/answer-images/{id}`.
+The external `user_id` is the Mayday person ID (`ma_nguoi`); uploaded
+attachments store the account ID (`ma_tai_khoan`) internally. Responses use
+`ApiResponse`; creation uses code `1000` (HTTP 201 for POST). Shared response
+codes are `1001` for database connection errors, `1002` for missing
+parameters/files, `1003` for invalid parameter types or unsupported image
+formats, `1004` for invalid values, `1006` for oversized files, `1007` for GCS
+upload failures, `1009` for access denied, `1010` for duplicate links or
+completed records, `9992` for missing resources, and `9999` for unexpected
+errors.
+
+The PostgreSQL change is a manual migration:
+`database/migration_2026_12_28_08_33_34.sql`. It depends on the current main
+schema and its `tepdinhkem`, `cauhoi`, `cautraloi`, `phieutraloi`, and
+`anhchuptonthuong` tables. Apply it before deploying these APIs; production
+continues to use `ddl-auto=validate`.

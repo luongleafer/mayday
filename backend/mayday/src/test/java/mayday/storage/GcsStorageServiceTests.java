@@ -4,6 +4,7 @@ import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
 import mayday.services.storage.GcsStorageService;
+import mayday.services.storage.UnsupportedImageFormatException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -78,7 +79,7 @@ class GcsStorageServiceTests {
 
     @Test
     void rejectsNonImageContentTypeBeforeUploading() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(UnsupportedImageFormatException.class,
                 () -> service.uploadImage(new byte[]{1}, "application/pdf"));
 
         verifyNoInteractions(storage);
@@ -86,7 +87,7 @@ class GcsStorageServiceTests {
 
     @Test
     void rejectsUnsupportedRasterContentType() throws IOException {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(UnsupportedImageFormatException.class,
                 () -> service.uploadImage(validPngBytes(), "image/tiff"));
 
         verifyNoInteractions(storage);
