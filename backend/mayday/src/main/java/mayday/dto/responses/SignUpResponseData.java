@@ -33,7 +33,11 @@ public class SignUpResponseData {
         this.userId = person.getMaNguoi();
         this.fullName = person.getHoTen();
         this.phone = person.getSoDienThoai();
-        this.gender = person.getGioiTinh() == null ? "" : person.getGioiTinh().toString();
+        this.gender = switch (person.getGioiTinh()) {
+            case null -> "other";
+            case Nam -> "male";
+            case Nu -> "female";
+        };
         this.roleId = account.getVaiTro().getMaVaiTro();
         this.isActive = account.getTrangThaiHoatDong();
         this.createdAt = account.getThoiDiemTao();

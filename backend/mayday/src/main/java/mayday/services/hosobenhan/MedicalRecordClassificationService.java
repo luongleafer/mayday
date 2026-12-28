@@ -4,18 +4,21 @@ import lombok.RequiredArgsConstructor;
 import mayday.dto.*;
 import mayday.dto.requests.ClassifyRecordRequestDto;
 import mayday.dto.requests.CreateMedicalRecordRequestDto;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
-import mayday.entities.hosobenhan.BenhAnMayDayCap;
-import mayday.entities.hosobenhan.BenhAnMayDayMan;
-import mayday.entities.hosobenhan.HoSoBenhAn;
+import mayday.entities.hosobenhan.*;
 import mayday.entities.nguoi.BenhNhan;
-import mayday.repositories.BenhNhanRepository;
-import mayday.repositories.HoSoBenhAnRepository;
+import mayday.entities.phienkham.PhienKham;
+import mayday.entities.phienkham.PhienKhamCap;
+import mayday.entities.phienkham.PhienKhamMan;
+import mayday.exceptions.api.NotFoundException;
+import mayday.repositories.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -28,6 +31,7 @@ public class MedicalRecordClassificationService {
 
     private final BenhNhanRepository benhNhanRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
+    private final PhienKhamRepository phienKhamRepository;
 
     public static final String TMPL_URT_ACUTE = "TMPL_URT_ACUTE";
     public static final String TMPL_URT_CHRONIC = "TMPL_URT_CHRONIC";
@@ -37,6 +41,11 @@ public class MedicalRecordClassificationService {
     public static final String Q_PRIOR_EPISODES = "has_prior_episodes";
     public static final String Q_TREATED_BEFORE = "treated_before";
     public static final String Q_FAMILY_HISTORY = "family_history";
+    private final BenhAnMayDayCapRepository benhAnMayDayCapRepository;
+    private final TinhTrangNhiemTrungRepository tinhTrangNhiemTrungRepository;
+    private final BenhSuCacDotBenhTruocRepository benhSuCacDotBenhTruocRepository;
+    private final TienSuBanThanRepository tienSuBanThanRepository;
+    private final NhanVienRepository nhanVienRepository;
 
     // =========================================================================
     // 1. medrec01: Lấy danh sách câu hỏi sàng lọc phân loại
@@ -123,8 +132,8 @@ public class MedicalRecordClassificationService {
         );
 
         return ClassifyQuestionsResponseDto.builder()
-                .code("1000")
-                .message("Thành công")
+                .code(ApiResponseEnum.OK.getCodeAsString())
+                .message(ApiResponseEnum.OK.getMessage())
                 .data(questions)
                 .build();
     }
@@ -182,16 +191,16 @@ public class MedicalRecordClassificationService {
                 .build();
 
         return ClassifyRecordResponseDto.builder()
-                .code("1000")
-                .message("Thành công")
+                .code(ApiResponseEnum.OK.getCodeAsString())
+                .message(ApiResponseEnum.OK.getMessage())
                 .data(data)
                 .build();
     }
 
     private ClassifyRecordResponseDto buildIncompleteResponse() {
         return ClassifyRecordResponseDto.builder()
-                .code("4006")
-                .message("Classification options incomplete.")
+                .code(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getCodeAsString())
+                .message(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getMessage())
                 .data(null)
                 .build();
     }
@@ -244,7 +253,7 @@ public class MedicalRecordClassificationService {
     }
 
     @Transactional
-    public CreateMedicalRecordResponseDto createMedicalRecord(CreateMedicalRecordRequestDto req) {
+    public CreateMedicalRecordResponseDto createMedicalRecord(CreateMedicalRecordRequestDto req, Long doctorId) {
         if (req == null || req.getPatientId() == null) {
             throw new IllegalArgumentException("patient_id is required");
         }
@@ -257,8 +266,8 @@ public class MedicalRecordClassificationService {
             loaiBenhAn = "MAN";
         } else {
             return CreateMedicalRecordResponseDto.builder()
-                    .code("4101")
-                    .message("Template not found")
+                    .code(ApiResponseEnum.NOT_FOUND.getCodeAsString())
+                    .message(ApiResponseEnum.NOT_FOUND.getMessage())
                     .data(null)
                     .build();
         }
@@ -270,6 +279,7 @@ public class MedicalRecordClassificationService {
                 .benhNhan(benhNhan)
                 .loaiBenhAn(loaiBenhAn)
                 .trangThai("pending")
+                .genericRecordInformation(new GenericRecordInformation())
                 .build();
         hoSo.getGenericRecordInformation().setThoiDiemKhamLanDau(OffsetDateTime.now());
 
@@ -300,19 +310,62 @@ public class MedicalRecordClassificationService {
                 }
             }
         }
+        HoSoBenhAn savedHoSo = hoSoBenhAnRepository.save(hoSo);
 
         // Gắn subtype để Hibernate Cascade tự động lưu cùng bảng cha
         if ("CAP".equals(loaiBenhAn)) {
-            hoSo.setBenhAnMayDayCap(BenhAnMayDayCap.builder().hoSoBenhAn(hoSo).build());
+            savedHoSo.setBenhAnMayDayCap(BenhAnMayDayCap.builder().hoSoBenhAn(savedHoSo).build());
+            savedHoSo.getBenhAnMayDayCap().setMaHoSo(savedHoSo.getMaHoSo());
+            savedHoSo.getBenhAnMayDayCap().setAcuteRecordInformation(new AcuteRecordInformation());
         } else {
-            hoSo.setBenhAnMayDayMan(BenhAnMayDayMan.builder().hoSoBenhAn(hoSo).build());
+            savedHoSo.setBenhAnMayDayMan(BenhAnMayDayMan.builder().hoSoBenhAn(savedHoSo).build());
+            savedHoSo.getBenhAnMayDayMan().setMaHoSo(savedHoSo.getMaHoSo());
+            savedHoSo.getBenhAnMayDayMan().setChronicRecordInformation(new ChronicRecordInformation());
         }
 
-        HoSoBenhAn savedHoSo = hoSoBenhAnRepository.save(hoSo);
+        savedHoSo = hoSoBenhAnRepository.save(savedHoSo);
+
+        if ("CAP".equals(loaiBenhAn)) {
+            TinhTrangNhiemTrung tinhTrangNhiemTrung = new TinhTrangNhiemTrung();
+            tinhTrangNhiemTrung.setBenhAnMayDayCap(savedHoSo.getBenhAnMayDayCap());
+            tinhTrangNhiemTrungRepository.save(tinhTrangNhiemTrung);
+        } else {
+            BenhSuCacDotBenhTruoc benhSuCacDotBenhTruoc = new BenhSuCacDotBenhTruoc();
+            benhSuCacDotBenhTruoc.setClinicHistoryDetail(new ClinicHistoryDetail());
+            benhSuCacDotBenhTruoc.setBenhAnMayDayMan(savedHoSo.getBenhAnMayDayMan());
+            benhSuCacDotBenhTruocRepository.save(benhSuCacDotBenhTruoc);
+            TienSuBanThan tienSuBanThan = new TienSuBanThan();
+            tienSuBanThan.setBenhAnMayDayMan(savedHoSo.getBenhAnMayDayMan());
+            tienSuBanThan.setPersonalMedicalHistory(new PersonalMedicalHistory());
+            tienSuBanThanRepository.save(tienSuBanThan);
+        }
+
+        PhienKham phienKham = new PhienKham();
+        phienKham.setHoSoBenhAn(savedHoSo);
+        phienKham.setBacSi(nhanVienRepository.findById(doctorId).orElseThrow(() -> new NotFoundException("doctor", doctorId)));
+        phienKham.setLoaiBenhAn(loaiBenhAn);
+        phienKham.setLoaiPhienKham(BenhAnType.valueOf(loaiBenhAn));
+        phienKham.setNgayKham(LocalDate.now());
+        phienKham.setLanKhamThu(1);
+        var savedSession = phienKhamRepository.save(phienKham);
+
+        if ("CAP".equals(loaiBenhAn)) {
+            PhienKhamCap phienKhamCap = new PhienKhamCap();
+            phienKhamCap.setMaPhienKham(savedSession.getMaPhienKham());
+            savedSession.setPhienKhamCap(phienKhamCap);
+        } else {
+            PhienKhamMan phienKhamMan = new PhienKhamMan();
+            phienKhamMan.setMaPhienKham(savedSession.getMaPhienKham());
+            savedSession.setPhienKhamMan(phienKhamMan);
+        }
+        phienKhamRepository.save(savedSession);
+
+//        savedHoSo = hoSoBenhAnRepository.save(savedHoSo);
+
 
         return CreateMedicalRecordResponseDto.builder()
-                .code("1001")
-                .message("Tạo hồ sơ bệnh án thành công")
+                .code(ApiResponseEnum.OK.getCodeAsString())
+                .message(ApiResponseEnum.OK.getMessage())
                 .data(CreateMedicalRecordResponseDto.MedicalRecordData.builder()
                               .medicalRecordId(savedHoSo.getMaHoSo())
                               .patientId(benhNhan.getMaBenhNhan())

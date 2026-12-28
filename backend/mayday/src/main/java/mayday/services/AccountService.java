@@ -9,12 +9,17 @@ import mayday.entities.cosovatchat.KhoaPhong;
 import mayday.entities.cosovatchat.PhongKham;
 import mayday.entities.nguoi.*;
 import mayday.exceptions.*;
+import mayday.exceptions.api.*;
 import mayday.repositories.*;
+import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 public class AccountService {
@@ -82,13 +87,21 @@ public class AccountService {
                                         vaiTro);
         BenhNhan patient = new BenhNhan();
         patient.setNguoi(newPerson);
-        benhNhanRepository.save(patient);
-        return taiKhoanRepository.save(account);
+        TaiKhoan newAccount;
+        try {
+            benhNhanRepository.save(patient);
+            newAccount = taiKhoanRepository.save(account);
+        } catch (DataIntegrityViolationException exception) {
+            if (PersistenceUtils.isUniqueConstraintViolation(exception)) {
+                throw new UserExistsException();
+            } else throw new InvalidParameterValueException();
+        }
+        return newAccount;
     }
 
     @Transactional
     public void changePassword(Long accountId, String oldPassword, String newPassword) {
-        TaiKhoan account = taiKhoanRepository.findById(accountId).orElse(null);
+        TaiKhoan account = taiKhoanRepository.findByMaNguoi(accountId).orElse(null);
         if (account == null) return;
         String oldPasswordHash = account.getMatKhauMaHoa();
         if (!passwordEncoder.matches(oldPassword, oldPasswordHash))
@@ -100,6 +113,7 @@ public class AccountService {
     @Transactional
     @PreAuthorize("hasRole('admin')")
     public TaiKhoan createStaff(StaffCreationRequest request) {
+        final List<String> INVALID_STAFF_ROLE_NAMES = List.of("admin", "patient");
         ChiNhanh chiNhanh = chiNhanhRepository
                 .findById(request.getBranchId())
                 .orElseThrow(
@@ -133,6 +147,9 @@ public class AccountService {
         VaiTro vaiTro = vaiTroRepository.findById(request.getRoleId()).orElseThrow(
                 () -> new NotFoundException("role", request.getRoleId())
         );
+        if (INVALID_STAFF_ROLE_NAMES.contains(vaiTro.getTenVaiTro())) {
+            throw new InvalidParameterValueException();
+        }
 
         TaiKhoan newAccount = signUp(request, vaiTro);
         NhanVien nhanVien = new NhanVien();

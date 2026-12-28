@@ -10,8 +10,9 @@ import mayday.dto.responses.SignUpResponseData;
 import mayday.dto.responses.StaffCreationResponse;
 import mayday.entities.nguoi.TaiKhoan;
 import mayday.entities.nguoi.VaiTro;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.exceptions.PasswordMismatchException;
-import mayday.exceptions.UserExistsException;
+import mayday.exceptions.api.UserExistsException;
 import mayday.services.AccountService;
 import mayday.services.JwtService;
 import org.springframework.http.HttpStatus;
@@ -39,18 +40,17 @@ public class AccountController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logOut(Authentication authentication) {
+    public ResponseEntity<ApiResponse<Object>> logOut(Authentication authentication) {
         Jwt token = (Jwt) authentication.getCredentials();
-        if (token == null)
-            return ResponseEntity.badRequest().body(new ApiResponse<>("9998", "Token is invalid", null));
+        assert token != null;
         jwtService.addTokenToBlacklist(token.getTokenValue());
-        return ResponseEntity.ok(ApiResponse.ok(null));
+        return ResponseEntity.ok(ApiResponse.ok(new Object()));
     }
 
-    @PutMapping("/change-password")
+    @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@RequestBody @Valid ChangePasswordRequest changePasswordRequest, Authentication authentication) {
         if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmPassword())) {
-            return ResponseEntity.badRequest().body(new ApiResponse<>("1004", "Parameter value is invalid", null));
+            return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
         } else {
 //            TaiKhoan account = accountDetails.getTaiKhoan();
             Long accountId = Long.parseLong(authentication.getName());
@@ -68,21 +68,21 @@ public class AccountController {
 
     @ExceptionHandler(exception = ValidationException.class)
     public ResponseEntity<ApiResponse<Void>> insufficientArguments() {
-        return ResponseEntity.badRequest().body(new ApiResponse<>("1002", "Parameter is not enough", null));
+        return ResponseEntity.badRequest().body(ApiResponseEnum.NOT_ENOUGH_PARAMETER.getResponse());
     }
 
     @ExceptionHandler(exception = UserExistsException.class)
     @ResponseStatus(code = HttpStatus.BAD_REQUEST)
     @ResponseBody
     public ApiResponse<Void> userExists() {
-        return new ApiResponse<>("9996", "User existed", null);
+        return ApiResponseEnum.USER_EXISTED.getResponse();
     }
 
     @ExceptionHandler(exception = PasswordMismatchException.class)
     @ResponseStatus(code = HttpStatus.BAD_REQUEST)
     @ResponseBody
     public ApiResponse<Void> passwordMismatch() {
-        return new ApiResponse<>("9995", "User is not validated", null);
+        return ApiResponseEnum.USER_NOT_VALIDATED.getResponse();
     }
 
 

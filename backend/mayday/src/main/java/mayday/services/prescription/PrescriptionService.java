@@ -1,0 +1,193 @@
+package mayday.services.prescription;
+
+import lombok.RequiredArgsConstructor;
+import mayday.dto.requests.CreatePrescriptionRequestDto;
+import mayday.dto.requests.PrescriptionItemRequestDto;
+import mayday.dto.responses.ApiResponseEnum;
+import mayday.dto.responses.CreatePrescriptionResponseDto;
+import mayday.entities.donthuoc.ChiTietDonThuoc;
+import mayday.entities.donthuoc.DonThuoc;
+import mayday.entities.nguoi.NhanVien;
+import mayday.entities.thuoc.Thuoc;
+import mayday.exceptions.api.ApiException;
+import mayday.repositories.DonThuocRepository;
+import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.NhanVienRepository;
+import mayday.repositories.PhienKhamRepository;
+import mayday.repositories.ThuocRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class PrescriptionService {
+
+    private final DonThuocRepository donThuocRepository;
+    private final HoSoBenhAnRepository hoSoBenhAnRepository;
+    private final PhienKhamRepository phienKhamRepository;
+    private final NhanVienRepository nhanVienRepository;
+    private final ThuocRepository thuocRepository;
+
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public CreatePrescriptionResponseDto createPrescription(
+            CreatePrescriptionRequestDto request,
+            Authentication user
+    ) {
+        Long recordId = parseRecordId(request == null ? null : request.getMedicalRecordId());
+        hoSoBenhAnRepository.findById(recordId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Medical record not found"));
+
+        Long doctorId = resolveAuthenticatedId(user);
+        ensureDoctorAssigned(recordId, doctorId);
+        NhanVien doctor = nhanVienRepository.findById(doctorId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Doctor not found"));
+
+        List<PrescriptionItemRequestDto> requestItems = validateItems(request.getItems());
+
+        DonThuoc donThuoc = DonThuoc.builder()
+                .maHoSo(recordId)
+                .bacSi(doctor)
+                .ghiChuDieuTri(buildNote(request, requestItems))
+                .thoiDiemTao(OffsetDateTime.now())
+                .thoiDiemCapNhat(OffsetDateTime.now())
+                .build();
+
+        for (PrescriptionItemRequestDto itemDto : requestItems) {
+            // Review của Chú Quang Lương: map tên thuốc về bảng thuoc qua ma_thuoc.
+            Thuoc thuoc = thuocRepository.findFirstByTenThuocIgnoreCase(itemDto.getMedicineName().trim())
+                    .orElseThrow(() -> new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                            "Medicine not found: " + itemDto.getMedicineName().trim()));
+
+            ChiTietDonThuoc chiTiet = ChiTietDonThuoc.builder()
+                    .thuoc(thuoc)
+                    .lieuDung(buildDosage(itemDto))
+                    .thoiGianDung(isBlank(itemDto.getDuration()) ? "Theo chỉ định" : itemDto.getDuration().trim())
+                    .thoiDiemTao(OffsetDateTime.now())
+                    .build();
+            donThuoc.themChiTiet(chiTiet);
+        }
+
+        DonThuoc saved = donThuocRepository.save(donThuoc);
+
+        List<CreatePrescriptionResponseDto.PrescriptionItemData> itemDataList = new ArrayList<>();
+        List<ChiTietDonThuoc> savedItems = saved.getDanhSachChiTiet();
+        for (int i = 0; i < requestItems.size(); i++) {
+            PrescriptionItemRequestDto itemDto = requestItems.get(i);
+            ChiTietDonThuoc savedItem = savedItems.get(i);
+            itemDataList.add(CreatePrescriptionResponseDto.PrescriptionItemData.builder()
+                    .prescriptionItemId(String.valueOf(savedItem.getMaChiTietDonThuoc()))
+                    .medicineName(savedItem.getThuoc().getTenThuoc())
+                    .dosage(itemDto.getDosage())
+                    .frequency(itemDto.getFrequency())
+                    .duration(itemDto.getDuration())
+                    .instruction(itemDto.getInstruction())
+                    .build());
+        }
+
+        CreatePrescriptionResponseDto.PrescriptionData data = CreatePrescriptionResponseDto.PrescriptionData.builder()
+                .prescriptionId(String.valueOf(saved.getMaDonThuoc()))
+                .medicalRecordId(String.valueOf(saved.getMaHoSo()))
+                .createdBy(String.valueOf(saved.getBacSi().getMaNhanVien()))
+                .note(request.getNote())
+                .totalMedicines(String.valueOf(itemDataList.size()))
+                .items(itemDataList)
+                .createdAt(saved.getThoiDiemTao().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                .build();
+
+        return CreatePrescriptionResponseDto.builder()
+                .data(data)
+                .build();
+    }
+
+    private Long parseRecordId(String medicalRecordId) {
+        if (isBlank(medicalRecordId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Medical record id is required");
+        }
+        try {
+            return Long.parseLong(medicalRecordId.trim());
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_TYPE, "Medical record id must be a number");
+        }
+    }
+
+    private Long resolveAuthenticatedId(Authentication user) {
+        if (user == null || isBlank(user.getName())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot identify doctor");
+        }
+        try {
+            return Long.parseLong(user.getName());
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot identify doctor");
+        }
+    }
+
+    private void ensureDoctorAssigned(Long recordId, Long doctorId) {
+        if (phienKhamRepository.existsByMaHoSo(recordId)
+                && !phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
+        }
+    }
+
+    private List<PrescriptionItemRequestDto> validateItems(List<PrescriptionItemRequestDto> items) {
+        if (items == null || items.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Medicines list cannot be empty");
+        }
+        for (PrescriptionItemRequestDto item : items) {
+            if (item == null || isBlank(item.getMedicineName())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Medicine name is required");
+            }
+        }
+        return items;
+    }
+
+    private String buildDosage(PrescriptionItemRequestDto item) {
+        List<String> parts = new ArrayList<>();
+        if (!isBlank(item.getDosage())) {
+            parts.add(item.getDosage().trim());
+        }
+        if (!isBlank(item.getFrequency())) {
+            parts.add(item.getFrequency().trim());
+        }
+        return parts.isEmpty() ? "Theo chỉ định" : String.join(", ", parts);
+    }
+
+    private String buildNote(CreatePrescriptionRequestDto request, List<PrescriptionItemRequestDto> items) {
+        StringBuilder note = new StringBuilder();
+        if (!isBlank(request.getNote())) {
+            note.append(request.getNote().trim());
+        }
+        for (PrescriptionItemRequestDto item : items) {
+            if (!isBlank(item.getInstruction())) {
+                if (!note.isEmpty()) {
+                    note.append('\n');
+                }
+                note.append(item.getMedicineName().trim()).append(": ").append(item.getInstruction().trim());
+            }
+        }
+        return note.isEmpty() ? null : note.toString();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+}

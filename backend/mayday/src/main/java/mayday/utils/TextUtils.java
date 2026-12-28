@@ -1,5 +1,6 @@
 package mayday.utils;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -10,6 +11,9 @@ import mayday.exceptions.InvalidParameterValueException;
 import java.util.regex.Pattern;
 import mayday.exceptions.ApiException;
 import mayday.exceptions.InvalidRequestException;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.InvalidParameterValueException;
+import mayday.exceptions.api.MissingParameterException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.parameters.P;
 import org.springframework.http.HttpStatus;
@@ -20,9 +24,9 @@ import org.springframework.http.HttpStatus;
 public final class TextUtils {
     // So dien thoai chuan Viet Nam (dau so 03, 05, 07, 08, 09, gom 10 chu so) theo tab 3. response code (2004).
     private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[35789][0-9]{8}$");
-    private static final List<String> VALID_MALE_GENDER_NAMES = List.of("nam", "male");
-    private static final List<String> VALID_FEMALE_GENDER_NAMES = List.of("nu", "female");
-    private static final List<String> VALID_OTHER_GENDER_NAMES = List.of("other", "khac");
+    private static final List<String> VALID_MALE_GENDER_NAMES = List.of("male");
+    private static final List<String> VALID_FEMALE_GENDER_NAMES = List.of("female");
+    private static final List<String> VALID_OTHER_GENDER_NAMES = List.of("other");
 
     private TextUtils() {
     }
@@ -30,7 +34,7 @@ public final class TextUtils {
     public static String requireNonBlank(String value, String field) {
         String result = normalizeWhitespace(value);
         if (result == null) {
-            throw new InvalidRequestException(field + " must not be blank");
+            throw new MissingParameterException(field + " must not be blank");
         }
         return result;
     }
@@ -61,14 +65,14 @@ public final class TextUtils {
             compact = "0" + compact.substring(3);
         }
         if (!VN_PHONE_PATTERN.matcher(compact).matches()) {
-            throw new ApiException("2004", HttpStatus.BAD_REQUEST, "Invalid phone number format");
+            throw new InvalidParameterValueException();
         }
         return compact;
     }
 
     public static Long requirePositiveId(Long id, String field) {
         if (id == null || id <= 0) {
-            throw new InvalidRequestException(field + " must be a positive number");
+            throw new InvalidParameterValueException(field + " must be a positive number");
         }
         return id;
     }
@@ -82,15 +86,16 @@ public final class TextUtils {
     }
 
     public static boolean validPhoneNumber(String value) {
-        return value.matches("((0)|(\\+84))[34789]\\d{8}");
+        return value.matches(VN_PHONE_PATTERN.toString());
     }
 
     public static boolean validPassword(String value) {
-        return value.length() >= 6;
+        String trimmedValue = value.trim();
+        return trimmedValue.length() >= 6 && trimmedValue.length() <= 64;
     }
 
     public static Gender parseGender(String gender) {
-        if (gender == null || gender.isEmpty()) return null;
+        if (gender == null) return null;
         Gender gioiTinh;
         gender = gender.toLowerCase(Locale.ROOT);
         if (VALID_FEMALE_GENDER_NAMES.contains(gender)) {
@@ -104,4 +109,9 @@ public final class TextUtils {
         }
         return gioiTinh;
     }
+
+    public static String getUniqueName(String prefix) {
+        return prefix + Instant.now().getEpochSecond();
+    }
+
 }

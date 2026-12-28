@@ -3,12 +3,18 @@ package mayday.entities.phienkham;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.EmbeddedColumnNaming;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 import java.util.List;
 
 @Entity
 @Table(name = "phienkhamcap")
+@Getter
+@Setter
 public class PhienKhamCap {
 
     @Id
@@ -25,6 +31,7 @@ public class PhienKhamCap {
     @Embedded
     @EmbeddedColumnNaming("%s")
     @JsonUnwrapped
+    @Fetch(FetchMode.JOIN)
     private AcuteSessionInformation thongTinKhamCap;
 
     @OneToMany(fetch = FetchType.EAGER, mappedBy = "phienKhamCap")

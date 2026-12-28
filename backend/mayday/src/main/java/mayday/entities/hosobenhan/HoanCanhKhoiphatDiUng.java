@@ -11,6 +11,7 @@ import org.hibernate.annotations.EmbeddedColumnNaming;
 @Getter
 public class HoanCanhKhoiphatDiUng {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long maHoanCanhKhoiPhat;
 
     @Column(insertable = false, updatable = false)

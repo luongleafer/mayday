@@ -3,6 +3,7 @@ package mayday.repositories;
 import mayday.dto.MedicalRecord;
 import mayday.dto.MedicalRecordSummary;
 import mayday.entities.hosobenhan.HoSoBenhAn;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
@@ -12,7 +13,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
-public interface HoSoBenhAnRepository extends CrudRepository<HoSoBenhAn, Long> {
+public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     @Modifying
     @Query("update HoSoBenhAn h set h.trangThai = :trangThai where h.maHoSo = :maHoSo")
@@ -44,4 +45,6 @@ public interface HoSoBenhAnRepository extends CrudRepository<HoSoBenhAn, Long> {
             "select h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h where h.maBenhNhan = :id order by h.genericRecordInformation.thoiDiemKhamLanDau asc limit 1"
     )
     Optional<OffsetDateTime> firstRecordById(Long id);
+
+    boolean existsHoSoBenhAnByMaMauBanDau(Long maMauBanDau);
 }

@@ -1,10 +1,13 @@
 package mayday.controllers;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import mayday.dto.requests.UserAssignmentRequest;
 import mayday.dto.requests.UserCreationRequest;
 import mayday.dto.requests.UserEditRequest;
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ListUsersResponse;
 import mayday.dto.responses.UserAssignmentResponse;
 import mayday.dto.responses.UserDetailResponse;
@@ -27,14 +30,21 @@ public class UserController {
 
     @ResponseBody
     @GetMapping
-    public ListUsersResponse getListUsers() {
-        var usersList = userService.getListUsers();
-        return new ListUsersResponse("1000", "OK", usersList, usersList.size());
+    public ListUsersResponse getListUsers(
+            @RequestParam(defaultValue = "1", required = false) @Min(1) int page,
+            @RequestParam(defaultValue = "20", required = false) @Min(1) int limit,
+            @RequestParam(required = false, name = "role_id") Long roleId
+    ) {
+        var usersList = userService.getListUsers(page, limit, roleId);
+        return new ListUsersResponse(ApiResponseEnum.OK.getCodeAsString(),
+                                     ApiResponseEnum.OK.getMessage(),
+                                     usersList,
+                                     usersList.size());
     }
 
     @ResponseBody
     @GetMapping("/{id}")
-    public ApiResponse<UserDetailResponse> getUserDetails(@PathVariable Long id) {
+    public ApiResponse<UserDetailResponse> getUserDetails(@PathVariable @Positive Long id) {
         return ApiResponse.ok(userService.getUserDetails(id));
     }
 
@@ -46,13 +56,13 @@ public class UserController {
 
     @PutMapping("/{id}")
     @ResponseBody
-    public ApiResponse<UserDetailResponse> editUser(@PathVariable("id") Long userId, @Valid @RequestBody UserEditRequest request) {
+    public ApiResponse<UserDetailResponse> editUser(@PathVariable("id") @Positive Long userId, @Valid @RequestBody UserEditRequest request) {
         return ApiResponse.ok(userService.editUser(userId, request));
     }
 
     @DeleteMapping("/{id}")
     @ResponseBody
-    public ApiResponse<Void> deleteUser(@PathVariable("id") Long userId) {
+    public ApiResponse<Void> deleteUser(@PathVariable("id") @Positive Long userId) {
         userService.deleteUser(userId);
         return ApiResponse.ok(null);
     }
@@ -60,7 +70,7 @@ public class UserController {
     @PutMapping("/{id}/assign")
     @ResponseBody
     public ApiResponse<UserAssignmentResponse> assignUser(
-            @PathVariable("id") Long userId,
+            @PathVariable("id") @Positive Long userId,
             @RequestBody UserAssignmentRequest userAssignmentRequest
     ) {
         return ApiResponse.ok(accountService.assignStaff(userId, userAssignmentRequest));

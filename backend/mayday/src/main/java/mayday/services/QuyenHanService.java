@@ -1,8 +1,8 @@
 package mayday.services;
 
 import mayday.entities.nguoi.QuyenHan;
-import mayday.exceptions.NotFoundException;
-import mayday.exceptions.UserExistsException;
+import mayday.exceptions.api.NotFoundException;
+import mayday.exceptions.api.UserExistsException;
 import mayday.repositories.QuyenHanRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;

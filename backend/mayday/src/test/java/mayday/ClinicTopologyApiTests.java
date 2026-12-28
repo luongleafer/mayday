@@ -32,7 +32,7 @@ import org.springframework.security.test.context.support.WithMockUser;
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 @AutoConfigureMockMvc
-@WithMockUser(username = "1", roles = "ADMIN")
+@WithMockUser(username = "1", roles = "admin")
 class ClinicTopologyApiTests {
     @Autowired
     private MockMvc mockMvc;
@@ -172,7 +172,7 @@ class ClinicTopologyApiTests {
                                 {"name":"Khoa Da lieu","branchId":999999}
                                 """))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("9992"));
 
         ChiNhanh branch = branchRepository.save(new ChiNhanh(null, "Co so 1", "Dia chi 1", "0901234567", true));
         mockMvc.perform(post("/api/v1/branches")
@@ -181,7 +181,7 @@ class ClinicTopologyApiTests {
                                 {"name":"  co   so 1  ","address":"Dia chi 2","phone":"0909999999"}
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("1004"));
 
         // Chan trung dia chi (khong phan biet hoa thuong, khoang trang thua)
         mockMvc.perform(post("/api/v1/branches")
@@ -190,7 +190,7 @@ class ClinicTopologyApiTests {
                                 {"name":"Co so 2","address":"  DIA   chi 1 ","phone":"0908888888"}
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("2003"))
+                .andExpect(jsonPath("$.code").value("1004"))
                 .andExpect(jsonPath("$.message").value("Branch address already exists"));
 
         // Chan trung so dien thoai (ke ca khi nhap co dau cach, gach ngang hoac +84)
@@ -200,7 +200,7 @@ class ClinicTopologyApiTests {
                                 {"name":"Co so 2","address":"Dia chi 2","phone":"+84 901-234-567"}
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("2003"))
+                .andExpect(jsonPath("$.code").value("1004"))
                 .andExpect(jsonPath("$.message").value("Branch phone already exists"));
 
         KhoaPhong dept1 = departmentRepository.save(new KhoaPhong("Khoa Da lieu", "LAM_SANG", null, branch));
@@ -212,7 +212,7 @@ class ClinicTopologyApiTests {
                                 {"name":"khoa da lieu","branchId":%d}
                                 """.formatted(branch.getMaChiNhanh())))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("1004"));
 
         // Chan trung ten phong kham trong cung chi nhanh (du thuoc 2 khoa khac nhau cua chi nhanh do)
         roomRepository.save(new PhongKham("Phong 101", "Mo ta", dept1));
@@ -222,7 +222,7 @@ class ClinicTopologyApiTests {
                                 {"name":"  phong   101 ","department_id":%d}
                                 """.formatted(dept2.getMaKhoaPhong())))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("2003"))
+                .andExpect(jsonPath("$.code").value("1004"))
                 .andExpect(jsonPath("$.message").value("Room name already exists in this branch"));
     }
 
@@ -232,23 +232,23 @@ class ClinicTopologyApiTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"  \",\"address\":\"Address\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("2001"));
+                .andExpect(jsonPath("$.code").value("1002"));
         mockMvc.perform(post("/api/v1/branches")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Co so A\",\"address\":\"Address\",\"phone\":\"abc-invalid\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("2004"));
+                .andExpect(jsonPath("$.code").value("1004"));
         mockMvc.perform(post("/api/v1/branches")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{malformed-json"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("2007"));
+                .andExpect(jsonPath("$.code").value("1003"));
         mockMvc.perform(get("/api/v1/branches/0"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("1004"));
         mockMvc.perform(get("/api/v1/rooms/not-a-number"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("2002"));
+                .andExpect(jsonPath("$.code").value("1003"));
     }
 
     @Test
@@ -265,7 +265,7 @@ class ClinicTopologyApiTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"   \"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("1002"));
     }
 
     @Test
@@ -274,10 +274,10 @@ class ClinicTopologyApiTests {
         departmentRepository.save(new KhoaPhong("Department", "LAM_SANG", null, branch));
         mockMvc.perform(delete("/api/v1/branches/{id}", branch.getMaChiNhanh()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("1004"));
         mockMvc.perform(get("/api/v1/branches/999999"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("2003"));
+                .andExpect(jsonPath("$.code").value("9992"));
     }
 
     @Test

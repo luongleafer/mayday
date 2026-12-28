@@ -5,14 +5,15 @@ import mayday.dto.requests.CreatePatientRequestDto;
 import mayday.dto.requests.EditProfileRequest;
 import mayday.dto.responses.CreatePatientResponseDto;
 import mayday.dto.PatientItemDto;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.PatientProfileResponse;
 import mayday.dto.responses.PatientSearchResponseDto;
 import mayday.entities.nguoi.*;
-import mayday.exceptions.InvalidRequestException;
-import mayday.exceptions.NotFoundException;
+import mayday.exceptions.api.InvalidRequestException;
+import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.*;
 import mayday.utils.TextUtils;
-import org.aspectj.weaver.ast.Not;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -44,7 +45,9 @@ public class BenhNhanService {
             Integer minYear,
             Integer maxYear,
             int page,
-            int limit
+            int limit,
+            String sortBy,
+            String sortDir
     ) {
         if (minYear != null && maxYear == null) {
             maxYear = minYear;
@@ -54,7 +57,21 @@ public class BenhNhanService {
         String searchKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
         int pageIndex = Math.max(0, page - 1);
         int pageSize = limit > 0 ? limit : 20;
-        Pageable pageable = PageRequest.of(pageIndex, pageSize);
+        if (sortBy != null && !List.of("full_name", "phone").contains(sortBy)
+                || !List.of("asc", "desc").contains(sortDir)) {
+            throw new InvalidRequestException("Invalid patient sort");
+        }
+        // Use the same Vietnamese ordering for explicit sorts with or without a query.
+        // Database collation can otherwise disagree with PatientSearch's ordering.
+        if (searchKeyword != null || sortBy != null) {
+            var matches = PatientSearch.ranked(benhNhanRepository.searchCandidates(gender, minYear, maxYear),
+                    searchKeyword, sortBy, "desc".equals(sortDir));
+            int start = (int) Math.min((long) pageIndex * pageSize, matches.size());
+            int end = (int) Math.min((long) start + pageSize, matches.size());
+            return searchResponse(matches.subList(start, end), matches.size());
+        }
+        Sort sort = Sort.by("maBenhNhan");
+        Pageable pageable = PageRequest.of(pageIndex, pageSize, sort);
 
         Page<BenhNhan> benhNhanPage = benhNhanRepository.timKiemBenhNhan(
                 searchKeyword,
@@ -85,11 +102,15 @@ public class BenhNhanService {
             danhSachDto.add(dto);
         }
 
+        return searchResponse(danhSachDto, benhNhanPage.getTotalElements());
+    }
+
+    private PatientSearchResponseDto searchResponse(List<PatientItemDto> items, long total) {
         PatientSearchResponseDto response = new PatientSearchResponseDto();
-        response.setCode("1000");
-        response.setMessage("Thành công");
-        response.setData(danhSachDto);
-        response.setTotalRecords(String.valueOf(benhNhanPage.getTotalElements()));
+        response.setCode(ApiResponseEnum.OK.getCodeAsString());
+        response.setMessage(ApiResponseEnum.OK.getMessage());
+        response.setData(items);
+        response.setTotalRecords(String.valueOf(total));
 
         return response;
     }
@@ -99,8 +120,8 @@ public class BenhNhanService {
         // 1. Kiểm tra số điện thoại đã tồn tại
         if (taiKhoanRepository.existsByTenDangNhap(req.getPhone())) {
             return CreatePatientResponseDto.builder()
-                    .code("3006")
-                    .message("User phone already exists.")
+                    .code(ApiResponseEnum.USER_EXISTED.getCodeAsString())
+                    .message(ApiResponseEnum.USER_EXISTED.getMessage())
                     .data(null)
                     .build();
         }
@@ -174,8 +195,8 @@ public class BenhNhanService {
                 .build();
 
         return CreatePatientResponseDto.builder()
-                .code("1001")
-                .message("Tạo bệnh nhân thành công")
+                .code(ApiResponseEnum.OK.getCodeAsString())
+                .message(ApiResponseEnum.OK.getMessage())
                 .data(data)
                 .build();
     }
@@ -213,9 +234,13 @@ public class BenhNhanService {
             }
         }
         if (editProfileRequest.yearOfBirth() != null) {
-            person.setNgaySinh(
-                    person.getNgaySinh().withYear(editProfileRequest.yearOfBirth())
-            );
+            if (person.getNgaySinh() == null) {
+                person.setNgaySinh(LocalDate.ofYearDay(editProfileRequest.yearOfBirth(), 1));
+            } else {
+                person.setNgaySinh(
+                        person.getNgaySinh().withYear(editProfileRequest.yearOfBirth())
+                );
+            }
         }
         if (TextUtils.validString(editProfileRequest.career())) {
             patient.setNgheNghiep(editProfileRequest.career().strip());

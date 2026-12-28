@@ -1,5 +1,6 @@
 package mayday.dto.requests;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Positive;
@@ -11,6 +12,7 @@ public record EditProfileRequest(
         String fullName,
         String gender,
         @Positive
+        @Min(1900)
         Integer yearOfBirth,
         String career,
         String ethnic,
