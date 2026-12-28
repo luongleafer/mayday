@@ -1,7 +1,11 @@
 package mayday.repositories;
 
+import mayday.dto.responses.PatientVisitResponse;
 import mayday.entities.phienkham.PhienKham;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -9,4 +13,18 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
     boolean existsByMaHoSoAndMaBacSi(Long maHoSo, Long maBacSi);
     boolean existsByMaHoSo(Long maHoSo);
     List<PhienKham> findByMaHoSo(Long maHoSo);
+
+    @Query("""
+            select new mayday.dto.responses.PatientVisitResponse(
+                p.maPhienKham, h.maHoSo, h.maBenhNhan, p.maBacSi, doctor.hoTen, p.loaiBenhAn,
+                p.ngayKham, p.lanKhamThu, p.tomTatBuoiKham, p.danDo, p.ngayHenTaiKham
+            )
+            from PhienKham p
+            join p.hoSoBenhAn h
+            left join p.bacSi staff
+            left join staff.nguoi doctor
+            where h.maBenhNhan = :patientId
+            order by p.ngayKham desc, p.maPhienKham desc
+            """)
+    List<PatientVisitResponse> findPatientVisits(@Param("patientId") long patientId, Pageable pageable);
 }
