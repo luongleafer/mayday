@@ -4,3 +4,5 @@
 **/dist/
 **/.env.local
 **/.npm-cache/
+/mayday.key
+/mayday.pub
