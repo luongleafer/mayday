@@ -90,6 +90,7 @@ public class SecurityConfig {
                                 .requestMatchers("/internal/test-adapter/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/auth/signup").permitAll()
                                 .requestMatchers("/api/v1/auth/admin/**", "/api/admin/**", "/api/v1/admin/**").hasRole("admin")
+                                .requestMatchers("/swagger-ui.html", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                                 .anyRequest().authenticated()
                 )
                 .sessionManagement(

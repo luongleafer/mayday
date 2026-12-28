@@ -12,12 +12,15 @@ import {
   canDeleteRecord,
   canEditAnswers,
   formatDateTime,
+  formatQuestionLabel,
   formatRecordCode,
   formatTimeAndDate,
   getTemplateDisplayName,
+  groupAnswersByVersionPrefix,
   isPatientOnly,
   normalizeAnswersResponse,
 } from './model/medicalRecords.js'
+import { QUESTION_DESCRIPTIONS } from './model/questionDescriptions.js'
 
 export function MedicalRecordDetailView({
   session,
@@ -25,6 +28,7 @@ export function MedicalRecordDetailView({
   scope,
   onExpired,
   api = medicalRecordsApi,
+  questionDescriptions = QUESTION_DESCRIPTIONS,
 }) {
   const patientSelf = scope === 'patient' || isPatientOnly(session)
   const initialFlash = getRouteState()?.flash || null
@@ -59,7 +63,7 @@ export function MedicalRecordDetailView({
           status: 'success',
           record,
           summary,
-          answers: normalizeAnswersResponse(rawAnswers),
+          answers: normalizeAnswersResponse(rawAnswers, questionDescriptions),
           error: null,
         })
       })
@@ -76,7 +80,7 @@ export function MedicalRecordDetailView({
       active = false
       controller.abort()
     }
-  }, [recordId, version, session.accessToken, onExpired, api])
+  }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions])
 
   const recordCode = formatRecordCode(recordId)
   const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
@@ -233,6 +237,8 @@ export function MedicalRecordDetailView({
 
   const instructionsText = record?.instructions || answers?.rawInstructions || ''
   const answerItems = answers?.items ?? []
+  const answerGroups = groupAnswersByVersionPrefix(answerItems)
+  const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
   const isCompleted = status === 'completed'
   const showAccept = canAcceptRecord(session, status)
   const showEditAnswers = canEditAnswers(session, status)
@@ -453,11 +459,34 @@ export function MedicalRecordDetailView({
                 </RouteLink>
               )}
             </div>
+          ) : hasPrefixedGroups ? (
+            <div className="mr-answer-groups">
+              {answerGroups.map((group) => (
+                <section key={group.key} className="mr-answer-group">
+                  <header className="mr-answer-group-header">
+                    <h4>{group.title}</h4>
+                    <span className="mr-answer-group-count">{group.items.length} mục</span>
+                  </header>
+                  <div className="mr-readonly-answers">
+                    {group.items.map((item, idx) => (
+                      <div key={item.key} className="mr-readonly-answer-row">
+                        <span className="mr-answer-q">
+                          {idx + 1}. {formatQuestionLabel(item.question_id, item.question_text, questionDescriptions)}
+                        </span>
+                        <div className="mr-answer-box">{item.answer_text || '—'}</div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : (
             <div className="mr-readonly-answers">
               {answerItems.map((item, idx) => (
                 <div key={item.key} className="mr-readonly-answer-row">
-                  <span className="mr-answer-q">{idx + 1}. {item.question_text}</span>
+                  <span className="mr-answer-q">
+                    {idx + 1}. {formatQuestionLabel(item.question_id, item.question_text, questionDescriptions)}
+                  </span>
                   <div className="mr-answer-box">{item.answer_text || '—'}</div>
                 </div>
               ))}

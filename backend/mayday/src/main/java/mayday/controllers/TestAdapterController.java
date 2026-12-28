@@ -1,5 +1,7 @@
 package mayday.controllers;
 
+import mayday.dto.ClassifyQuestionDto;
+import mayday.services.hosobenhan.MedicalRecordClassificationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -8,6 +10,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -18,6 +22,8 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Profile("test")
 @RestController
@@ -25,24 +31,31 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TestAdapterController {
 
     private static final String SECRET_HEADER = "X-Test-Adapter-Secret";
-    private static final String DEFAULT_WEEK10_TEMPLATE = "TMPL_URT_ACUTE";
+    private static final String DEFAULT_TEMPLATE_CATALOG = "BENH_AN";
 
     private final JdbcTemplate jdbcTemplate;
     private final JwtEncoder jwtEncoder;
+    private final MedicalRecordClassificationService classificationService;
+    private final TransactionTemplate transactionTemplate;
     private final String expectedSecret;
 
     private final AtomicLong sequence = new AtomicLong(1);
     private final Deque<Runnable> testFixtureCleanups = new ConcurrentLinkedDeque<>();
     private final Map<String, List<Long>> userLinkedRecordIds = new ConcurrentHashMap<>();
     private final Map<String, Runnable> fixtureCleanups = new ConcurrentHashMap<>();
+    private final Set<Long> ephemeralDoctorIds = ConcurrentHashMap.newKeySet();
 
     public TestAdapterController(
             JdbcTemplate jdbcTemplate,
             JwtEncoder jwtEncoder,
+            MedicalRecordClassificationService classificationService,
+            PlatformTransactionManager transactionManager,
             @Value("${mayday.test-adapter.secret:}") String expectedSecret
     ) {
         this.jdbcTemplate = jdbcTemplate;
         this.jwtEncoder = jwtEncoder;
+        this.classificationService = classificationService;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.expectedSecret = expectedSecret == null ? "" : expectedSecret;
     }
 
@@ -135,10 +148,10 @@ public class TestAdapterController {
                 phone
         ));
 
-        jdbcTemplate.update("DELETE FROM taikhoan WHERE ten_dang_nhap = ?", phone);
         for (Long personId : personIds) {
             deletePersonCascade(personId);
         }
+        jdbcTemplate.update("DELETE FROM taikhoan WHERE ten_dang_nhap = ?", phone);
 
         return Map.of("deleted", true);
     }
@@ -311,7 +324,7 @@ public class TestAdapterController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + phone));
 
         ensureBenhNhanExists(personId);
-        Long recordId = insertMedicalRecord(personId, "CAP", "pending");
+        Long recordId = insertMedicalRecord(personId, "CAP", "pending", null, null);
 
         userLinkedRecordIds.computeIfAbsent(phone, ignored -> Collections.synchronizedList(new ArrayList<>()))
                 .add(recordId);
@@ -409,10 +422,59 @@ public class TestAdapterController {
             Long branchId = departmentId != null ? findBranchIdByDepartment(departmentId) : null;
             return createDisposableStaffFixture(branchId, departmentId, roomId);
         }
+        if ("template_tree".equals(kind)) {
+            String codeTemplate = requireString(body, "codeTemplate");
+            Long templateId = findTemplateIdByCodeOrId(codeTemplate);
+            String tag = uniqueTag("w4tree");
+
+            return executeAsDoctor(doctorId -> {
+                Integer maxOrder = jdbcTemplate.queryForObject(
+                        "SELECT COALESCE(MAX(thu_tu), 0) FROM phanmau WHERE ma_mau = ?",
+                        Integer.class,
+                        templateId
+                );
+                int baseOrder = maxOrder == null ? 0 : maxOrder;
+
+                Long section1Id = insertSection(templateId, "Section 1 " + tag, baseOrder + 1, true, "BAC_SI");
+                Long section2Id = insertSection(templateId, "Section 2 " + tag, baseOrder + 2, false, "BENH_NHAN");
+
+                Long q1Id = insertQuestion(
+                        templateId, section1Id, truncateCode("Q1_" + tag, 50),
+                        "Question 1 " + tag, "CHON_MOT", true, 1
+                );
+                insertOption(q1Id, "CHON_MOT", truncateCode("OPT1_" + tag, 50), "Option 1", 1);
+                insertOption(q1Id, "CHON_MOT", truncateCode("OPT2_" + tag, 50), "Option 2", 2);
+
+                Long q2Id = insertQuestion(
+                        templateId, section2Id, truncateCode("Q2_" + tag, 50),
+                        "Question 2 " + tag, "CHU", false, 1
+                );
+
+                String fixtureId = newFixtureId("w4-tree");
+                fixtureCleanups.put(fixtureId, () -> executeAsDoctorVoid(ignored -> {
+                    deleteQuestionCascadeInternal(q1Id);
+                    deleteQuestionCascadeInternal(q2Id);
+                    deleteSectionCascadeInternal(section1Id);
+                    deleteSectionCascadeInternal(section2Id);
+                }));
+
+                Map<String, Object> response = new LinkedHashMap<>();
+                response.put("fixtureId", fixtureId);
+                response.put("sectionIds", List.of(section1Id, section2Id));
+                response.put("questionIds", List.of(q1Id, q2Id));
+                return response;
+            });
+        }
+        if ("template_in_use".equals(kind)) {
+            String codeTemplate = requireString(body, "codeTemplate");
+            Long templateId = findTemplateIdByCodeOrId(codeTemplate);
+            String fixtureId = createTemplateUsageFixture("w4-inuse", templateId);
+            return Map.of("fixtureId", fixtureId);
+        }
 
         throw new ResponseStatusException(
-                HttpStatus.NOT_IMPLEMENTED,
-                "prepareWeek4OrganizationDependency kind is not supported yet: " + kind
+                HttpStatus.BAD_REQUEST,
+                "Unsupported prepareWeek4OrganizationDependency kind: " + kind
         );
     }
 
@@ -426,9 +488,152 @@ public class TestAdapterController {
         return Map.of("cleaned", true);
     }
 
+    @PostMapping("/prepareWeek5TemplateUsage")
+    public Map<String, Object> prepareWeek5TemplateUsage(
+            @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+            @RequestBody Map<String, Object> body
+    ) {
+        guard(secret, body);
+        String codeTemplate = requireString(body, "codeTemplate");
+        Long templateId = findTemplateIdByCodeOrId(codeTemplate);
+        String fixtureId = createTemplateUsageFixture("w5-usage", templateId);
+        return Map.of("fixtureIds", List.of(fixtureId));
+    }
+
+    @PostMapping("/cleanupWeek5Fixtures")
+    public Map<String, Object> cleanupWeek5Fixtures(
+            @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+            @RequestBody Map<String, Object> body
+    ) {
+        guard(secret, body);
+        runFixtureCleanups(extractStringList(body, "fixtureIds"));
+        return Map.of("cleaned", true);
+    }
+
     // =========================================================================
     // 4.5 Weeks 6-9 Fixtures & Cleanup
     // =========================================================================
+
+    @PostMapping("/prepareWeek6Fixtures")
+    public Map<String, Object> prepareWeek6Fixtures(
+            @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+            @RequestBody Map<String, Object> body
+    ) {
+        guard(secret, body);
+        String uniquePrefix = requireString(body, "uniquePrefix");
+        String tag = uniqueTag("w6");
+
+        return executeAsDoctor(doctorId -> {
+            String templateCode = truncateCode(uniquePrefix + "_ACT_" + tag, 50);
+            String templateName = uniquePrefix + " Active Template " + tag;
+            Long templateId = insertTemplate(templateCode, templateName, "NHAP", doctorId);
+            Long sectionId = insertSection(templateId, uniquePrefix + " Section 1", 1, true, "BAC_SI");
+
+            Long textQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_TXT_" + tag, 50),
+                    uniquePrefix + " Text Question", "CHU", true, 1
+            );
+            Long choiceQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_OPT_" + tag, 50),
+                    uniquePrefix + " Choice Question", "CHON_MOT", true, 2
+            );
+            Long choiceOptId = insertOption(
+                    choiceQId, "CHON_MOT", truncateCode("OPT_" + tag, 50),
+                    uniquePrefix + " Primary Option", 1
+            );
+            Long jsonQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_JSON_" + tag, 50),
+                    uniquePrefix + " JSON Question", "CHU", false, 3
+            );
+            Long foreignChoiceQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_FOPT_" + tag, 50),
+                    uniquePrefix + " Foreign Choice Question", "CHON_MOT", false, 4
+            );
+            Long foreignOptionId = insertOption(
+                    foreignChoiceQId, "CHON_MOT", truncateCode("FOPT_" + tag, 50),
+                    uniquePrefix + " Foreign Option", 1
+            );
+            publishTemplate(templateId);
+
+            Long inactiveTemplateId = insertTemplate(
+                    truncateCode(uniquePrefix + "_INACT_" + tag, 50),
+                    uniquePrefix + " Inactive Template " + tag,
+                    "NGUNG_DUNG",
+                    doctorId
+            );
+
+            Long crossTemplateId = insertTemplate(
+                    truncateCode(uniquePrefix + "_CROSS_" + tag, 50),
+                    uniquePrefix + " Cross Template " + tag,
+                    "NHAP",
+                    doctorId
+            );
+            Long crossSectionId = insertSection(crossTemplateId, uniquePrefix + " Cross Section", 1, true, "BAC_SI");
+            Long crossQuestionId = insertQuestion(
+                    crossTemplateId, crossSectionId, truncateCode(uniquePrefix + "_CQ_" + tag, 50),
+                    uniquePrefix + " Cross Question", "CHU", false, 1
+            );
+            publishTemplate(crossTemplateId);
+
+            String fixtureId = newFixtureId("w6-fix");
+            fixtureCleanups.put(fixtureId, () -> executeAsDoctorVoid(ignored -> {
+                deleteTemplateCascadeInternal(templateId);
+                deleteTemplateCascadeInternal(inactiveTemplateId);
+                deleteTemplateCascadeInternal(crossTemplateId);
+            }));
+
+            List<Map<String, Object>> recordQuestions = List.of(
+                    Map.of("question_id", textQId),
+                    Map.of("question_id", choiceQId),
+                    Map.of("question_id", jsonQId)
+            );
+            List<Map<String, Object>> recordAnswers = List.of(
+                    Map.of("question_id", textQId, "answer_text", uniquePrefix + " sample text answer"),
+                    Map.of("question_id", choiceQId, "question_option_id", choiceOptId),
+                    Map.of("question_id", jsonQId, "answer_value", Map.of("key", uniquePrefix + "_value"))
+            );
+
+            List<Map<String, Object>> screeningQuestions = buildScreeningQuestionsPayload();
+            Map<String, Object> classification = new LinkedHashMap<>();
+            classification.put("validAnswers", List.of(
+                    Map.of("question_id", MedicalRecordClassificationService.Q_DURATION_WEEKS, "option_value", "5"),
+                    Map.of("question_id", MedicalRecordClassificationService.Q_PRIOR_EPISODES, "option_value", "false")
+            ));
+            classification.put("noMatchAnswers", List.of(
+                    Map.of("question_id", MedicalRecordClassificationService.Q_DURATION_WEEKS, "option_value", "no_match_" + tag),
+                    Map.of("question_id", MedicalRecordClassificationService.Q_PRIOR_EPISODES, "option_value", "no_match")
+            ));
+
+            Map<String, Object> absentValues = new LinkedHashMap<>();
+            absentValues.put("medicalRecordId", nextAbsentId("hosobenhan", "ma_ho_so"));
+            absentValues.put("patientId", nextAbsentId("nguoi", "ma_nguoi"));
+            absentValues.put("templateId", nextAbsentId("maubieu", "ma_mau"));
+            absentValues.put("questionId", nextAbsentId("cauhoi", "ma_cau_hoi"));
+            absentValues.put("optionValue", "absent_opt_" + tag);
+
+            Map<String, Object> templateMap = new LinkedHashMap<>();
+            templateMap.put("id", templateId);
+            templateMap.put("code", templateCode);
+            templateMap.put("name", templateName);
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("fixtureIds", List.of(fixtureId));
+            response.put("template", templateMap);
+            response.put("screeningQuestions", screeningQuestions);
+            response.put("recordQuestions", recordQuestions);
+            response.put("recordAnswers", recordAnswers);
+            response.put("classification", classification);
+            response.put("crossTemplateQuestionId", crossQuestionId);
+            response.put("crossTemplateAnswer", Map.of(
+                    "question_id", crossQuestionId,
+                    "answer_text", uniquePrefix + " cross template answer"
+            ));
+            response.put("inactiveTemplateId", inactiveTemplateId);
+            response.put("foreignQuestionOptionId", foreignOptionId);
+            response.put("absentValues", absentValues);
+            return response;
+        });
+    }
 
     @PostMapping("/prepareWeek6MedicalRecord")
     public Map<String, Object> prepareWeek6MedicalRecord(
@@ -467,6 +672,69 @@ public class TestAdapterController {
         return Map.of("cleaned", true);
     }
 
+    @PostMapping("/prepareWeek7Fixtures")
+    public Map<String, Object> prepareWeek7Fixtures(
+            @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+            @RequestBody Map<String, Object> body
+    ) {
+        guard(secret, body);
+        String uniquePrefix = requireString(body, "uniquePrefix");
+        String tag = uniqueTag("w7");
+
+        return executeAsDoctor(doctorId -> {
+            Long templateId = insertTemplate(
+                    truncateCode(uniquePrefix + "_W7_" + tag, 50),
+                    uniquePrefix + " Week 7 Template " + tag,
+                    "NHAP",
+                    doctorId
+            );
+            Long sectionId = insertSection(templateId, uniquePrefix + " Section", 1, true, "BAC_SI");
+
+            Long choiceQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_CH_" + tag, 50),
+                    uniquePrefix + " Choice Question", "CHON_MOT", true, 1
+            );
+            Long choiceOptId = insertOption(
+                    choiceQId, "CHON_MOT", truncateCode("CH_" + tag, 50),
+                    uniquePrefix + " Choice Option", 1
+            );
+            Long textQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_TX_" + tag, 50),
+                    uniquePrefix + " Text Question", "CHU", false, 2
+            );
+            Long jsonQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_JS_" + tag, 50),
+                    uniquePrefix + " JSON Question", "CHU", false, 3
+            );
+            Long foreignQId = insertQuestion(
+                    templateId, sectionId, truncateCode(uniquePrefix + "_FO_" + tag, 50),
+                    uniquePrefix + " Foreign Choice Question", "CHON_MOT", false, 4
+            );
+            Long foreignOptId = insertOption(
+                    foreignQId, "CHON_MOT", truncateCode("FO_" + tag, 50),
+                    uniquePrefix + " Foreign Option", 1
+            );
+
+            Long absentQuestionId = nextAbsentId("cauhoi", "ma_cau_hoi");
+
+            String fixtureId = newFixtureId("w7-fix");
+            fixtureCleanups.put(fixtureId, () -> deleteTemplateCascade(templateId));
+
+            Map<String, Object> questions = new LinkedHashMap<>();
+            questions.put("choice", Map.of("question_id", choiceQId, "question_option_id", choiceOptId));
+            questions.put("text", Map.of("question_id", textQId));
+            questions.put("json", Map.of("question_id", jsonQId));
+            questions.put("foreignOption", Map.of("question_id", foreignQId, "question_option_id", foreignOptId));
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("fixtureIds", List.of(fixtureId));
+            response.put("template", Map.of("id", templateId));
+            response.put("questions", questions);
+            response.put("absentQuestionId", absentQuestionId);
+            return response;
+        });
+    }
+
     @PostMapping("/prepareWeek7MedicalRecord")
     public Map<String, Object> prepareWeek7MedicalRecord(
             @RequestHeader(value = SECRET_HEADER, required = false) String secret,
@@ -486,6 +754,93 @@ public class TestAdapterController {
         return Map.of("cleaned", true);
     }
 
+    @PostMapping("/prepareWeek8LesionPhoto")
+    public Map<String, Object> prepareWeek8LesionPhoto(
+            @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+            @RequestBody Map<String, Object> body
+    ) {
+        guard(secret, body);
+        String uniquePrefix = optionalString(body, "uniquePrefix");
+        String tag = uniqueTag(uniquePrefix == null || uniquePrefix.isBlank() ? "w8photo" : uniquePrefix);
+        Long rawPatientId = optionalLong(body, "patientId");
+        Long medicalRecordId = optionalLong(body, "medicalRecordId");
+        Long episodeId = requireLong(body, "episodeId");
+        Long locationId = requireLong(body, "locationId");
+
+        if (medicalRecordId == null) {
+            List<Long> ids = jdbcTemplate.queryForList(
+                    "SELECT ma_ho_so_man FROM dottonthuongda WHERE ma_dot_ton_thuong_da = ? LIMIT 1",
+                    Long.class,
+                    episodeId
+            );
+            if (ids.isEmpty() || ids.getFirst() == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medical record not found for episode: " + episodeId);
+            }
+            medicalRecordId = ids.getFirst();
+        }
+
+        Long accountId = null;
+        if (rawPatientId != null) {
+            Long personId = resolvePersonIdIfExists(rawPatientId);
+            if (personId != null) {
+                List<Long> accountIds = jdbcTemplate.queryForList(
+                        "SELECT ma_tai_khoan FROM taikhoan WHERE ma_nguoi = ? LIMIT 1",
+                        Long.class,
+                        personId
+                );
+                if (!accountIds.isEmpty()) {
+                    accountId = accountIds.getFirst();
+                }
+            }
+        }
+
+        String safeFile = tag.replaceAll("[^A-Za-z0-9._-]", "_");
+        String fileName = safeFile + ".jpg";
+        String storagePath = "test-fixtures/lesions/" + fileName;
+        String fileUrl = "https://storage.mayday.test/lesions/" + fileName;
+
+        Long attachmentId = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                "INSERT INTO tepdinhkem " +
+                        "(ma_ho_so, ma_tai_khoan, ten_tep_goc, duong_dan_luu_tru, duong_dan_url, " +
+                        "dinh_dang_tep, loai_phuong_tien, dung_luong_byte, phan_loai_muc_dich, mo_ta_tep) " +
+                        "VALUES (?, ?, ?, ?, ?, 'image/jpeg', 'image', 1024, 'LESION_PHOTO', 'Test lesion photo') " +
+                        "RETURNING ma_tep_dinh_kem",
+                Long.class,
+                medicalRecordId, accountId, fileName, storagePath, fileUrl
+        ), "Failed to insert tepdinhkem");
+
+        Long photoId = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                "INSERT INTO anhchuptonthuong " +
+                        "(ma_tep_dinh_kem, ma_dot_ton_thuong_da, ma_vi_tri_ton_thuong, thoi_diem_chup, moc_tien_trien, url_anh) " +
+                        "VALUES (?, ?, ?, CURRENT_TIMESTAMP, 'baseline', ?) " +
+                        "RETURNING ma_anh",
+                Long.class,
+                attachmentId, episodeId, locationId, fileUrl
+        ), "Failed to insert anhchuptonthuong");
+
+        String fixtureId = newFixtureId("w8-photo");
+        fixtureCleanups.put(fixtureId, () -> {
+            jdbcTemplate.update("DELETE FROM anhchuptonthuong WHERE ma_anh = ?", photoId);
+            jdbcTemplate.update("DELETE FROM tepdinhkem WHERE ma_tep_dinh_kem = ?", attachmentId);
+        });
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("fixtureId", fixtureId);
+        response.put("attachmentId", attachmentId);
+        response.put("fileUrl", fileUrl);
+        return response;
+    }
+
+    @PostMapping("/cleanupWeek8Fixtures")
+    public Map<String, Object> cleanupWeek8Fixtures(
+            @RequestHeader(value = SECRET_HEADER, required = false) String secret,
+            @RequestBody Map<String, Object> body
+    ) {
+        guard(secret, body);
+        runFixtureCleanups(extractStringList(body, "fixtureIds"));
+        return Map.of("cleaned", true);
+    }
+
     // =========================================================================
     // 4.6 Week 10 Fixtures & Cleanup
     // =========================================================================
@@ -496,14 +851,25 @@ public class TestAdapterController {
             @RequestBody Map<String, Object> body
     ) {
         guard(secret, body);
-        String fixtureId = newFixtureId("w10-tmpl");
-        fixtureCleanups.put(fixtureId, () -> {
-            // Static built-in template (TMPL_URT_ACUTE); no database row to remove.
+        String uniquePrefix = optionalString(body, "uniquePrefix");
+        String tag = uniqueTag("w10");
+        String prefix = uniquePrefix == null || uniquePrefix.isBlank() ? "W10" : uniquePrefix;
+
+        return executeAsDoctor(doctorId -> {
+            Long templateId = insertTemplate(
+                    truncateCode(prefix + "_" + tag, 50),
+                    prefix + " Week 10 Template " + tag,
+                    "DANG_DUNG",
+                    doctorId
+            );
+            String fixtureId = newFixtureId("w10-tmpl");
+            fixtureCleanups.put(fixtureId, () -> deleteTemplateCascade(templateId));
+
+            return Map.of(
+                    "fixtureIds", List.of(fixtureId),
+                    "templateId", templateId
+            );
         });
-        return Map.of(
-                "fixtureIds", List.of(fixtureId),
-                "templateId", DEFAULT_WEEK10_TEMPLATE
-        );
     }
 
     @PostMapping("/prepareWeek10MedicalRecord")
@@ -625,6 +991,87 @@ public class TestAdapterController {
         return Objects.requireNonNull(id, "Failed to insert room");
     }
 
+    private Long insertTemplate(String code, String name, String status, Long doctorId) {
+        String catalog = resolveTemplateCatalogCode();
+        Long id = jdbcTemplate.queryForObject(
+                "INSERT INTO maubieu " +
+                        "(ma_code, phien_ban, loai_mau, ten_mau, mo_ta, trang_thai, ma_nguoi_tao, pham_vi_chia_se, " +
+                        "thoi_diem_tao, thoi_diem_cap_nhat, thoi_diem_phat_hanh) " +
+                        "VALUES (?, 1, ?, ?, ?, ?, ?, 'RIENG_TU', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, " +
+                        "CASE WHEN ? = 'DANG_DUNG' THEN CURRENT_TIMESTAMP ELSE NULL END) " +
+                        "RETURNING ma_mau",
+                Long.class,
+                code, catalog, name, "Test fixture template " + code, status, doctorId, status
+        );
+        return Objects.requireNonNull(id, "Failed to insert maubieu");
+    }
+
+    private void publishTemplate(Long templateId) {
+        jdbcTemplate.update(
+                "UPDATE maubieu SET trang_thai = 'DANG_DUNG', thoi_diem_phat_hanh = CURRENT_TIMESTAMP, " +
+                        "thoi_diem_cap_nhat = CURRENT_TIMESTAMP WHERE ma_mau = ?",
+                templateId
+        );
+    }
+
+    private Long insertSection(Long templateId, String title, int order, boolean required, String respondent) {
+        Long id = jdbcTemplate.queryForObject(
+                "INSERT INTO phanmau (ma_mau, tieu_de, mo_ta, thu_tu, bat_buoc, nguoi_tra_loi) " +
+                        "VALUES (?, ?, '', ?, ?, ?) RETURNING ma_phan",
+                Long.class,
+                templateId, title, order, required, respondent
+        );
+        return Objects.requireNonNull(id, "Failed to insert phanmau");
+    }
+
+    private Long insertQuestion(
+            Long templateId,
+            Long sectionId,
+            String code,
+            String text,
+            String type,
+            boolean required,
+            int order
+    ) {
+        Long id = jdbcTemplate.queryForObject(
+                "INSERT INTO cauhoi (ma_mau, ma_phan, ma_code, noi_dung, loai_cau_hoi, bat_buoc, thu_tu) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ma_cau_hoi",
+                Long.class,
+                templateId, sectionId, code, text, type, required, order
+        );
+        return Objects.requireNonNull(id, "Failed to insert cauhoi");
+    }
+
+    private Long insertOption(Long questionId, String questionType, String code, String text, int order) {
+        Long id = jdbcTemplate.queryForObject(
+                "INSERT INTO luachon (ma_cau_hoi, loai_cau_hoi, ma_code, noi_dung, thu_tu) " +
+                        "VALUES (?, ?, ?, ?, ?) RETURNING ma_lua_chon",
+                Long.class,
+                questionId, questionType, code, text, order
+        );
+        return Objects.requireNonNull(id, "Failed to insert luachon");
+    }
+
+    private String createTemplateUsageFixture(String prefix, Long templateId) {
+        String phone = generateUniquePhone();
+        Long patientId = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                "INSERT INTO nguoi (ho_ten, gioi_tinh, so_dien_thoai, thoi_diem_tao, thoi_diem_cap_nhat) " +
+                        "VALUES (?, 'Nam', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING ma_nguoi",
+                Long.class,
+                "Test Patient " + phone, phone
+        ), "Failed to insert nguoi");
+        ensureBenhNhanExists(patientId);
+
+        Long recordId = insertMedicalRecord(patientId, "CAP", "pending", templateId, null);
+
+        String fixtureId = newFixtureId(prefix);
+        fixtureCleanups.put(fixtureId, () -> {
+            deleteMedicalRecordCascade(recordId);
+            deletePersonCascade(patientId);
+        });
+        return fixtureId;
+    }
+
     private Map<String, Object> createDisposableStaffFixture(Long branchId, Long departmentId, Long roomId) {
         String phone = generateUniquePhone();
         Long roleId = findStaffRoleId();
@@ -660,17 +1107,27 @@ public class TestAdapterController {
     private Map<String, Object> createMedicalRecordFixture(Map<String, Object> body, boolean includeRecordPayload) {
         Long rawPatientId = requireLong(body, "patientId");
         Long patientId = resolvePersonId(rawPatientId);
-        String templateId = optionalString(body, "templateId");
+        String rawTemplateId = optionalString(body, "templateId");
         String status = optionalString(body, "status");
         if (status == null || status.isBlank()) {
             status = "pending";
         }
         Long rawAssignedDoctorId = optionalLong(body, "assignedDoctorId");
-        Long createdBy = optionalLong(body, "createdBy");
+        Long rawCreatedBy = optionalLong(body, "createdBy");
 
-        String recordType = resolveRecordType(templateId);
+        Long templatePk = resolveTemplateIdIfExists(rawTemplateId);
+        String recordType = resolveRecordType(rawTemplateId, templatePk);
+
+        Long createdBy = null;
+        if (rawCreatedBy != null) {
+            createdBy = resolvePersonIdIfExists(rawCreatedBy);
+            if (createdBy != null) {
+                ensureNhanVienExists(createdBy);
+            }
+        }
+
         ensureBenhNhanExists(patientId);
-        Long recordId = insertMedicalRecord(patientId, recordType, status);
+        Long recordId = insertMedicalRecord(patientId, recordType, status, templatePk, createdBy);
 
         Long assignedDoctorId = null;
         if (rawAssignedDoctorId != null) {
@@ -689,7 +1146,7 @@ public class TestAdapterController {
             Map<String, Object> record = new LinkedHashMap<>();
             record.put("medical_record_id", recordId);
             record.put("patient_id", patientId);
-            record.put("template_id", templateId != null ? templateId : ("MAN".equals(recordType) ? "TMPL_URT_CHRONIC" : DEFAULT_WEEK10_TEMPLATE));
+            record.put("template_id", templatePk != null ? templatePk : rawTemplateId);
             record.put("status", status);
             record.put("assigned_doctor_id", assignedDoctorId);
             record.put("created_by", createdBy);
@@ -698,24 +1155,30 @@ public class TestAdapterController {
         return response;
     }
 
-    private Long insertMedicalRecord(Long patientId, String recordType, String status) {
+    private Long insertMedicalRecord(
+            Long patientId,
+            String recordType,
+            String status,
+            Long templateId,
+            Long createdBy
+    ) {
         Long recordId;
         if (hasAutoGeneratedId("hosobenhan", "ma_ho_so")) {
             recordId = jdbcTemplate.queryForObject(
-                    "INSERT INTO hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai, thoi_diem_kham_lan_dau) " +
-                            "VALUES (?, ?, ?, CURRENT_TIMESTAMP) RETURNING ma_ho_so",
+                    "INSERT INTO hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai, ma_mau_ban_dau, ma_nguoi_tao, thoi_diem_kham_lan_dau) " +
+                            "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP) RETURNING ma_ho_so",
                     Long.class,
-                    patientId, recordType, status
+                    patientId, recordType, status, templateId, createdBy
             );
         } else {
             recordId = jdbcTemplate.queryForObject(
-                    "select last_value + 1 from hosobenhan_ma_ho_so_seq",
+                    "SELECT COALESCE(MAX(ma_ho_so), 0) + 1 FROM hosobenhan",
                     Long.class
             );
             jdbcTemplate.update(
-                    "INSERT INTO hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai, thoi_diem_kham_lan_dau) " +
-                            "VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
-                    recordId, patientId, recordType, status
+                    "INSERT INTO hosobenhan (ma_ho_so, ma_benh_nhan, loai_benh_an, trang_thai, ma_mau_ban_dau, ma_nguoi_tao, thoi_diem_kham_lan_dau) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                    recordId, patientId, recordType, status, templateId, createdBy
             );
         }
         Objects.requireNonNull(recordId, "Failed to insert hosobenhan");
@@ -725,9 +1188,21 @@ public class TestAdapterController {
                     "INSERT INTO benhanmaydayman (ma_ho_so) VALUES (?) ON CONFLICT (ma_ho_so) DO NOTHING",
                     recordId
             );
+            jdbcTemplate.update(
+                    "INSERT INTO benhsucacdotbenhtruoc (ma_ho_so) VALUES (?)",
+                    recordId
+            );
+            jdbcTemplate.update(
+                    "INSERT INTO tiensubanthan (ma_ho_so) VALUES (?)",
+                    recordId
+            );
         } else {
             jdbcTemplate.update(
                     "INSERT INTO benhanmaydaycap (ma_ho_so, thoi_diem_cap_nhat) VALUES (?, CURRENT_TIMESTAMP) ON CONFLICT (ma_ho_so) DO NOTHING",
+                    recordId
+            );
+            jdbcTemplate.update(
+                    "INSERT INTO tinhtrangnhiemtrung (ma_ho_so) VALUES (?)",
                     recordId
             );
         }
@@ -745,12 +1220,12 @@ public class TestAdapterController {
             );
         } else {
             sessionId = jdbcTemplate.queryForObject(
-                    "SELECT last_value + 1 from phienkham_ma_phien_kham_seq",
+                    "SELECT COALESCE(MAX(ma_phien_kham), 0) + 1 FROM phienkham",
                     Long.class
             );
             jdbcTemplate.update(
-                    "INSERT INTO phienkham ( ma_ho_so, ma_bac_si, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham) " +
-                            "VALUES (?, ?, ?, CURRENT_DATE, 1, ?)",
+                    "INSERT INTO phienkham (ma_phien_kham, ma_ho_so, ma_bac_si, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham) " +
+                            "VALUES (?, ?, ?, ?, CURRENT_DATE, 1, ?)",
                     sessionId, recordId, doctorId, recordType, recordType
             );
         }
@@ -770,6 +1245,33 @@ public class TestAdapterController {
         return sessionId;
     }
 
+    private List<Map<String, Object>> buildScreeningQuestionsPayload() {
+        List<ClassifyQuestionDto> questions = classificationService.getClassifyQuestions().getData();
+        if (questions == null) {
+            return List.of();
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (ClassifyQuestionDto q : questions) {
+            List<Map<String, Object>> options = new ArrayList<>();
+            if (q.getOptions() != null) {
+                for (ClassifyQuestionDto.OptionItem opt : q.getOptions()) {
+                    Map<String, Object> optMap = new LinkedHashMap<>();
+                    optMap.put("id", opt.getId());
+                    optMap.put("option_text", opt.getOptionText());
+                    optMap.put("option_value", opt.getOptionValue());
+                    options.add(optMap);
+                }
+            }
+            Map<String, Object> qMap = new LinkedHashMap<>();
+            qMap.put("question_id", q.getQuestionId());
+            qMap.put("question_text", q.getQuestionText());
+            qMap.put("type_question", q.getTypeQuestion());
+            qMap.put("options", options);
+            result.add(qMap);
+        }
+        return result;
+    }
+
     // =========================================================================
     // Cascade Cleanup Helpers (Idempotent, Reverse FK Order)
     // =========================================================================
@@ -780,6 +1282,87 @@ public class TestAdapterController {
             if (action != null) {
                 action.run();
             }
+        }
+    }
+
+    private void deleteQuestionCascade(Long questionId) {
+        if (questionId == null) {
+            return;
+        }
+        executeAsDoctorVoid(ignored -> deleteQuestionCascadeInternal(questionId));
+    }
+
+    private void deleteQuestionCascadeInternal(Long questionId) {
+        if (questionId == null) {
+            return;
+        }
+        jdbcTemplate.update("UPDATE cauhoi SET ma_cau_hoi_cha = NULL WHERE ma_cau_hoi_cha = ?", questionId);
+        jdbcTemplate.update("DELETE FROM luachon WHERE ma_cau_hoi = ?", questionId);
+        jdbcTemplate.update("DELETE FROM cauhoi WHERE ma_cau_hoi = ?", questionId);
+    }
+
+    private void deleteSectionCascade(Long sectionId) {
+        if (sectionId == null) {
+            return;
+        }
+        executeAsDoctorVoid(ignored -> deleteSectionCascadeInternal(sectionId));
+    }
+
+    private void deleteSectionCascadeInternal(Long sectionId) {
+        if (sectionId == null) {
+            return;
+        }
+        List<Long> questionIds = jdbcTemplate.queryForList(
+                "SELECT ma_cau_hoi FROM cauhoi WHERE ma_phan = ?",
+                Long.class,
+                sectionId
+        );
+        for (Long questionId : questionIds) {
+            deleteQuestionCascadeInternal(questionId);
+        }
+        jdbcTemplate.update("DELETE FROM phanmau WHERE ma_phan = ?", sectionId);
+    }
+
+    private void deleteTemplateCascade(Long templateId) {
+        if (templateId == null) {
+            return;
+        }
+        executeAsDoctorVoid(ignored -> deleteTemplateCascadeInternal(templateId));
+    }
+
+    private void deleteTemplateCascadeInternal(Long templateId) {
+        if (templateId == null) {
+            return;
+        }
+        List<Long> creators = jdbcTemplate.queryForList(
+                "SELECT ma_nguoi_tao FROM maubieu WHERE ma_mau = ? AND ma_nguoi_tao IS NOT NULL",
+                Long.class,
+                templateId
+        );
+        List<Long> recordIds = jdbcTemplate.queryForList(
+                "SELECT ma_ho_so FROM hosobenhan WHERE ma_mau_ban_dau = ?",
+                Long.class,
+                templateId
+        );
+        for (Long recordId : recordIds) {
+            deleteMedicalRecordCascade(recordId);
+        }
+        jdbcTemplate.update(
+                "UPDATE maubieu SET trang_thai = 'NHAP', thoi_diem_cap_nhat = CURRENT_TIMESTAMP WHERE ma_mau = ?",
+                templateId
+        );
+        List<Long> sectionIds = jdbcTemplate.queryForList(
+                "SELECT ma_phan FROM phanmau WHERE ma_mau = ?",
+                Long.class,
+                templateId
+        );
+        for (Long sectionId : sectionIds) {
+            deleteSectionCascadeInternal(sectionId);
+        }
+        jdbcTemplate.update("DELETE FROM maubieu WHERE ma_mau = ?", templateId);
+
+        for (Long creatorId : creators) {
+            cleanupEphemeralDoctorIfUnused(creatorId);
         }
     }
 
@@ -809,6 +1392,26 @@ public class TestAdapterController {
         jdbcTemplate.update("DELETE FROM donthuoc WHERE ma_ho_so = ?", recordId);
 
         jdbcTemplate.update("DELETE FROM nhatkyuashangngay WHERE ma_ho_so_man = ?", recordId);
+
+        // Lesion photos, locations, episodes, and attachments
+        jdbcTemplate.update(
+                "DELETE FROM anhchuptonthuong WHERE ma_tep_dinh_kem IN (" +
+                        "SELECT ma_tep_dinh_kem FROM tepdinhkem WHERE ma_ho_so = ?) " +
+                        "OR ma_dot_ton_thuong_da IN (" +
+                        "SELECT ma_dot_ton_thuong_da FROM dottonthuongda WHERE ma_ho_so_man = ?) " +
+                        "OR ma_vi_tri_ton_thuong IN (" +
+                        "SELECT vt.ma_vi_tri_ton_thuong FROM vitritonthuong vt " +
+                        "JOIN dottonthuongda d ON vt.ma_dot_ton_thuong_da = d.ma_dot_ton_thuong_da " +
+                        "WHERE d.ma_ho_so_man = ?)",
+                recordId, recordId, recordId
+        );
+        jdbcTemplate.update(
+                "DELETE FROM vitritonthuong WHERE ma_dot_ton_thuong_da IN (" +
+                        "SELECT ma_dot_ton_thuong_da FROM dottonthuongda WHERE ma_ho_so_man = ?)",
+                recordId
+        );
+        jdbcTemplate.update("DELETE FROM dottonthuongda WHERE ma_ho_so_man = ?", recordId);
+        jdbcTemplate.update("DELETE FROM tepdinhkem WHERE ma_ho_so = ?", recordId);
 
         jdbcTemplate.update(
                 "DELETE FROM chitiettonthuongcaptinh WHERE ma_phien_kham IN (" +
@@ -858,6 +1461,23 @@ public class TestAdapterController {
         for (Long recordId : ownedRecords) {
             deleteMedicalRecordCascade(recordId);
         }
+
+        // Clean any lesion rows attached directly to this patient
+        jdbcTemplate.update(
+                "DELETE FROM anhchuptonthuong WHERE ma_dot_ton_thuong_da IN (" +
+                        "SELECT ma_dot_ton_thuong_da FROM dottonthuongda WHERE ma_benh_nhan = ?) " +
+                        "OR ma_vi_tri_ton_thuong IN (" +
+                        "SELECT vt.ma_vi_tri_ton_thuong FROM vitritonthuong vt " +
+                        "JOIN dottonthuongda d ON vt.ma_dot_ton_thuong_da = d.ma_dot_ton_thuong_da " +
+                        "WHERE d.ma_benh_nhan = ?)",
+                personId, personId
+        );
+        jdbcTemplate.update(
+                "DELETE FROM vitritonthuong WHERE ma_dot_ton_thuong_da IN (" +
+                        "SELECT ma_dot_ton_thuong_da FROM dottonthuongda WHERE ma_benh_nhan = ?)",
+                personId
+        );
+        jdbcTemplate.update("DELETE FROM dottonthuongda WHERE ma_benh_nhan = ?", personId);
 
         // Remove lab results/requests, prescriptions, and sessions created by this staff user
         jdbcTemplate.update("UPDATE ketquaxetnghiem SET bac_si_ket_luan = NULL WHERE bac_si_ket_luan = ?", personId);
@@ -912,7 +1532,33 @@ public class TestAdapterController {
         );
         jdbcTemplate.update("DELETE FROM phienkham WHERE ma_bac_si = ?", personId);
 
+        jdbcTemplate.update("UPDATE hosobenhan SET ma_nguoi_tao = NULL WHERE ma_nguoi_tao = ?", personId);
+        Integer createdTemplates = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM maubieu WHERE ma_nguoi_tao = ?",
+                Integer.class,
+                personId
+        );
+        if (createdTemplates != null && createdTemplates > 0) {
+            executeAsDoctorVoid(ignored ->
+                    jdbcTemplate.update("UPDATE maubieu SET ma_nguoi_tao = NULL WHERE ma_nguoi_tao = ?", personId)
+            );
+        }
         jdbcTemplate.update("UPDATE vaitroquyenhan SET ma_nguoi_gan = NULL WHERE ma_nguoi_gan = ?", personId);
+
+        // Notifications, device tokens, and attachment account links
+        jdbcTemplate.update(
+                "DELETE FROM thongbao WHERE ma_tai_khoan IN (SELECT ma_tai_khoan FROM taikhoan WHERE ma_nguoi = ?)",
+                personId
+        );
+        jdbcTemplate.update(
+                "DELETE FROM thietbinhanthongbao WHERE ma_tai_khoan IN (SELECT ma_tai_khoan FROM taikhoan WHERE ma_nguoi = ?)",
+                personId
+        );
+        jdbcTemplate.update(
+                "UPDATE tepdinhkem SET ma_tai_khoan = NULL WHERE ma_tai_khoan IN (SELECT ma_tai_khoan FROM taikhoan WHERE ma_nguoi = ?)",
+                personId
+        );
+
         jdbcTemplate.update("DELETE FROM taikhoan WHERE ma_nguoi = ?", personId);
         jdbcTemplate.update("DELETE FROM nhanvien WHERE ma_nhan_vien = ?", personId);
         jdbcTemplate.update("DELETE FROM benhnhan WHERE ma_benh_nhan = ?", personId);
@@ -972,8 +1618,179 @@ public class TestAdapterController {
     }
 
     // =========================================================================
+    // Session Doctor Context (mayday.ma_nguoi)
+    // =========================================================================
+
+    private record SessionDoctor(Long personId, boolean ephemeral) {
+    }
+
+    private <T> T executeAsDoctor(Function<Long, T> action) {
+        return transactionTemplate.execute(status -> {
+            SessionDoctor doctor = resolveOrCreateSessionDoctor();
+            setSessionDoctor(doctor.personId());
+            T result = action.apply(doctor.personId());
+            if (doctor.ephemeral()) {
+                cleanupEphemeralDoctorIfUnused(doctor.personId());
+            }
+            return result;
+        });
+    }
+
+    private void executeAsDoctorVoid(Consumer<Long> action) {
+        executeAsDoctor(doctorId -> {
+            action.accept(doctorId);
+            return null;
+        });
+    }
+
+    private void setSessionDoctor(Long doctorPersonId) {
+        jdbcTemplate.queryForObject(
+                "SELECT set_config('mayday.ma_nguoi', CAST(? AS VARCHAR), true)",
+                String.class,
+                doctorPersonId
+        );
+    }
+
+    private SessionDoctor resolveOrCreateSessionDoctor() {
+        List<Long> existingDoctors = jdbcTemplate.queryForList(
+                "SELECT t.ma_nguoi " +
+                        "FROM taikhoan t " +
+                        "JOIN vaitro v ON t.ma_vai_tro = v.ma_vai_tro " +
+                        "LEFT JOIN nhanvien nv ON nv.ma_nhan_vien = t.ma_nguoi " +
+                        "WHERE LOWER(v.ten_vai_tro) IN ('doctor', 'bac_si') " +
+                        "ORDER BY " +
+                        "CASE LOWER(v.ten_vai_tro) WHEN 'doctor' THEN 0 ELSE 1 END, " +
+                        "CASE WHEN nv.ma_nhan_vien IS NOT NULL THEN 0 ELSE 1 END, " +
+                        "CASE WHEN t.trang_thai_hoat_dong THEN 0 ELSE 1 END, " +
+                        "t.ma_tai_khoan ASC " +
+                        "LIMIT 1",
+                Long.class
+        );
+        if (!existingDoctors.isEmpty()) {
+            return new SessionDoctor(existingDoctors.getFirst(), false);
+        }
+
+        List<Long> doctorRoles = jdbcTemplate.queryForList(
+                "SELECT ma_vai_tro FROM vaitro " +
+                        "WHERE LOWER(ten_vai_tro) IN ('doctor', 'bac_si') " +
+                        "ORDER BY CASE LOWER(ten_vai_tro) WHEN 'doctor' THEN 0 ELSE 1 END, ma_vai_tro ASC " +
+                        "LIMIT 1",
+                Long.class
+        );
+        if (doctorRoles.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Database must have a 'doctor' role in vaitro to modify maubieu/phanmau/cauhoi"
+            );
+        }
+
+        String phone = generateUniquePhone();
+        Long personId = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                "INSERT INTO nguoi (ho_ten, gioi_tinh, so_dien_thoai, thoi_diem_tao, thoi_diem_cap_nhat) " +
+                        "VALUES (?, 'Nam', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING ma_nguoi",
+                Long.class,
+                "Test Adapter Doctor " + phone, phone
+        ), "Failed to insert ephemeral doctor nguoi");
+        ensureNhanVienExists(personId);
+        jdbcTemplate.update(
+                "INSERT INTO taikhoan (ma_nguoi, ma_vai_tro, ten_dang_nhap, mat_khau_ma_hoa, trang_thai_hoat_dong, thoi_diem_tao, thoi_diem_cap_nhat) " +
+                        "VALUES (?, ?, ?, '{noop}TestDoc123!', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                personId, doctorRoles.getFirst(), phone
+        );
+        ephemeralDoctorIds.add(personId);
+        return new SessionDoctor(personId, true);
+    }
+
+    private void cleanupEphemeralDoctorIfUnused(Long personId) {
+        if (personId == null || !ephemeralDoctorIds.contains(personId)) {
+            return;
+        }
+        Integer refs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM maubieu WHERE ma_nguoi_tao = ?",
+                Integer.class,
+                personId
+        );
+        if (refs == null || refs == 0) {
+            ephemeralDoctorIds.remove(personId);
+            jdbcTemplate.update("DELETE FROM taikhoan WHERE ma_nguoi = ?", personId);
+            jdbcTemplate.update("DELETE FROM nhanvien WHERE ma_nhan_vien = ?", personId);
+            jdbcTemplate.update("DELETE FROM nguoi WHERE ma_nguoi = ?", personId);
+        }
+    }
+
+    // =========================================================================
     // Entity / Schema Lookup Helpers
     // =========================================================================
+
+    private String resolveTemplateCatalogCode() {
+        List<String> preferred = jdbcTemplate.queryForList(
+                "SELECT ma_loai_mau FROM danhmucloaimau WHERE ma_loai_mau = ? LIMIT 1",
+                String.class,
+                DEFAULT_TEMPLATE_CATALOG
+        );
+        if (!preferred.isEmpty()) {
+            return preferred.getFirst();
+        }
+        List<String> any = jdbcTemplate.queryForList(
+                "SELECT ma_loai_mau FROM danhmucloaimau ORDER BY ma_loai_mau ASC LIMIT 1",
+                String.class
+        );
+        if (!any.isEmpty()) {
+            return any.getFirst();
+        }
+        jdbcTemplate.update(
+                "INSERT INTO danhmucloaimau (ma_loai_mau, ten_loai, mo_ta) VALUES (?, 'Bệnh án', 'Danh mục mẫu bệnh án') " +
+                        "ON CONFLICT (ma_loai_mau) DO NOTHING",
+                DEFAULT_TEMPLATE_CATALOG
+        );
+        return DEFAULT_TEMPLATE_CATALOG;
+    }
+
+    private Long findTemplateIdByCodeOrId(String codeOrId) {
+        List<Long> byCode = jdbcTemplate.queryForList(
+                "SELECT ma_mau FROM maubieu WHERE ma_code = ? ORDER BY phien_ban DESC, ma_mau DESC LIMIT 1",
+                Long.class,
+                codeOrId
+        );
+        if (!byCode.isEmpty()) {
+            return byCode.getFirst();
+        }
+        Long numeric = tryParseLong(codeOrId);
+        if (numeric != null) {
+            List<Long> byId = jdbcTemplate.queryForList(
+                    "SELECT ma_mau FROM maubieu WHERE ma_mau = ? LIMIT 1",
+                    Long.class,
+                    numeric
+            );
+            if (!byId.isEmpty()) {
+                return byId.getFirst();
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Template not found: " + codeOrId);
+    }
+
+    private Long resolveTemplateIdIfExists(String codeOrId) {
+        if (codeOrId == null || codeOrId.isBlank()) {
+            return null;
+        }
+        Long numeric = tryParseLong(codeOrId);
+        if (numeric != null) {
+            List<Long> byId = jdbcTemplate.queryForList(
+                    "SELECT ma_mau FROM maubieu WHERE ma_mau = ? LIMIT 1",
+                    Long.class,
+                    numeric
+            );
+            if (!byId.isEmpty()) {
+                return byId.getFirst();
+            }
+        }
+        List<Long> byCode = jdbcTemplate.queryForList(
+                "SELECT ma_mau FROM maubieu WHERE ma_code = ? ORDER BY phien_ban DESC, ma_mau DESC LIMIT 1",
+                Long.class,
+                codeOrId
+        );
+        return byCode.isEmpty() ? null : byCode.getFirst();
+    }
 
     private Optional<Long> findPersonIdByPhone(String phone) {
         List<Long> ids = jdbcTemplate.queryForList(
@@ -1095,6 +1912,14 @@ public class TestAdapterController {
         return ids.getFirst();
     }
 
+    private Long nextAbsentId(String tableName, String idColumn) {
+        Long maxId = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(" + idColumn + "), 0) FROM " + tableName,
+                Long.class
+        );
+        return (maxId == null ? 0L : maxId) + 100_000L + sequence.getAndIncrement();
+    }
+
     private boolean hasAutoGeneratedId(String tableName, String columnName) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT is_identity, column_default FROM information_schema.columns " +
@@ -1120,10 +1945,27 @@ public class TestAdapterController {
         return rows.isEmpty() || "YES".equalsIgnoreCase(rows.getFirst());
     }
 
-    private String resolveRecordType(String templateId) {
-        if (templateId != null && (templateId.equalsIgnoreCase("TMPL_URT_CHRONIC")
-                || templateId.equalsIgnoreCase("MAN")
-                || templateId.toUpperCase(Locale.ROOT).contains("CHRONIC"))) {
+    private String resolveRecordType(String rawTemplateId, Long templatePk) {
+        if (rawTemplateId != null) {
+            String upper = rawTemplateId.toUpperCase(Locale.ROOT);
+            if (upper.contains("ACUTE") || upper.equals("CAP")) {
+                return "CAP";
+            }
+            if (upper.contains("CHRONIC") || upper.equals("MAN")) {
+                return "MAN";
+            }
+        }
+        if (templatePk != null) {
+            List<String> codes = jdbcTemplate.queryForList(
+                    "SELECT ma_code FROM maubieu WHERE ma_mau = ? LIMIT 1",
+                    String.class,
+                    templatePk
+            );
+            if (!codes.isEmpty() && codes.getFirst() != null
+                    && codes.getFirst().toUpperCase(Locale.ROOT).contains("ACUTE")) {
+                return "CAP";
+            }
+            // Default to MAN (chronic) for dynamic template records so Week 8 lesion & Week 9 UAS7 flows work.
             return "MAN";
         }
         return "CAP";
@@ -1137,6 +1979,18 @@ public class TestAdapterController {
         return prefix + "_" + sequence.getAndIncrement() + "_" + (System.nanoTime() & 0xFFFFFL);
     }
 
+    private String truncateCode(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        if (value.length() <= maxLength) {
+            return value;
+        }
+        String suffix = "_" + sequence.getAndIncrement();
+        int keep = Math.max(1, maxLength - suffix.length());
+        return value.substring(0, keep) + suffix;
+    }
+
     private String newFixtureId(String prefix) {
         return prefix + "-" + UUID.randomUUID();
     }
@@ -1144,6 +1998,17 @@ public class TestAdapterController {
     private String generateUniquePhone() {
         long num = (Math.abs(System.nanoTime()) + sequence.getAndIncrement() * 97L) % 100_000_000L;
         return String.format("09%08d", num);
+    }
+
+    private Long tryParseLong(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(text.trim());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private String requireString(Map<String, Object> body, String key) {

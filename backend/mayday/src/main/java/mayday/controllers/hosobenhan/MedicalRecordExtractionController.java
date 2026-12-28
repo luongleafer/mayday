@@ -15,7 +15,7 @@ import mayday.dto.responses.ApiResponse;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/medical_records")
+@RequestMapping({"/api/v1/medical_records", "/api/medical_records"})
 public class MedicalRecordExtractionController {
     private final MedicalRecordExtractionService service;
 
