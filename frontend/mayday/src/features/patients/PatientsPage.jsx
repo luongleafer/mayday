@@ -442,11 +442,22 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
           </>}>
           <h3 className="patient-detail-name">{selectedPatient.full_name || 'Chưa có họ tên'}</h3>
           <dl className="patient-detail-fields">
-            <div><dt>Mã bệnh nhân</dt><dd>{selectedPatient.user_id}</dd></div>
-            <div><dt>Số điện thoại</dt><dd>{selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : 'Chưa có thông tin'}</dd></div>
-            <div><dt>Giới tính</dt><dd>{formatGenderLabel(selectedPatient.gender) === '—' ? 'Chưa có thông tin' : formatGenderLabel(selectedPatient.gender)}</dd></div>
-            <div><dt>Năm sinh</dt><dd>{selectedPatient.year_of_birth || 'Chưa có thông tin'}</dd></div>
-            <div><dt>Nghề nghiệp</dt><dd>{selectedPatient.occupation || selectedPatient.career || 'Chưa có thông tin'}</dd></div>
+            {[
+              ['Mã bệnh nhân', selectedPatient.user_id],
+              ['Số điện thoại', selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : ''],
+              ['Giới tính', formatGenderLabel(selectedPatient.gender) === '—' ? '' : formatGenderLabel(selectedPatient.gender)],
+              ['Năm sinh', selectedPatient.year_of_birth],
+              ['Tỉnh/Thành phố', selectedPatient.province],
+              ['Xã/Phường', selectedPatient.ward],
+              ['Địa chỉ chi tiết', selectedPatient.address_detail],
+              ['Mã HIS', selectedPatient.his_code],
+              ['Nghề nghiệp', selectedPatient.occupation || selectedPatient.career],
+              ['Dân tộc', selectedPatient.ethnic],
+              ['Số thẻ BHYT', selectedPatient.insurance_card_number],
+              ['Ngày hết hạn BHYT', selectedPatient.insurance_expire_date],
+              ['Người nhà liên hệ', selectedPatient.guardian_info || selectedPatient.next_of_kin_name],
+              ['SĐT người nhà', selectedPatient.guardian_phone || selectedPatient.next_of_kin_phone],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa có thông tin'}</dd></div>)}
           </dl>
         </Modal>}
 
