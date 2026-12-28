@@ -446,6 +446,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             <div><dt>Số điện thoại</dt><dd>{selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : 'Chưa có thông tin'}</dd></div>
             <div><dt>Giới tính</dt><dd>{formatGenderLabel(selectedPatient.gender) === '—' ? 'Chưa có thông tin' : formatGenderLabel(selectedPatient.gender)}</dd></div>
             <div><dt>Năm sinh</dt><dd>{selectedPatient.year_of_birth || 'Chưa có thông tin'}</dd></div>
+            <div><dt>Nghề nghiệp</dt><dd>{selectedPatient.occupation || selectedPatient.career || 'Chưa có thông tin'}</dd></div>
           </dl>
         </Modal>}
 
