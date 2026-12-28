@@ -45,7 +45,6 @@ public class PatientProfileResponse {
         hamletAddress = person.getDiaChiSoNhaThonPho();
         communeAddress = person.getDiaChiXaPhuong();
         cityAddress = person.getDiaChiTinhTp();
-        workPlace = patient.getNgheNghiep();
         healthInsuranceNumber = patient.getBhytSoThe();
         healthInsuranceValidate = patient.getBhytGiaTriDen() == null ? null : patient.getBhytGiaTriDen().toString();
         nextOfKinName = patient.getNguoiNhaHoTenDiaChi();

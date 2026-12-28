@@ -219,6 +219,9 @@ public class BenhNhanService {
     @Transactional
     @PreAuthorize("hasAnyRole('admin', 'doctor') or (hasRole('patient') and authentication.name == #pId.toString())")
     public PatientProfileResponse editPatientProfile(@Param("pId") Long patientId, EditProfileRequest editProfileRequest) {
+        if (TextUtils.validString(editProfileRequest.workPlace())) {
+            throw new InvalidRequestException("Updating work_place is not supported");
+        }
         BenhNhan patient = benhNhanRepository.findById(patientId).orElseThrow(
                 () -> new NotFoundException("patient", patientId)
         );
@@ -233,14 +236,27 @@ public class BenhNhanService {
                 throw new InvalidRequestException("Invalid gender");
             }
         }
-        if (editProfileRequest.yearOfBirth() != null) {
-            if (person.getNgaySinh() == null) {
-                person.setNgaySinh(LocalDate.ofYearDay(editProfileRequest.yearOfBirth(), 1));
-            } else {
-                person.setNgaySinh(
-                        person.getNgaySinh().withYear(editProfileRequest.yearOfBirth())
-                );
+        Integer birthYear = editProfileRequest.yearOfBirth();
+        LocalDate dateOfBirth = editProfileRequest.dateOfBirth();
+        LocalDate today = LocalDate.now();
+        if (birthYear != null) {
+            if (birthYear < 1 || birthYear > today.getYear()) {
+                throw new InvalidRequestException("Invalid year of birth");
             }
+            if (dateOfBirth == null) {
+                if (person.getNgaySinh() == null) {
+                    throw new InvalidRequestException("date_of_birth is required when the profile has no birth date");
+                }
+                dateOfBirth = person.getNgaySinh().withYear(birthYear);
+            } else if (dateOfBirth.getYear() != birthYear) {
+                throw new InvalidRequestException("year_of_birth must match date_of_birth");
+            }
+        }
+        if (dateOfBirth != null) {
+            if (dateOfBirth.getYear() < 1 || dateOfBirth.isAfter(today)) {
+                throw new InvalidRequestException("Invalid date of birth");
+            }
+            person.setNgaySinh(dateOfBirth);
         }
         if (TextUtils.validString(editProfileRequest.career())) {
             patient.setNgheNghiep(editProfileRequest.career().strip());
@@ -256,9 +272,6 @@ public class BenhNhanService {
         }
         if (TextUtils.validString(editProfileRequest.cityAddress())) {
             person.setDiaChiTinhTp(editProfileRequest.cityAddress().strip());
-        }
-        if (TextUtils.validString(editProfileRequest.workPlace())) {
-            patient.setNgheNghiep(editProfileRequest.workPlace().strip());
         }
         if (TextUtils.validString(editProfileRequest.healthInsuranceNumber()) && TextUtils.validInsuranceNumber(editProfileRequest.healthInsuranceNumber().strip())) {
             patient.setBhytSoThe(editProfileRequest.healthInsuranceNumber());
