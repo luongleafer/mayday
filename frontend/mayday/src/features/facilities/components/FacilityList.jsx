@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon.jsx'
+import { PaginationNumbers } from '../../../shared/ui/PaginationNumbers.jsx'
 import { getRows } from '../model/rows.js'
 import { searchRows } from '../model/searchRows.js'
 import { FacilityTable } from './FacilityTable.jsx'
@@ -45,26 +46,27 @@ function EmptyList({ section, query, onAdd, onClear }) {
 }
 
 function ListFooter({ section, page, pageCount, filteredCount, onPage }) {
-  const isRoom = section.id === 'rooms'
-  const first = filteredCount ? (page - 1) * pageSize + 1 : 0
+  if (!filteredCount) return null
+  const first = (page - 1) * pageSize + 1
   const last = Math.min(page * pageSize, filteredCount)
-  const hasPagination = pageCount > 1
-
-  if (isRoom && !hasPagination) {
-    return <div className="list-footer room-footer"><p><Icon name="badge-info" /> Phòng kế thừa chi nhánh từ khoa phụ trách.</p></div>
-  }
-  if (!hasPagination) return null
 
   return (
     <div className="list-footer">
-      <p>Hiển thị {first} đến {last} trong tổng số {filteredCount} {section.label.toLowerCase()}</p>
+      <p>Hiển thị {first}–{last} trong {filteredCount} {section.label.toLowerCase()}</p>
       <nav className="pagination" aria-label="Phân trang">
-        <button className="icon-button" type="button" disabled={page <= 1} aria-label="Trang trước" onClick={() => onPage(page - 1)}>
-          <Icon name="previous" />
+        <button className="button button-secondary facility-page-btn" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          Trang trước
         </button>
-        <span className="page-number" aria-current="page" aria-label={'Trang ' + page}>{page}</span>
-        <button className="icon-button" type="button" disabled={page >= pageCount} aria-label="Trang sau" onClick={() => onPage(page + 1)}>
-          <Icon name="next" />
+        <div className="facility-page-numbers">
+          <PaginationNumbers
+            currentPage={page}
+            totalPages={pageCount}
+            buttonClass="facility-page-num"
+            onPageChange={onPage}
+          />
+        </div>
+        <button className="button button-secondary facility-page-btn" type="button" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
+          Trang sau
         </button>
       </nav>
     </div>

@@ -30,7 +30,7 @@ class ClinicSessionInformation {
         this.session = session;
         this.vitalSigns = session.getBangDauHieuSinhTon()
                 .stream().map(DauHieuSinhTon::getDauHieuSinhTon).toList();
-        if (session.getLoaiPhienKham() == BenhAnType.CAP) {
+        if (session.getLoaiPhienKham().equals("CAP")) {
             PhienKhamCap phienKhamCap = session.getPhienKhamCap();
             accuteRecordInformation = phienKhamCap.getThongTinKhamCap();
             chronicRecordInformation = null;

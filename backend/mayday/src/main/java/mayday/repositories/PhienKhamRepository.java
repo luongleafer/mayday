@@ -37,4 +37,9 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
 
     @Query(VISIT_PROJECTION + "where p.maPhienKham = :sessionId")
     Optional<PatientVisitResponse> findVisitDetail(@Param("sessionId") long sessionId);
+
+    @Query("select s from PhienKham s join fetch s.hoSoBenhAn where s.maHoSo = :recordId order by s.maPhienKham limit 1")
+    Optional<PhienKham> getPhienKhamByMaHoSo(Long recordId);
+
+    Integer countByMaHoSo(Long maHoSo);
 }

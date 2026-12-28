@@ -415,8 +415,29 @@ a.tag-blue:hover {
 
 .pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 10px;
+}
+
+.facility-page-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.facility-page-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.facility-page-num {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .page-number {
