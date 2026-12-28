@@ -22,18 +22,18 @@ public interface HoSoBenhAnRepository extends CrudRepository<HoSoBenhAn, Long> {
     List<HoSoBenhAn> findByBenhNhan_MaBenhNhan(Long maBenhNhan);
 
     @Query(
-            "select h from HoSoBenhAn h " +
+            "select h.maHoSo, h.maBenhNhan, h.trangThai, h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h " +
                     "where (:trangThai is null or h.trangThai = :trangThai) " +
                     "and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)" +
                     "order by h.maHoSo desc limit :limit offset :offset"
     )
     List<MedicalRecord> findAll(String trangThai, Long maBenhNhan, Integer limit, Long offset);
 
-    @Query("select h from HoSoBenhAn h where h.maHoSo = :id")
+    @Query("select h.maHoSo, h.maBenhNhan, h.trangThai, h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h where h.maHoSo = :id")
     Optional<MedicalRecord> find(Long id);
 
     @Query(
-            "select h.maHoSo, h.trangThai, n.hoTen as tenBenhNhan from HoSoBenhAn h join Nguoi n on h.maBenhNhan = n.maNguoi where h.maHoSo = :id"
+            "select h.maHoSo, h.trangThai, n.hoTen as tenBenhNhan, h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h join Nguoi n on h.maBenhNhan = n.maNguoi where h.maHoSo = :id"
     )
     Optional<MedicalRecordSummary> findSummary(Long id);
 
