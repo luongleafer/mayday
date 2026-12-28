@@ -10,7 +10,8 @@ export function RecordHeaderCard({ record, summary }) {
   const recordCode = formatRecordCode(record?.medical_record_id ?? summary?.medical_record_id)
   const createdAt = formatDateTime(record?.created_at ?? summary?.created_at)
   const createdBy = record?.created_by_name
-    || (record?.created_by ? `Người dùng #${record.created_by}` : '—')
+    || summary?.created_by_name
+    || (record?.created_by ? `Người dùng #${record.created_by}` : 'Chưa ghi nhận')
   const doctorId = record?.assigned_doctor_id ?? summary?.assigned_doctor_id
   const doctorName = record?.assigned_doctor_name ?? summary?.assigned_doctor_name
   const hasAssignmentData = record && Object.hasOwn(record, 'assigned_doctor_id') || summary && Object.hasOwn(summary, 'assigned_doctor_id')
@@ -30,7 +31,7 @@ export function RecordHeaderCard({ record, summary }) {
         </div>
         <div>
           <dt>Ngày tạo</dt>
-          <dd>{createdAt}</dd>
+          <dd>{createdAt === '—' ? 'Chưa ghi nhận' : createdAt}</dd>
         </div>
         <div>
           <dt>Người tạo</dt>

@@ -4,6 +4,7 @@ import { getRouteState } from '../../app/navigation.js'
 import { Icon } from '../../shared/ui/Icon.jsx'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { StatusBadge } from './components/StatusBadge.jsx'
+import { MedicalRecordSearch } from './components/MedicalRecordSearch.jsx'
 import {
   STATUS_FILTERS,
   formatDateOnly,
@@ -18,6 +19,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
   const [flash, setFlash] = useState(initialFlash)
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [patientFilter, setPatientFilter] = useState(null)
   const [version, setVersion] = useState(0)
   const [state, setState] = useState({ status: 'loading', items: [], error: null })
   const [summaries, setSummaries] = useState({})
@@ -27,7 +29,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
     let active = true
 
     api.listAll(
-      { status: statusFilter || undefined, page, limit: PAGE_LIMIT },
+      { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: PAGE_LIMIT },
       { accessToken: session.accessToken, signal: controller.signal },
     )
       .then((data) => {
@@ -73,7 +75,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
       active = false
       controller.abort()
     }
-  }, [statusFilter, page, version, session.accessToken, onExpired, api])
+  }, [statusFilter, patientFilter, page, version, session.accessToken, onExpired, api])
 
   const activeFilterMeta = statusFilter ? getStatusMeta(statusFilter) : null
   const canNextPage = state.items.length >= PAGE_LIMIT
@@ -110,6 +112,11 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
         </div>
       )}
 
+      <MedicalRecordSearch session={session} api={api} onExpired={onExpired} patient={patientFilter} onSelect={patient => {
+        setState(current => ({ ...current, status: 'loading', error: null }))
+        setPage(1)
+        setPatientFilter(patient)
+      }} />
       <div className="mr-filter-pills" role="group" aria-label="Lọc theo trạng thái">
         {STATUS_FILTERS.map((filter) => (
           <button
@@ -152,7 +159,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
 
       {state.status === 'success' && state.items.length === 0 && (
         <section className="mr-card mr-state-card">
-          <h2>{statusFilter ? 'Không có bệnh án theo bộ lọc' : 'Chưa có bệnh án nào'}</h2>
+          <h2>{patientFilter ? 'Không có bệnh án phù hợp cho bệnh nhân đã chọn' : statusFilter ? 'Không có bệnh án theo bộ lọc' : 'Chưa có bệnh án nào'}</h2>
           <p>
             {statusFilter
               ? `Chưa có bệnh án ${activeFilterMeta?.label} trong danh sách hiện tại.`
@@ -190,6 +197,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                     <th>TRẠNG THÁI</th>
                     <th>BÁC SĨ PHỤ TRÁCH</th>
                     <th>NGÀY TẠO</th>
+                    <th>NGƯỜI TẠO</th>
                     <th className="mr-table-actions-col"><span className="sr-only">Thao tác</span></th>
                   </tr>
                 </thead>
@@ -215,7 +223,8 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                         <td>{patientName}</td>
                         <td><StatusBadge status={record.status} /></td>
                         <td className={record.assigned_doctor_id ? '' : 'mr-muted'}>{doctorText}</td>
-                        <td>{createdDate}</td>
+                        <td>{createdDate === '—' ? 'Chưa ghi nhận' : createdDate}</td>
+                        <td>{record.created_by_name || summary?.created_by_name || (record.created_by ? `Người dùng #${record.created_by}` : 'Chưa ghi nhận')}</td>
                         <td className="mr-row-icons">
                           <RouteLink
                             className={'icon-button mr-icon-action' + (isCompleted ? ' is-muted' : '')}

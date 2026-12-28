@@ -200,6 +200,8 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
               <span className="account-avatar"><Icon name="account" /></span>
             </summary>
             <div className="account-popover">
+              {session.roles?.includes('patient') && <RouteLink className="button button-quiet" to="/account/profile">Thông tin cá nhân</RouteLink>}
+              <RouteLink className="button button-quiet" to="/account/password">Đổi mật khẩu</RouteLink>
               <button className="button button-quiet" type="button" onClick={onSignOut}>Đăng xuất</button>
             </div>
           </details>

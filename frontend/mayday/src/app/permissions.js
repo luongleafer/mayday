@@ -23,6 +23,8 @@ const grants = {
 }
 
 export function canAccess(session, permission) {
+  if (permission === 'account-password:view') return Boolean(session.accessToken)
+  if (permission === 'account-profile:view') return (session.roles ?? []).includes('patient')
   return (session.roles ?? []).some((role) => grants[role]?.includes(permission))
 }
 

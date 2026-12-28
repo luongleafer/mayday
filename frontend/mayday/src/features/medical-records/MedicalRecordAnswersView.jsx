@@ -37,8 +37,6 @@ export function MedicalRecordAnswersView({
   const [draftValues, setDraftValues] = useState({})
   const [initialDraftValues, setInitialDraftValues] = useState({})
   const [fillingEmpty, setFillingEmpty] = useState(false)
-  const [newQuestionId, setNewQuestionId] = useState('')
-  const [newAnswerText, setNewAnswerText] = useState('')
   const [saving, setSaving] = useState(false)
   const [banner, setBanner] = useState(null)
   const [lockedByServer, setLockedByServer] = useState(false)
@@ -130,34 +128,24 @@ export function MedicalRecordAnswersView({
     }
   }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions])
 
+  useEffect(() => {
+    if (JSON.stringify(draftValues) === JSON.stringify(initialDraftValues)) return
+    function beforeUnload(event) { event.preventDefault(); event.returnValue = '' }
+    function beforeNavigate(event) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const link = event.target.closest('a[href]')
+      if (link && !link.hash && !window.confirm('Bạn có thay đổi chưa lưu. Rời trang và bỏ thay đổi?')) {
+        event.preventDefault(); event.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    document.addEventListener('click', beforeNavigate, true)
+    return () => { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('click', beforeNavigate, true) }
+  }, [draftValues, initialDraftValues])
+
   const recordCode = formatRecordCode(recordId)
   const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
   const detailPath = patientSelf ? `/my-medical-record/${recordId}` : `/medical-records/${recordId}`
-
-  function handleAddQuestionRow() {
-    const qid = newQuestionId.trim()
-    if (!qid) return
-    if (state.rows.some((r) => r.question_id === qid)) {
-      setDraftValues((current) => ({ ...current, [qid]: newAnswerText }))
-      setNewQuestionId('')
-      setNewAnswerText('')
-      return
-    }
-    const nextRow = {
-      question_id: qid,
-      question_text: formatQuestionLabel(qid, '', questionDescriptions),
-      question_option_id: null,
-      options: [],
-      answer_text: newAnswerText,
-    }
-    setState((current) => ({
-      ...current,
-      rows: sortAnswersByVersionPrefix([...current.rows, nextRow]),
-    }))
-    setDraftValues((current) => ({ ...current, [qid]: newAnswerText }))
-    setNewQuestionId('')
-    setNewAnswerText('')
-  }
 
   async function handleSave(event) {
     event.preventDefault()
@@ -347,9 +335,9 @@ export function MedicalRecordAnswersView({
       {showEmptyPrompt ? (
         <section className="mr-card mr-state-card">
           <h2>Chưa có câu trả lời</h2>
-          <p>Bạn chưa điền phiếu của bệnh án {recordCode}.</p>
+          <p>Chưa có câu hỏi để điền cho bệnh án {recordCode}. Vui lòng kiểm tra mẫu khám với nhân viên phụ trách.</p>
           <div className="mr-empty-actions">
-            {editable && (
+            {editable && rows.length > 0 && (
               <button
                 className="button button-primary"
                 type="button"
@@ -389,37 +377,9 @@ export function MedicalRecordAnswersView({
                 </div>
               )
             ) : (
-              <p className="mr-muted">Chưa có câu hỏi nào trong phiếu. Bạn có thể thêm câu trả lời theo mã câu hỏi bên dưới.</p>
+              <p className="mr-muted">Phiếu chưa có câu hỏi từ mẫu khám. Vui lòng liên hệ nhân viên phụ trách để kiểm tra mẫu phiếu.</p>
             )}
 
-            {editable && (
-              <div className="mr-add-answer-row">
-                <input
-                  className="text-input"
-                  type="text"
-                  placeholder="Mã câu hỏi (VD: duration_weeks)"
-                  value={newQuestionId}
-                  disabled={saving}
-                  onChange={(event) => setNewQuestionId(event.target.value)}
-                />
-                <input
-                  className="text-input"
-                  type="text"
-                  placeholder="Nội dung câu trả lời"
-                  value={newAnswerText}
-                  disabled={saving}
-                  onChange={(event) => setNewAnswerText(event.target.value)}
-                />
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={saving || !newQuestionId.trim()}
-                  onClick={handleAddQuestionRow}
-                >
-                  Thêm mục
-                </button>
-              </div>
-            )}
           </section>
 
           <div className="mr-form-actions">

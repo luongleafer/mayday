@@ -103,14 +103,14 @@ test('all medrec01..14 APIs call exact Slide 5 routes and methods', async () => 
   const captured = []
   globalThis.fetch = async (url, options = {}) => {
     captured.push({ url, method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null })
-    const code = url === '/api/v1/medical_records' && options.method === 'POST' ? '1001' : '1000'
+    const code = '1000'
     return Response.json({ code, message: 'OK', data: {} })
   }
   try {
     const opts = { accessToken: 'tok' }
     await medicalRecordsApi.getClassifyQuestions(opts)
-    await medicalRecordsApi.classify([{ question_id: 'duration_weeks', option_value: '5' }], opts)
-    await medicalRecordsApi.create({ patient_id: 1, template_id: 'TMPL_URT_ACUTE', answers: [] }, opts)
+    await medicalRecordsApi.classify({ classification_template_id: 12, answers: [{ question_id: 'duration_weeks', option_value: 5 }] }, opts)
+    await medicalRecordsApi.create({ patient_id: 1, classification_form_id: 25 }, opts)
     await medicalRecordsApi.listAll({ status: 'pending', page: 1, limit: 20 }, opts)
     await medicalRecordsApi.detail(10, opts)
     await medicalRecordsApi.summary(10, opts)

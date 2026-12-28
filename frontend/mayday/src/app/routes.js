@@ -11,6 +11,8 @@ import { uas7Route } from '../features/uas7/model.js'
 // Resolve URLs independently of rendering, using each feature's existing parser.
 export function getAppRoute(pathname) {
   try {
+    if (pathname === '/account/profile') return { page: 'account', permissions: ['account-profile:view'] }
+    if (pathname === '/account/password') return { page: 'account', permissions: ['account-password:view'], props: { password: true } }
     if (pathname === '/' || pathname === dashboardLink.path) return { page: 'dashboard', permissions: ['dashboard:view'] }
     const facility = getFacilityRoute(pathname)
     if (facility) return { page: 'facilities', permissions: [facility.section.id + ':view'], props: { route: facility, pathname } }

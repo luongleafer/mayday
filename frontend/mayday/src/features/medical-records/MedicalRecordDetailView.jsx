@@ -55,7 +55,7 @@ export function MedicalRecordDetailView({
     Promise.all([
       api.detail(recordId, { accessToken: session.accessToken, signal: controller.signal }),
       api.summary(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
-      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
+      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(error => ({ loadError: error })),
     ])
       .then(([record, summary, rawAnswers]) => {
         if (!active) return
@@ -64,6 +64,7 @@ export function MedicalRecordDetailView({
           record,
           summary,
           answers: normalizeAnswersResponse(rawAnswers, questionDescriptions),
+          answersError: rawAnswers?.loadError || null,
           error: null,
         })
       })
@@ -241,7 +242,7 @@ export function MedicalRecordDetailView({
   const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
   const isCompleted = status === 'completed'
   const showAccept = canAcceptRecord(session, status)
-  const showEditAnswers = canEditAnswers(session, status)
+  const showEditAnswers = !state.answersError && canEditAnswers(session, status)
   const showComplete = canCompleteRecord(session, status)
   const showDelete = !patientSelf && canDeleteRecord(session)
 
@@ -297,6 +298,10 @@ export function MedicalRecordDetailView({
       )}
 
       <RecordHeaderCard record={record} summary={summary} />
+      {state.answersError && <InlineNotice title="Chưa tải được phiếu trả lời" tone="warning">
+        {state.answersError.status === 404 ? 'Hồ sơ chưa có phiên khám hoặc phiếu trả lời khả dụng. Câu trả lời phân loại vẫn được lưu riêng trong hệ thống.' : 'Không tải được phiếu trả lời. Bạn có thể tải lại; đây chưa phải xác nhận rằng phiếu trống.'}
+        <button className="button button-secondary" type="button" onClick={reloadRecord}>Tải lại</button>
+      </InlineNotice>}
       <InlineNotice title={staleAccept ? 'Trạng thái hồ sơ đã thay đổi' : 'Trạng thái khám'}
         tone={staleAccept ? 'warning' : isCompleted ? 'success' : 'info'}
         details={staleAccept ? 'Tải lại hồ sơ trước khi tiếp tục thao tác để nhận thông tin mới nhất từ hệ thống.' : undefined}>
@@ -408,7 +413,7 @@ export function MedicalRecordDetailView({
                 ? isCompleted
                   ? `${answerItems.length} câu trả lời đã lưu • Chỉ đọc`
                   : `Đã có ${answerItems.length} câu trả lời${answers?.latestUpdatedAt ? ` • Cập nhật lần cuối ${formatDateTime(answers.latestUpdatedAt)}` : ''}`
-                : 'Chưa có câu trả lời nào được lưu cho bệnh án này.'}
+                : state.answersError ? 'Chưa xác nhận được dữ liệu phiếu trả lời.' : 'Chưa có câu trả lời nào được lưu cho bệnh án này.'}
             </p>
             <div className="mr-card-action">
               <RouteLink className="button button-secondary" to={answersPath}>
@@ -452,7 +457,7 @@ export function MedicalRecordDetailView({
 
           {answerItems.length === 0 ? (
             <div className="mr-inline-empty">
-              <p>Chưa có câu trả lời cho bệnh án {recordCode}.</p>
+              <p>{state.answersError ? 'Chưa tải được phiếu trả lời của bệnh án này.' : `Chưa có câu trả lời cho bệnh án ${recordCode}.`}</p>
               {showEditAnswers && (
                 <RouteLink className="button button-primary" to={answersPath}>
                   Điền phiếu

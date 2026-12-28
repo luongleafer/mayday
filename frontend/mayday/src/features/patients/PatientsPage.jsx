@@ -13,7 +13,7 @@ import { PatientActionsMenu } from './components/PatientActionsMenu.jsx'
 import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
-const PAGE_LIMIT = 10
+const PAGE_SIZES = [10, 20, 50, 100]
 
 export function PatientsPage({ session, sections, onSignOut, onExpired = () => {}, api = patientsApi }) {
   const allowed = canAccess(session, 'patients:view')
@@ -28,6 +28,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
   const [showFilters, setShowFilters] = useState(false)
   const [sort, setSort] = useState(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedPatient, setSelectedPatient] = useState(null)
@@ -57,7 +58,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
         minYear: minYearFilter,
         maxYear: maxYearFilter,
         page,
-        limit: PAGE_LIMIT,
+        limit: pageSize,
         sortBy: sort?.key, sortDir: sort?.dir,
       },
       { accessToken: session.accessToken, signal: controller.signal },
@@ -79,7 +80,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
       active = false
       controller.abort()
     }
-  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, sort, page, version, session.accessToken, onExpired, api])
+  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, sort, page, pageSize, version, session.accessToken, onExpired, api])
 
   const forbiddenByServer = state.status === 'error' && (String(state.error?.code) === '3103' || state.error?.status === 403)
 
@@ -151,7 +152,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
     )
   }
 
-  const bounds = paginationBounds(page, PAGE_LIMIT, state.totalRecords, state.items.length)
+  const bounds = paginationBounds(page, pageSize, state.totalRecords, state.items.length)
   const hasFilters = Boolean(appliedKeyword || genderFilter || minYearFilter || maxYearFilter)
 
   return (
@@ -384,6 +385,16 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             </div>
 
             <footer className="patients-table-footer">
+              <label className="patients-page-size">
+                <span>Số bệnh nhân mỗi trang</span>
+                <select className="text-input" value={pageSize} onChange={event => {
+                  setState(current => ({ ...current, status: 'loading', error: null }))
+                  setPage(1)
+                  setPageSize(Number(event.target.value))
+                }}>
+                  {PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
               <span className="patients-pagination-summary">
                 Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} bệnh nhân
               </span>
@@ -462,7 +473,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             onExpired={onExpired}
             onDismiss={() => setCreateOpen(false)}
             onCreated={() => {
-              const nextTotalPages = Math.max(1, Math.ceil((state.totalRecords + 1) / PAGE_LIMIT))
+              const nextTotalPages = Math.max(1, Math.ceil((state.totalRecords + 1) / pageSize))
               if (nextTotalPages > bounds.totalPages) {
                 setState((current) => ({ ...current, status: 'loading', error: null }))
                 setPage(nextTotalPages)

@@ -7,6 +7,7 @@ import { getAppRoute, canAccessRoute } from './routes.js'
 import { facilitySections } from '../features/facilities/model/sections.js'
 
 const pages = {
+  account: lazy(() => import('../features/auth/AccountPage.jsx').then(module => ({ default: module.AccountPage }))),
   dashboard: lazy(() => import('../features/dashboard/DashboardHome.jsx').then(module => ({ default: module.DashboardHome }))),
   facilities: lazy(() => import('../features/facilities/FacilityWorkspace.jsx').then(module => ({ default: module.FacilityWorkspace }))),
   uas7: lazy(() => import('../features/uas7/Uas7Page.jsx').then(module => ({ default: module.Uas7Page }))),
@@ -33,7 +34,7 @@ export function AppRouter(props) {
   }, [pathname, home])
 
   if (page && canAccessRoute(session, route)) {
-    const key = ['media', 'lesions'].includes(route.page) ? pathname : route.page + (route.props?.initialTab ?? '')
+    const key = ['media', 'lesions', 'account'].includes(route.page) ? pathname : route.page + (route.props?.initialTab ?? '')
     return <Suspense fallback={<div className="app-loading" role="status">Đang tải chức năng…</div>}>
       {createElement(page, { key, ...props, sections: facilitySections, ...route.props })}
     </Suspense>

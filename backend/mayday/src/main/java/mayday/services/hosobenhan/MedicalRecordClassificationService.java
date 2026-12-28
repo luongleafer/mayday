@@ -14,13 +14,21 @@ import mayday.entities.phienkham.PhienKham;
 import mayday.entities.phienkham.PhienKhamCap;
 import mayday.entities.phienkham.PhienKhamMan;
 import mayday.exceptions.api.NotFoundException;
+import mayday.exceptions.api.ApiException;
+import mayday.exceptions.api.MissingParameterException;
+import mayday.exceptions.api.InvalidRequestException;
+import mayday.entities.bieumaukham.TrangThaiMauType;
+import org.springframework.http.HttpStatus;
 import mayday.repositories.*;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -44,6 +52,8 @@ public class MedicalRecordClassificationService {
     private static final BigDecimal CHRONIC_DURATION_WEEKS = BigDecimal.valueOf(6);
 
     public static final String TMPL_URT_ACUTE = "TMPL_URT_ACUTE";
+    public static final String Q_DURATION_WEEKS = "DURATION_WEEKS";
+    public static final String Q_PRIOR_EPISODES = "HAS_PRIOR_EPISODES";
     public static final String TMPL_URT_CHRONIC = "TMPL_URT_CHRONIC";
 
     // =========================================================================
@@ -248,7 +258,6 @@ public class MedicalRecordClassificationService {
             throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "Classification form has not been submitted");
         }
-        HoSoBenhAn savedHoSo = hoSoBenhAnRepository.save(hoSo);
 
         Long recordId = form.recordId();
         if (recordId == null) {
