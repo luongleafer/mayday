@@ -1,6 +1,6 @@
 # Google Cloud Storage
 
-The backend storage component uses a private GCS bucket for image objects. Configure the required bucket externally with `mayday.storage.gcs.bucket` or the equivalent `MAYDAY_STORAGE_GCS_BUCKET` environment variable. Authenticate through Google Application Default Credentials (for example, `GOOGLE_APPLICATION_CREDENTIALS` pointing to a service-account key stored outside this repository, or workload identity). Do not commit credentials.
+The backend can start without a GCS bucket. To use image storage, configure a private bucket externally with `mayday.storage.gcs.bucket` or the equivalent `MAYDAY_STORAGE_GCS_BUCKET` environment variable. Authenticate through Google Application Default Credentials (for example, `GOOGLE_APPLICATION_CREDENTIALS` pointing to a service-account key stored outside this repository, or workload identity). Do not commit credentials.
 
 Keep the bucket private and use uniform bucket-level access; do not make objects public. The storage component creates server-generated `images/<UUID>` object names and accepts PNG, JPEG, GIF, or BMP raster images up to 5 MiB. It checks both the declared MIME type and decoded image format, and rejects images exceeding 8,192 pixels on either side or 12 million total pixels before decoding. Deleting an object GCS reports as absent is an idempotent no-op.
 
