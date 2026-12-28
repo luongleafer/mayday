@@ -263,6 +263,47 @@ public class UAS7Service {
         return ApiResponse.created(toCycleItemDto(saved, 0, 0));
     }
 
+    // UAS707: Chi tiết điểm từng ngày trong một đợt chấm điểm của bệnh nhân
+    @Transactional(readOnly = true)
+    public ApiResponse<List<UAS7ScoreItemDto>> getMyUas7CycleScores(Long maBenhNhan, String cycleIdStr) {
+        Long maChuKy;
+        try {
+            maChuKy = Long.parseLong(cycleIdStr);
+        } catch (NumberFormatException e) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        Optional<ChuKyTheoDoiUAS7> cycleOpt = chuKyTheoDoiUAS7Repository
+                .findByMaChuKyAndMaBenhNhan(maChuKy, maBenhNhan);
+        if (cycleOpt.isEmpty()) {
+            return ApiResponseEnum.NOT_FOUND.withData(null);
+        }
+
+        ChuKyTheoDoiUAS7 cycle = cycleOpt.get();
+        List<NhatKyUASHangNgay> records = nhatKyUASHangNgayRepository
+                .findByMaBenhNhanOrderByNgayChamDiemDesc(maBenhNhan);
+
+        List<UAS7ScoreItemDto> data = records.stream()
+                .filter(r -> maChuKy.equals(r.getMaChuKy())
+                        || (r.getMaChuKy() == null
+                        && !r.getNgayChamDiem().isBefore(cycle.getNgayBatDau())
+                        && !r.getNgayChamDiem().isAfter(cycle.getNgayKetThuc())))
+                .map(r -> UAS7ScoreItemDto.builder()
+                        .patientId(String.valueOf(r.getMaBenhNhan()))
+                        .medicalRecordId(r.getMaHoSoMan() != null ? String.valueOf(r.getMaHoSoMan()) : null)
+                        .scoreDate(r.getNgayChamDiem().toString())
+                        .iss7(String.valueOf(r.getDiemNguaIss()))
+                        .hss7(String.valueOf(r.getDiemSanPhuHss()))
+                        .dailyScore(String.valueOf(r.getDiemUasNgay() != null
+                                ? r.getDiemUasNgay()
+                                : r.getDiemNguaIss() + r.getDiemSanPhuHss()))
+                        .note(null)
+                        .build())
+                .toList();
+
+        return ApiResponse.ok(data);
+    }
+
     private UAS7CycleItemDto toCycleItemDto(ChuKyTheoDoiUAS7 cycle, int validDays, int totalScore) {
         return UAS7CycleItemDto.builder()
                 .cycleId(String.valueOf(cycle.getMaChuKy()))

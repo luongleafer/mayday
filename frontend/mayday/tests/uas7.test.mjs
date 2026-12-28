@@ -77,9 +77,11 @@ test('UAS7 cycles endpoints, validation, and /uas7/cycles/new route work as expe
 
     const created = await uas7Api.createCycle(payload, { accessToken: 'fixture-token' })
     const list = await uas7Api.cycles(undefined, { accessToken: 'fixture-token' })
+    const detail = await uas7Api.cycleScores('5', { accessToken: 'fixture-token' })
     assert.equal(created.end_date, '2027-01-03')
     assert.equal(list.length, 1)
-    assert.deepEqual(captured.map(c => c.url), ['/api/v1/uas7-scores/cycles', '/api/v1/uas7-scores/cycles'])
+    assert.equal(detail.length, 1)
+    assert.deepEqual(captured.map(c => c.url), ['/api/v1/uas7-scores/cycles', '/api/v1/uas7-scores/cycles', '/api/v1/uas7-scores/cycles/5'])
     assert.match(uas7Error({ code: '1010' }), /trùng thời gian/)
   } finally { globalThis.fetch = original }
 })

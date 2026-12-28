@@ -79,3 +79,4 @@ form[aria-busy="true"] .login-submit::before { content: ""; display: inline-bloc
   .is-register .login-control input, .is-register .login-control select { font-size: 16px; padding-left: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .login-page * { transition: none !important; } form[aria-busy="true"] .login-submit::before { animation: none; } }
+

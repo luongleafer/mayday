@@ -198,9 +198,59 @@ function Pagination({ page, totalItems, onPageChange }) {
   </div>
 }
 
+function CycleDailyStats({ cycle, session, onExpired, api }) {
+  const [version, setVersion] = useState(0)
+  const request = useFacilityRequest(api.cycleScores, { id: cycle.cycle_id, version, accessToken: session.accessToken, onExpired })
+  if (request.status === 'loading') return <div className="uas7-cycle-detail"><p className="uas7-muted">Đang tải thống kê từng ngày…</p></div>
+  if (request.status === 'error') return <div className="uas7-cycle-detail"><div className="uas7-error" role="alert">{uas7Error(request.error)}</div><button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Thử lại</button></div>
+
+  const scores = Array.isArray(request.data) ? request.data : []
+  const byDate = new Map(scores.map(row => [row.score_date, row]))
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(cycle.start_date, index)
+    const row = byDate.get(date)
+    return {
+      dayNumber: index + 1,
+      date,
+      iss7: row ? Number(row.iss7) : null,
+      hss7: row ? Number(row.hss7) : null,
+      dailyScore: row ? Number(row.daily_score ?? (Number(row.iss7) + Number(row.hss7))) : null,
+    }
+  })
+  const scoredCount = days.filter(d => d.dailyScore !== null).length
+  const totalScore = days.reduce((sum, d) => sum + (d.dailyScore ?? 0), 0)
+  const averageScore = scoredCount ? (totalScore / scoredCount).toFixed(1) : '—'
+
+  return <div className="uas7-cycle-detail">
+    <div className="uas7-cycle-stats-grid">
+      <div><span>Số ngày đã chấm</span><strong>{scoredCount} / 7 ngày</strong></div>
+      <div><span>Tổng điểm đợt</span><strong>{totalScore} / 42</strong></div>
+      <div><span>Trung bình ngày</span><strong>{scoredCount ? `${averageScore} / 6` : '—'}</strong></div>
+    </div>
+    {scores.length > 0 && <Uas7Chart records={scores} />}
+    <div className="uas7-table-wrap">
+      <table>
+        <thead>
+          <tr><th>Ngày thứ</th><th>Ngày chấm</th><th>ISS7 · Ngứa</th><th>HSS7 · Sẩn phù</th><th>Tổng ngày</th></tr>
+        </thead>
+        <tbody>
+          {days.map(day => <tr key={day.date}>
+            <td>Ngày {day.dayNumber}</td>
+            <td>{formatScoreDate(day.date)}</td>
+            <td>{day.iss7 ?? <span className="uas7-muted">Chưa chấm</span>}</td>
+            <td>{day.hss7 ?? <span className="uas7-muted">Chưa chấm</span>}</td>
+            <td>{day.dailyScore !== null ? <b className="uas7-score-pill">{day.dailyScore} / 6</b> : <span className="uas7-muted">Chưa chấm</span>}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
 function PatientCyclesList({ session, onExpired, api }) {
   const [version, setVersion] = useState(0)
   const [page, setPage] = useState(1)
+  const [expandedId, setExpandedId] = useState(null)
   const request = useFacilityRequest(api.cycles, { version, accessToken: session.accessToken, onExpired })
   const cycles = Array.isArray(request.data) ? request.data : []
   const totalPages = Math.max(1, Math.ceil(cycles.length / PAGE_SIZE))
@@ -225,16 +275,28 @@ function PatientCyclesList({ session, onExpired, api }) {
           <RouteLink className="button button-secondary" to="/uas7/cycles/new">Thêm đợt chấm điểm mới</RouteLink>
         </div>
       : <><div className="uas7-cycle-list">
-          {pagedCycles.map(cycle => <div className="uas7-cycle-item" key={cycle.cycle_id}>
-            <div className="uas7-cycle-dates">
-              <strong>{formatScoreDate(cycle.start_date)} – {formatScoreDate(cycle.end_date)}</strong>
-              <span className="uas7-cycle-status">{cycleStatusLabel(cycle.status)}</span>
+          {pagedCycles.map(cycle => {
+            const isExpanded = expandedId === cycle.cycle_id
+            return <div className={'uas7-cycle-item' + (isExpanded ? ' is-expanded' : '')} key={cycle.cycle_id}>
+              <button
+                type="button"
+                className="uas7-cycle-trigger"
+                aria-expanded={isExpanded}
+                onClick={() => setExpandedId(current => current === cycle.cycle_id ? null : cycle.cycle_id)}
+              >
+                <div className="uas7-cycle-dates">
+                  <strong>{formatScoreDate(cycle.start_date)} – {formatScoreDate(cycle.end_date)}</strong>
+                  <span className="uas7-cycle-status">{cycleStatusLabel(cycle.status)}</span>
+                </div>
+                <div className="uas7-cycle-meta">
+                  <span>Đã chấm: <b>{cycle.valid_days ?? 0} / 7 ngày</b></span>
+                  <span>Tổng điểm: <b>{cycle.total_score ?? 0} / 42</b></span>
+                  <span className="uas7-cycle-chevron" aria-hidden="true"><Icon name="down" /></span>
+                </div>
+              </button>
+              {isExpanded && <CycleDailyStats cycle={cycle} session={session} onExpired={onExpired} api={api} />}
             </div>
-            <div className="uas7-cycle-meta">
-              <span>Đã chấm: <b>{cycle.valid_days ?? 0} / 7 ngày</b></span>
-              <span>Tổng điểm: <b>{cycle.total_score ?? 0} / 42</b></span>
-            </div>
-          </div>)}
+          })}
         </div><Pagination page={safePage} totalItems={cycles.length} onPageChange={setPage} /></>}
   </Card>
 }

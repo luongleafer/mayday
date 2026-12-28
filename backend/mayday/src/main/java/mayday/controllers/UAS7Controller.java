@@ -65,4 +65,14 @@ public class UAS7Controller {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(uas7Service.createUas7Cycle(maBenhNhan, request));
     }
+
+    // uas707
+    @GetMapping("/cycles/{cycle_id}")
+    @PreAuthorize("hasRole('patient')")
+    public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> getMyCycleScores(
+            @PathVariable("cycle_id") String cycleId,
+            Authentication authentication) {
+        Long maBenhNhan = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(uas7Service.getMyUas7CycleScores(maBenhNhan, cycleId));
+    }
 }
