@@ -39,7 +39,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
 
         // Enrich patient_name and created_at via medrec06 when missing from list items
         const missingNameIds = items
-          .filter((item) => (!item.patient_name || !item.created_at) && item.medical_record_id)
+          .filter((item) => !item.patient_name && item.medical_record_id)
           .map((item) => item.medical_record_id)
 
         if (missingNameIds.length > 0) {

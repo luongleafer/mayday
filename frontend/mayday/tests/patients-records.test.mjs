@@ -196,6 +196,19 @@ test('medical record routes, role permissions, session identity, and answer norm
   const fromObject = normalizeAnswersResponse({ maHoSo: 10, loaiBenhAn: 'CAP', thoiGianKhoiPhatTuan: 3, lichSuPhienKham: [{ danDo: 'Tái khám sau 7 ngày' }] })
   assert.equal(fromObject.items.length, 2)
   assert.equal(fromObject.rawInstructions, 'Tái khám sau 7 ngày')
+
+  const fromPr70 = normalizeAnswersResponse({
+    template_id: 12,
+    form_id: 25,
+    editable: true,
+    answers: [{ question_id: 31, question_text: 'Thời gian khởi phát', answer_value: 4 }],
+    pre_visit_form: { template_id: 12, form_id: 25, editable: true, answers: [] },
+  })
+  assert.equal(fromPr70.templateId, 12)
+  assert.equal(fromPr70.formId, 25)
+  assert.equal(fromPr70.editable, true)
+  assert.equal(fromPr70.items[0].answer_text, '4')
+  assert.deepEqual(fromPr70.preVisitForm.answers, [])
 })
 
 test('question description lookup table resolves descriptions and falls back cleanly', () => {

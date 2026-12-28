@@ -81,8 +81,14 @@ export function getTemplateDisplayName(templateId, fallbackName = '') {
 
 export function parseMedicalRecordRoute(pathname) {
   const clean = pathname.replace(/\/+$/, '') || '/'
-  const visit = clean.match(/^\/(medical-history|my-history)\/visits\/([1-9]\d*)$/)
-  if (visit) return { view: 'visit-detail', scope: visit[1] === 'my-history' ? 'patient' : 'staff', sessionId: visit[2] }
+  const visitMatch = clean.match(/^\/(medical-history|my-history)\/visits\/([1-9]\d*)$/)
+  if (visitMatch) {
+    return {
+      view: 'visit-detail',
+      scope: visitMatch[1] === 'my-history' ? 'patient' : 'staff',
+      sessionId: visitMatch[2],
+    }
+  }
 
   if (clean === '/medical-records') return { view: 'list', scope: 'staff' }
   if (clean === '/medical-records/new') return { view: 'create', scope: 'staff', patientId: null }
@@ -309,7 +315,7 @@ export function groupAnswersByVersionPrefix(items = [], sectionTitles = QUESTION
 }
 
 export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTIONS) {
-  if (!raw) return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null }
+  if (!raw) return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null, templateId: null, formId: null, editable: null, preVisitForm: null }
 
   if (Array.isArray(raw)) {
     let latestUpdatedAt = null
@@ -336,13 +342,20 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
         updated_at: updated,
       }
     }))
-    return { items, latestUpdatedAt, sessions: [], rawInstructions: null }
+    return { items, latestUpdatedAt, sessions: [], rawInstructions: null, templateId: null, formId: null, editable: null, preVisitForm: null }
   }
 
   // Fallback for BenhAnResponse object shape returned by local Spring Boot controller
   if (typeof raw === 'object') {
     if (Array.isArray(raw.answers)) {
-      return normalizeAnswersResponse(raw.answers, lookupTable)
+      const normalized = normalizeAnswersResponse(raw.answers, lookupTable)
+      return {
+        ...normalized,
+        templateId: raw.template_id ?? raw.templateId ?? null,
+        formId: raw.form_id ?? raw.formId ?? null,
+        editable: typeof raw.editable === 'boolean' ? raw.editable : null,
+        preVisitForm: raw.pre_visit_form ?? raw.preVisitForm ?? null,
+      }
     }
 
     const items = []
@@ -379,10 +392,14 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
       latestUpdatedAt: raw.thoiDiemKhamLanDau || null,
       sessions,
       rawInstructions: lastWithDanDo?.danDo || null,
+      templateId: raw.template_id ?? raw.templateId ?? null,
+      formId: raw.form_id ?? raw.formId ?? null,
+      editable: typeof raw.editable === 'boolean' ? raw.editable : null,
+      preVisitForm: raw.pre_visit_form ?? raw.preVisitForm ?? null,
     }
   }
 
-  return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null }
+  return { items: [], latestUpdatedAt: null, sessions: [], rawInstructions: null, templateId: null, formId: null, editable: null, preVisitForm: null }
 }
 
 export function buildTemplateQuestionMap(templateDetail, lookupTable = QUESTION_DESCRIPTIONS) {

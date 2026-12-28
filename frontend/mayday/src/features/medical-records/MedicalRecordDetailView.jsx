@@ -6,7 +6,6 @@ import { getRouteState, navigate } from '../../app/navigation.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { DeleteRecordModal } from './components/DeleteRecordModal.jsx'
 import { RecordHeaderCard } from './components/RecordHeaderCard.jsx'
-import { CreateVisitModal } from './components/CreateVisitModal.jsx'
 import {
   canAcceptRecord,
   canCompleteRecord,
@@ -35,7 +34,6 @@ export function MedicalRecordDetailView({
   const initialFlash = getRouteState()?.flash || null
 
   const [tab, setTab] = useState('overview')
-  const [createVisitOpen, setCreateVisitOpen] = useState(false)
   const [version, setVersion] = useState(0)
   const [banner, setBanner] = useState(initialFlash)
   const [staleAccept, setStaleAccept] = useState(false)
@@ -311,7 +309,6 @@ export function MedicalRecordDetailView({
       </InlineNotice>
 
       <div className="mr-action-bar">
-        {session.roles.includes('doctor') && status === 'in_progress' && <button className="button button-primary" type="button" onClick={() => setCreateVisitOpen(true)}>Tạo phiên khám</button>}
         <RouteLink className="button button-secondary" to={listPath}>
           Về danh sách
         </RouteLink>
@@ -528,7 +525,6 @@ export function MedicalRecordDetailView({
         </section>
       )}
 
-      {createVisitOpen && <CreateVisitModal recordId={recordId} session={session} api={api} onExpired={onExpired} onDismiss={() => setCreateVisitOpen(false)} />}
       {deleteOpen && (
         <DeleteRecordModal
           recordId={recordId}

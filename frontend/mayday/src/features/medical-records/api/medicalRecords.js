@@ -14,22 +14,15 @@ function buildQuery(paramsObj) {
 }
 
 export const medicalRecordsApi = {
-  sessionTemplates(recordId, { page = 1, limit = 100 } = {}, options = {}) {
-    return apiRequest(`${basePath}/${encodeURIComponent(recordId)}/session-templates${buildQuery({ page, limit })}`, options)
+  // visit history
+  visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
+    return apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
   },
-  createSession(recordId, payload, options = {}) {
-    return apiRequest(`${basePath}/${encodeURIComponent(recordId)}/sessions`, { ...options, method: 'POST', body: payload })
+
+  visitDetail(sessionId, options = {}) {
+    return apiRequest(`${basePath}/visits/${encodeURIComponent(sessionId)}`, options)
   },
-  async visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
-    const data = await apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
-    if (!Array.isArray(data)) throw new ApiError('Dữ liệu lịch sử khám chưa đúng định dạng. Vui lòng thử lại.')
-    return data
-  },
-  async visitDetail(sessionId, options = {}) {
-    const data = await apiRequest(`${basePath}/visits/${encodeURIComponent(sessionId)}`, options)
-    if (!data?.medical_session_id) throw new ApiError('Không đọc được thông tin phiên khám. Vui lòng thử lại.')
-    return data
-  },
+
   // medrec01
   getClassifyQuestions(options = {}) {
     return apiRequest(`${basePath}/classify-questions`, { ...options, returnEnvelope: true })
@@ -89,11 +82,12 @@ export const medicalRecordsApi = {
   },
 
   // medrec10
-  updateAnswers(id, answers, options = {}) {
+  updateAnswers(id, payload, options = {}) {
+    const body = Array.isArray(payload) ? { answers: payload } : payload
     return apiRequest(`${basePath}/${encodeURIComponent(id)}/answers`, {
       ...options,
       method: 'PUT',
-      body: { answers },
+      body,
     })
   },
 

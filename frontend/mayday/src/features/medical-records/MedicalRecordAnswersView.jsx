@@ -110,6 +110,9 @@ export function MedicalRecordAnswersView({
           summary,
           rows: sortedRows,
           hasSavedAnswers: normalized.items.length > 0,
+          templateId: normalized.templateId,
+          formId: normalized.formId,
+          serverEditable: normalized.editable,
           error: null,
         })
       })
@@ -174,7 +177,10 @@ export function MedicalRecordAnswersView({
     setSaving(true)
     setBanner(null)
     try {
-      await api.updateAnswers(recordId, payload, { accessToken: session.accessToken })
+      const requestPayload = state.templateId
+        ? { template_id: state.templateId, answers: payload }
+        : payload
+      await api.updateAnswers(recordId, requestPayload, { accessToken: session.accessToken })
       setFillingEmpty(false)
       setBanner({
         tone: 'success',
@@ -231,7 +237,8 @@ export function MedicalRecordAnswersView({
   const doctorName = record?.assigned_doctor_name
     || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
 
-  const editable = !lockedByServer && canEditAnswers(session, status)
+  const editable = !lockedByServer
+    && (state.serverEditable === false ? false : canEditAnswers(session, status))
   const isCompleted = lockedByServer || status === 'completed'
   const changed = JSON.stringify(draftValues) !== JSON.stringify(initialDraftValues)
   const filled = rows.filter((row) => String(draftValues[row.question_id] ?? '').trim()).length
