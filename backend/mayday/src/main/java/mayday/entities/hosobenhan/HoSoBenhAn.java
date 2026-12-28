@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.nguoi.BenhNhan;
+import mayday.entities.nguoi.Nguoi;
 import mayday.entities.nguoi.NhanVien;
 import mayday.entities.phienkham.PhienKham;
 import org.hibernate.annotations.EmbeddedColumnNaming;
@@ -85,8 +86,8 @@ public class HoSoBenhAn {
     private Long maNguoiTao;
 
     @ManyToOne
-    @JoinColumn(name = "maNguoiTao", referencedColumnName = "maNhanVien")
+    @JoinColumn(name = "maNguoiTao", referencedColumnName = "maNguoi")
     @Setter
-    private NhanVien nguoiTao;
+    private Nguoi nguoiTao;
 
 }

@@ -344,7 +344,7 @@ public class MedicalRecordClassificationService {
         phienKham.setHoSoBenhAn(savedHoSo);
         phienKham.setBacSi(nhanVienRepository.findById(doctorId).orElseThrow(() -> new NotFoundException("doctor", doctorId)));
         phienKham.setLoaiBenhAn(loaiBenhAn);
-        phienKham.setLoaiPhienKham(BenhAnType.valueOf(loaiBenhAn));
+        phienKham.setLoaiPhienKham(loaiBenhAn);
         phienKham.setNgayKham(LocalDate.now());
         phienKham.setLanKhamThu(1);
         var savedSession = phienKhamRepository.save(phienKham);

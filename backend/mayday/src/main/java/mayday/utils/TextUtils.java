@@ -1,6 +1,7 @@
 package mayday.utils;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -109,5 +110,9 @@ public final class TextUtils {
             throw new InvalidParameterValueException();
         }
         return gioiTinh;
+    }
+
+    public static String getUniqueName(String prefix) {
+        return prefix + OffsetDateTime.now();
     }
 }
