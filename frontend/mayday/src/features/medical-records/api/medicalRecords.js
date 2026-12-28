@@ -14,11 +14,8 @@ function buildQuery(paramsObj) {
 }
 
 export const medicalRecordsApi = {
-  sessionTemplates(recordId, { page = 1, limit = 100 } = {}, options = {}) {
-    return apiRequest(`${basePath}/${encodeURIComponent(recordId)}/session-templates${buildQuery({ page, limit })}`, options)
-  },
   createSession(recordId, payload, options = {}) {
-    return apiRequest(`${basePath}/${encodeURIComponent(recordId)}/sessions`, { ...options, method: 'POST', body: payload })
+    return apiRequest(`/medical-records/${encodeURIComponent(recordId)}/session`, { ...options, method: 'POST', body: payload })
   },
   async visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
     const data = await apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
@@ -93,7 +90,7 @@ export const medicalRecordsApi = {
     return apiRequest(`${basePath}/${encodeURIComponent(id)}/answers`, {
       ...options,
       method: 'PUT',
-      body: { answers },
+      body: Array.isArray(answers) ? { answers } : answers,
     })
   },
 

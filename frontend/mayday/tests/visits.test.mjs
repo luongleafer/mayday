@@ -40,7 +40,7 @@ test('visit URLs resolve without confusing session and medical record details', 
   assert.equal(canAccessRoute({ roles: ['receptionist'] }, getAppRoute('/medical-history/visits/91')), false)
 })
 
-test('visit creation and template picker use the same v1 medical-record contract', async () => {
+test('visit creation uses the exact official main endpoint without a fabricated v1 alias', async () => {
   const original = globalThis.fetch
   const calls = []
   globalThis.fetch = async (url, options) => {
@@ -48,12 +48,10 @@ test('visit creation and template picker use the same v1 medical-record contract
     return Response.json({ code: '1000', data: { session_id: 51 } })
   }
   try {
-    await medicalRecordsApi.sessionTemplates(3, { page: 2, limit: 100 }, { accessToken: 'test' })
     const created = await medicalRecordsApi.createSession(3, { template_id: 2, date: '2026-12-28' }, { accessToken: 'test' })
-    assert.equal(calls[0].url, '/api/v1/medical_records/3/session-templates?page=2&limit=100')
-    assert.equal(calls[1].url, '/api/v1/medical_records/3/sessions')
-    assert.equal(calls[1].options.method, 'POST')
-    assert.deepEqual(JSON.parse(calls[1].options.body), { template_id: 2, date: '2026-12-28' })
+    assert.equal(calls[0].url, '/api/medical-records/3/session')
+    assert.equal(calls[0].options.method, 'POST')
+    assert.deepEqual(JSON.parse(calls[0].options.body), { template_id: 2, date: '2026-12-28' })
     assert.equal(created.session_id, 51)
   } finally { globalThis.fetch = original }
 })

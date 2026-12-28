@@ -318,9 +318,9 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
       if (updated && (!latestUpdatedAt || String(updated) > String(latestUpdatedAt))) {
         latestUpdatedAt = updated
       }
-      const text = entry.answer_text !== null && entry.answer_text !== undefined
-        ? String(entry.answer_text)
-        : stringifyAnswerValue(entry.answer_value)
+      const value = entry.answer_value ?? entry.answer_text
+      const optionText = code => (entry.options || []).find(option => String(option.option_value) === String(code))?.option_text || String(code)
+      const text = typeof value === 'boolean' ? value ? 'Có' : 'Không' : Array.isArray(value) ? value.map(optionText).join(', ') : value == null ? '' : typeof value === 'object' ? stringifyAnswerValue(value) : optionText(value)
       const hasQuestionId =
         entry.question_id !== null
         && entry.question_id !== undefined
@@ -342,7 +342,7 @@ export function normalizeAnswersResponse(raw, lookupTable = QUESTION_DESCRIPTION
   // Fallback for BenhAnResponse object shape returned by local Spring Boot controller
   if (typeof raw === 'object') {
     if (Array.isArray(raw.answers)) {
-      return normalizeAnswersResponse(raw.answers, lookupTable)
+      return { ...normalizeAnswersResponse(raw.answers, lookupTable), templateId: raw.template_id, editable: raw.editable === true, preVisitItems: raw.pre_visit_form ? normalizeAnswersResponse(raw.pre_visit_form, lookupTable).items : [] }
     }
 
     const items = []
