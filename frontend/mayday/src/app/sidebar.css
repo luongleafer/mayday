@@ -160,7 +160,7 @@
 .u040.is-wide .u040-label{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
 .u040 .u040-group-arrow{flex:none;margin-left:0;margin-right:2px}
 .u040:not(.is-wide) .u040-group-arrow{display:none}
-.u040 .u040-footer{display:flex;align-items:center;gap:10px;margin:14px 10px 2px;padding:10px;border:1px solid #ffffff24;border-radius:12px;background:linear-gradient(135deg,#ffffff18,#ffffff0a);box-shadow:0 5px 14px rgba(4,34,72,.16),inset 0 1px #ffffff18;color:#fff}
+.u040 .u040-footer{display:flex;align-items:center;justify-content:center;flex:none;margin:14px 0 2px;padding:10px 0;color:#fff}
 .u040 .u040-footer-mark{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:8px;background:#fff;color:var(--brand);box-shadow:0 2px 7px rgba(0,0,0,.16)}
 .u040 .u040-footer-mark .icon{width:18px;height:18px}
 .u040 .u040-footer-copy{display:flex;min-width:0;flex-direction:column;gap:1px;line-height:1.15}
@@ -172,16 +172,39 @@
 @media(max-width:700px){.app-shell.resource-shell{padding:10px;gap:12px}.resource-shell .app-header{padding:12px}.resource-shell .account-copy{display:none}.u040{top:10px}.u040 .u040-rail{height:calc(100svh - 20px);top:10px;max-width:calc(100vw - 20px)}}
 @media(prefers-reduced-motion:reduce){.u040,.u040 *{transition:none!important;animation:none!important}}
 
-@media (min-width: 701px) {
-  .u040 { width: var(--rw); }
-}
-.u040.is-wide { width: var(--rw); }
-.u040 .u040-rail, .u040.is-wide .u040-name, .u040.is-wide .u040-it span { transition: none; }
+.u040 { width: var(--rw); z-index:40; transition:width .6s var(--ux-spring); }
+.u040.is-wide { width:var(--rw); }
+.u040 .u040-rail { flex-shrink:0; transition:width .6s var(--ux-spring); }
+.u040 .u040-topbar { display:flex; align-items:center; gap:6px; min-height:44px; flex:none; }
+.u040 .u040-top { gap:8px; padding:0; margin:0; min-width:0; }
+.u040 .u040-logo { margin-left:0; width:32px; height:32px; border-radius:10px; }
+.u040 .u040-logo img { width:24px; height:24px; }
+.u040 .u040-tog { display:grid; place-items:center; flex:none; width:40px; height:40px; padding:8px; border:0; border-radius:10px; background:transparent; color:inherit; }
+.u040 .u040-tog:hover { background:#ffffff1f; }
+.u040 .u040-tog:focus-visible { outline:2px solid var(--sidebar-focus); outline-offset:-2px; }
+.u040 .u040-tog svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; }
+.u040 .u040-rail > .u040-nav { min-height:0; }
+.u040.is-collapsed .u040-topbar { justify-content:center; }
+.u040.is-collapsed .u040-top,
+.u040.is-collapsed .u040-label,
+.u040.is-collapsed .u040-footer-copy { display:none; }
+.u040.is-collapsed .u040-it { justify-content:center; padding:0; gap:0; }
+.u040.is-collapsed .u040-footer { justify-content:center; margin:14px 0 2px; padding:10px 0; gap:0; }
 .u040 .u040-it { opacity: .85; }
 .u040 .u040-it:hover, .u040 .u040-it[aria-current="page"] { opacity: 1; }
+.u040-backdrop { display:none; }
+.u040-flyout { position:fixed; z-index:50; max-height:calc(100svh - 24px); overflow:auto; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 8px 28px rgb(15 30 52 / 18%); }
+.u040-flyout > strong { display:block; padding:10px 12px; color:var(--muted); font-size:12px; font-weight:600; }
+.u040-flyout ul { list-style:none; margin:0; padding:0; }
+.u040-flyout-link { display:flex; align-items:center; gap:12px; min-height:44px; padding:10px 12px; border-radius:8px; color:var(--ink); font-size:13px; text-decoration:none; }
+.u040-flyout-link .icon { width:22px; height:22px; flex:none; }
+.u040-flyout-link:hover,
+.u040-flyout-link[aria-current="page"] { background:var(--surface-hover); color:var(--brand); }
 @media(max-width:700px) {
-  .app-shell.resource-shell { flex-direction: column; }
-  .resource-shell .workspace-body { width: 100%; }
-  .u040.is-wide { --rw:100%; position:relative; top:0; width:100%; }
-  .u040 .u040-rail { position:relative; top:0; height:auto; }
+  .app-shell.resource-shell { flex-direction:row; }
+  .u040, .u040.is-wide { position:sticky; top:10px; width:76px; }
+  .u040.is-wide { --rw:280px; }
+  .u040 .u040-rail { position:sticky; top:10px; height:calc(100svh - 20px); }
+  .u040.is-wide .u040-rail { position:fixed; left:10px; top:10px; }
+  .u040-backdrop { display:block; position:fixed; z-index:35; inset:0; padding:0; border:0; background:rgb(15 30 52 / 35%); }
 }

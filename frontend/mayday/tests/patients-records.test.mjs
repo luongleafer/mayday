@@ -23,6 +23,31 @@ import { sessionFromToken, getRoleLabel } from '../src/features/auth/session.js'
 const token = claims => 'header.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature'
 
 // Client contract checks against Slide 5 patient & medical-record controllers/DTOs; no live API writes.
+test('patient search sends accentless keywords, filters and both sort directions to the backend', async () => {
+  const original = globalThis.fetch
+  const captured = []
+  globalThis.fetch = async url => {
+    captured.push(new URL(url, 'http://localhost'))
+    return Response.json({ code: '1000', data: [], total_records: '0' })
+  }
+  try {
+    for (const sortBy of ['full_name', 'phone']) {
+      for (const sortDir of ['asc', 'desc']) {
+        await patientsApi.search({ keyword: '  nguyen van an  ', gender: 'Nam', minYear: 1980, maxYear: 2000, sortBy, sortDir, page: 2, limit: 2 })
+        const request = captured.at(-1)
+        assert.equal(request.pathname, '/api/v1/doctor/patients')
+        assert.deepEqual(Object.fromEntries(request.searchParams), {
+          keyword: 'nguyen van an', gender: 'Nam', min_year: '1980', max_year: '2000',
+          sort_by: sortBy, sort_dir: sortDir, page: '2', limit: '2',
+        })
+      }
+    }
+    await patientsApi.search({ sortBy: 'full_name' })
+    assert.equal(captured.at(-1).searchParams.has('keyword'), false)
+    assert.equal(captured.at(-1).searchParams.get('sort_dir'), 'asc')
+  } finally { globalThis.fetch = original }
+})
+
 test('docpat01 and docpat02 hit exact endpoints, read total_records, and surface 3006', async () => {
   const original = globalThis.fetch
   const captured = []
