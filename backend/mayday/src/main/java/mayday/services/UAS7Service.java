@@ -159,18 +159,29 @@ public class UAS7Service {
 
     // UAS704: Truy xuất toàn bộ lịch sử điểm
     @Transactional(readOnly = true)
-    public ApiResponse<List<UAS7ScoreItemDto>> getUas7HistoryByPatient(String maBenhNhanStr, Authentication viewer) {
-        long maBenhNhan;
-        try {
-            maBenhNhan = Long.parseLong(maBenhNhanStr);
-        } catch (NumberFormatException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
-                    "patient_id must be an integer");
-        }
-        if (maBenhNhan <= 0) {
-            throw new InvalidParameterValueException("patient_id must be a positive integer");
-        }
+    public ApiResponse<List<UAS7ScoreItemDto>> getUas7HistoryByPatient(
+            String patientIdValue, String recordIdValue, Authentication viewer) {
+        long patientId = requireHistoryPatient(patientIdValue, viewer);
+        Long recordId = resolveHistoryRecord(recordIdValue, patientId);
+        return ApiResponse.ok(findHistoryScores(patientId, recordId).stream().map(this::toHistoryScore).toList());
+    }
 
+    @Transactional(readOnly = true)
+    public ApiResponse<List<UAS7CycleItemDto>> getPatientCycleSummaries(
+            String patientIdValue, String recordIdValue, Authentication viewer) {
+        long patientId = requireHistoryPatient(patientIdValue, viewer);
+        Long recordId = resolveHistoryRecord(recordIdValue, patientId);
+        List<NhatKyUASHangNgay> records = findHistoryScores(patientId, recordId);
+        List<UAS7CycleItemDto> data = chuKyTheoDoiUAS7Repository.findByMaBenhNhanOrderByNgayBatDauDesc(patientId)
+                .stream()
+                .map(cycle -> summarizeCycle(cycle, records, recordId != null))
+                .flatMap(Optional::stream)
+                .toList();
+        return ApiResponse.ok(data);
+    }
+
+    private long requireHistoryPatient(String patientIdValue, Authentication viewer) {
+        long maBenhNhan = parseHistoryId(patientIdValue, "patient_id");
         boolean canReadHistory = viewer.getAuthorities().stream().anyMatch(authority -> {
             String role = authority.getAuthority();
             return "ROLE_ADMIN".equalsIgnoreCase(role) || "ROLE_DOCTOR".equalsIgnoreCase(role)
@@ -182,25 +193,74 @@ public class UAS7Service {
         if (!benhNhanRepository.existsById(maBenhNhan)) {
             throw new NotFoundException("Patient", maBenhNhan);
         }
+        return maBenhNhan;
+    }
 
-        List<NhatKyUASHangNgay> records = nhatKyUASHangNgayRepository
-                .findByMaBenhNhanOrderByNgayChamDiemDesc(maBenhNhan);
+    private Long resolveHistoryRecord(String recordIdValue, long patientId) {
+        if (recordIdValue == null) {
+            return null;
+        }
+        long recordId = parseHistoryId(recordIdValue, "medical_record_id");
+        if (!hoSoBenhAnRepository.existsByMaHoSoAndMaBenhNhan(recordId, patientId)) {
+            throw new NotFoundException("Medical record", recordId);
+        }
+        return recordId;
+    }
 
-        List<UAS7ScoreItemDto> data = records.stream()
-                .map(r -> UAS7ScoreItemDto.builder()
-                        .patientId(String.valueOf(r.getMaBenhNhan()))
-                        .medicalRecordId(r.getMaHoSoMan() != null ? String.valueOf(r.getMaHoSoMan()) : null)
-                        .scoreDate(r.getNgayChamDiem().toString())
-                        .iss7(String.valueOf(r.getDiemNguaIss()))
-                        .hss7(String.valueOf(r.getDiemSanPhuHss()))
-                        .dailyScore(String.valueOf(r.getDiemUasNgay() != null
-                                                           ? r.getDiemUasNgay()
-                                                           : r.getDiemNguaIss() + r.getDiemSanPhuHss()))
-                        .note(null)
-                        .build())
+    private long parseHistoryId(String value, String parameter) {
+        long id;
+        try {
+            id = Long.parseLong(value);
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
+                    parameter + " must be an integer");
+        }
+        if (id <= 0) {
+            throw new InvalidParameterValueException(parameter + " must be a positive integer");
+        }
+        return id;
+    }
+
+    private List<NhatKyUASHangNgay> findHistoryScores(long patientId, Long recordId) {
+        return recordId == null
+                ? nhatKyUASHangNgayRepository.findByMaBenhNhanOrderByNgayChamDiemDesc(patientId)
+                : nhatKyUASHangNgayRepository.findByMaBenhNhanAndMaHoSoManOrderByNgayChamDiemDesc(patientId, recordId);
+    }
+
+    private Optional<UAS7CycleItemDto> summarizeCycle(
+            ChuKyTheoDoiUAS7 cycle, List<NhatKyUASHangNgay> records, boolean recordScoped) {
+        List<NhatKyUASHangNgay> cycleRecords = records.stream()
+                .filter(row -> isWithinCycle(cycle, row)
+                        && (row.getMaChuKy() == null || cycle.getMaChuKy().equals(row.getMaChuKy())))
                 .toList();
+        if (recordScoped && cycleRecords.isEmpty()) {
+            return Optional.empty();
+        }
+        List<NhatKyUASHangNgay> validRows = cycleRecords.stream()
+                .filter(row -> "HOP_LE".equalsIgnoreCase(row.getTrangThaiNgay()))
+                .toList();
+        Integer total = validRows.size() == 7 ? validRows.stream().mapToInt(this::dailyScore).sum() : null;
+        return Optional.of(toCycleItemDto(cycle, validRows.size(), total));
+    }
 
-        return ApiResponse.ok(data);
+    private boolean isWithinCycle(ChuKyTheoDoiUAS7 cycle, NhatKyUASHangNgay row) {
+        return !row.getNgayChamDiem().isBefore(cycle.getNgayBatDau())
+                && !row.getNgayChamDiem().isAfter(cycle.getNgayKetThuc());
+    }
+
+    private int dailyScore(NhatKyUASHangNgay row) {
+        return row.getDiemUasNgay() != null ? row.getDiemUasNgay() : row.getDiemNguaIss() + row.getDiemSanPhuHss();
+    }
+
+    private UAS7ScoreItemDto toHistoryScore(NhatKyUASHangNgay row) {
+        return UAS7ScoreItemDto.builder()
+                .patientId(String.valueOf(row.getMaBenhNhan()))
+                .medicalRecordId(row.getMaHoSoMan() != null ? String.valueOf(row.getMaHoSoMan()) : null)
+                .scoreDate(row.getNgayChamDiem().toString())
+                .iss7(String.valueOf(row.getDiemNguaIss()))
+                .hss7(String.valueOf(row.getDiemSanPhuHss()))
+                .dailyScore(String.valueOf(dailyScore(row)))
+                .build();
     }
 
     // UAS705: Danh sách đợt chấm điểm UAS7 của bệnh nhân
@@ -220,16 +280,13 @@ public class UAS7Service {
                     List<NhatKyUASHangNgay> cycleRecords = records.stream()
                             .filter(r -> cycle.getMaChuKy().equals(r.getMaChuKy())
                                     || (r.getMaChuKy() == null
-                                    && !r.getNgayChamDiem().isBefore(cycle.getNgayBatDau())
-                                    && !r.getNgayChamDiem().isAfter(cycle.getNgayKetThuc())))
+                                    && isWithinCycle(cycle, r)))
                             .toList();
                     int validDays = (int) cycleRecords.stream()
                             .filter(r -> "HOP_LE".equalsIgnoreCase(r.getTrangThaiNgay()))
                             .count();
                     int totalScore = cycleRecords.stream()
-                            .mapToInt(r -> r.getDiemUasNgay() != null
-                                    ? r.getDiemUasNgay()
-                                    : r.getDiemNguaIss() + r.getDiemSanPhuHss())
+                            .mapToInt(this::dailyScore)
                             .sum();
                     return toCycleItemDto(cycle, validDays, totalScore);
                 })
@@ -300,25 +357,14 @@ public class UAS7Service {
         List<UAS7ScoreItemDto> data = records.stream()
                 .filter(r -> maChuKy.equals(r.getMaChuKy())
                         || (r.getMaChuKy() == null
-                        && !r.getNgayChamDiem().isBefore(cycle.getNgayBatDau())
-                        && !r.getNgayChamDiem().isAfter(cycle.getNgayKetThuc())))
-                .map(r -> UAS7ScoreItemDto.builder()
-                        .patientId(String.valueOf(r.getMaBenhNhan()))
-                        .medicalRecordId(r.getMaHoSoMan() != null ? String.valueOf(r.getMaHoSoMan()) : null)
-                        .scoreDate(r.getNgayChamDiem().toString())
-                        .iss7(String.valueOf(r.getDiemNguaIss()))
-                        .hss7(String.valueOf(r.getDiemSanPhuHss()))
-                        .dailyScore(String.valueOf(r.getDiemUasNgay() != null
-                                ? r.getDiemUasNgay()
-                                : r.getDiemNguaIss() + r.getDiemSanPhuHss()))
-                        .note(null)
-                        .build())
+                        && isWithinCycle(cycle, r)))
+                .map(this::toHistoryScore)
                 .toList();
 
         return ApiResponse.ok(data);
     }
 
-    private UAS7CycleItemDto toCycleItemDto(ChuKyTheoDoiUAS7 cycle, int validDays, int totalScore) {
+    private UAS7CycleItemDto toCycleItemDto(ChuKyTheoDoiUAS7 cycle, int validDays, Integer totalScore) {
         return UAS7CycleItemDto.builder()
                 .cycleId(String.valueOf(cycle.getMaChuKy()))
                 .patientId(String.valueOf(cycle.getMaBenhNhan()))

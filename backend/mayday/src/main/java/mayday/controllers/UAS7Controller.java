@@ -46,8 +46,19 @@ public class UAS7Controller {
     // uas704
     @GetMapping("/patient/{patient_id}")
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> getPatientHistory(
-            @PathVariable("patient_id") String patientId, Authentication authentication) {
-        return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId, authentication));
+            @PathVariable("patient_id") String patientId,
+            @RequestParam(name = "medical_record_id", required = false) String recordId,
+            Authentication authentication) {
+        return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId, recordId, authentication));
+    }
+
+    @GetMapping("/patient/{patient_id}/cycles")
+    @PreAuthorize("hasAnyRole('doctor', 'admin')")
+    public ApiResponse<List<UAS7CycleItemDto>> getPatientCycles(
+            @PathVariable("patient_id") String patientId,
+            @RequestParam(name = "medical_record_id", required = false) String recordId,
+            Authentication authentication) {
+        return uas7Service.getPatientCycleSummaries(patientId, recordId, authentication);
     }
 
     // uas705

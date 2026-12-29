@@ -21,6 +21,8 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     List<HoSoBenhAn> findByBenhNhan_MaBenhNhan(Long maBenhNhan);
 
+    boolean existsByMaHoSoAndMaBenhNhan(Long maHoSo, Long maBenhNhan);
+
     @Query("""
             select new mayday.dto.MedicalRecord(h.maHoSo, h.maBenhNhan, h.trangThai, visit.danDo)
             from HoSoBenhAn h

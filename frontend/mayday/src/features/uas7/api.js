@@ -1,9 +1,11 @@
 import { ApiError, apiRequest } from '../../shared/api/http.js'
 
 const base = '/v1/uas7-scores'
+const recordQuery = recordId => recordId ? '?medical_record_id=' + encodeURIComponent(recordId) : ''
 export const uas7Api = {
   eligibility: (_id, options) => apiRequest(`${base}/eligibility`, options),
-  history: (patientId, options) => apiRequest(`${base}/patient/${encodeURIComponent(patientId)}`, options),
+  history: (patientId, options, recordId) => apiRequest(`${base}/patient/${encodeURIComponent(patientId)}${recordQuery(recordId)}`, options),
+  patientCycles: (patientId, options, recordId) => apiRequest(`${base}/patient/${encodeURIComponent(patientId)}/cycles${recordQuery(recordId)}`, options),
   create: (values, options) => apiRequest(base, { ...options, method: 'POST', body: values }),
   cycles: (_id, options) => apiRequest(`${base}/cycles`, options),
   cycleScores: (cycleId, options) => apiRequest(`${base}/cycles/${encodeURIComponent(cycleId)}`, options),
