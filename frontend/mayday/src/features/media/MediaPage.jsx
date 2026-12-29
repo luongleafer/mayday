@@ -13,6 +13,8 @@ import './media.css'
 
 function picture(item) {
   if (!item.file_url) return null
+  const expiresAt = item.file_url_expires_at ? Date.parse(item.file_url_expires_at) : NaN
+  if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) return null
   try {
     const url = new URL(item.file_url, window.location.origin)
     return ['http:', 'https:'].includes(url.protocol) ? url.href : null

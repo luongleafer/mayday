@@ -103,7 +103,7 @@ public class CauHoiService {
         );
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @SetDoctor
     @Transactional
     public CreateQuestionResponse editQuestion(Long questionId, EditQuestionRequest request, Long doctorId) {
@@ -164,7 +164,7 @@ public class CauHoiService {
         );
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @SetDoctor
     @Transactional
     public void deleteQuestion(Long questionId, Long doctorId) {

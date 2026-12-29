@@ -18,18 +18,21 @@ export function MedicalRecordAnswersView({ session, recordId, scope, onExpired, 
   useEffect(() => {
     const controller = new AbortController()
     const options = { accessToken: session.accessToken, signal: controller.signal }
-    Promise.all([api.detail(recordId, options), api.getAnswers(recordId, options)]).then(([record, raw]) => {
+    Promise.all([api.detail(recordId, options), api.getAnswers(recordId, options)]).then(async ([record, recordAnswers]) => {
+      const sessionId = patient ? null : recordAnswers?.session_id
+      const sessionAnswers = sessionId ? await api.getSessionAnswers(sessionId, options) : null
       if (controller.signal.aborted) return
+      const raw = sessionAnswers ? { ...sessionAnswers, pre_visit_form: recordAnswers.pre_visit_form ?? sessionAnswers.pre_visit_form } : recordAnswers
       const form = readAnswerForm(raw)
       const draft = Object.fromEntries(form.rows.map(row => [row.key, row.value]))
-      setValues(draft); setInitial(draft); setState({ status: 'success', record, form })
+      setValues(draft); setInitial(draft); setState({ status: 'success', record, form, sessionId })
     }).catch(error => {
       if (controller.signal.aborted) return
       if (error.status === 401) onExpired?.(session.accessToken)
       else setState({ status: 'error', error })
     })
     return () => controller.abort()
-  }, [recordId, session.accessToken, onExpired, api, version])
+  }, [recordId, session.accessToken, onExpired, api, version, patient])
   useEffect(() => {
     if (!dirty) return
     const unload = event => { event.preventDefault(); event.returnValue = '' }
@@ -44,7 +47,7 @@ export function MedicalRecordAnswersView({ session, recordId, scope, onExpired, 
     if (dirty && !window.confirm('Tải lại sẽ bỏ thay đổi chưa lưu. Bạn có muốn tiếp tục?')) return
     setState({ status: 'loading' }); setVersion(v => v + 1)
   }
-  const editable = state.status === 'success' && state.form.editable && canEditAnswers(session, state.record.status)
+  const editable = state.status === 'success' && state.form.editable && canEditAnswers(session, state.record.status) && (patient || Boolean(state.sessionId))
   const groups = state.form ? state.form.rows.some(row => /^\d+\.\d+\./.test(String(row.question_id))) ? groupAnswersByVersionPrefix(state.form.rows) : [{ key: 'form', title: null, items: state.form.rows }] : []
   async function save(event) {
     event.preventDefault()
@@ -54,7 +57,8 @@ export function MedicalRecordAnswersView({ session, recordId, scope, onExpired, 
       const payload = answerPayload(state.form, values, initial)
       if (!payload.answers.length) return
       lock.current = true; setSaving(true)
-      await api.updateAnswers(recordId, payload, { accessToken: session.accessToken })
+      if (patient) await api.updateAnswers(recordId, payload, { accessToken: session.accessToken })
+      else await api.updateSessionAnswers(state.sessionId, payload, { accessToken: session.accessToken })
       setInitial({ ...values }); setMessage({ ok: true, text: 'Đã lưu câu trả lời.' }); setVersion(v => v + 1)
     } catch (error) {
       if (error.status === 401) onExpired?.(session.accessToken)

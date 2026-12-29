@@ -2,7 +2,6 @@ package mayday.dto.responses;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.annotation.Nonnull;
-import jakarta.persistence.JoinColumn;
 import mayday.entities.phienkham.PhienKham;
 
 import java.time.OffsetDateTime;
@@ -21,7 +20,7 @@ public record CreditMedicalRecordsResponse(
              phienKham.getHoSoBenhAn().getTrangThai(),
              phienKham.getHoSoBenhAn().getMaBenhNhan(),
              phienKham.getMaBacSi(),
-             phienKham.getHoSoBenhAn().getMaNguoiTao(),
+             null,
              phienKham.getDanDo(),
              OffsetDateTime.now().toString()
         );

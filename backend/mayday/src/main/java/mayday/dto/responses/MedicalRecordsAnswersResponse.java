@@ -2,6 +2,7 @@ package mayday.dto.responses;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.Getter;
 import mayday.entities.hosobenhan.HoSoBenhAn;
@@ -65,13 +66,16 @@ class ClinicSessionInformation {
 
 }
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record MedicalRecordsAnswersResponse(
-        @JsonIgnore HoSoBenhAn hoSoBenhAn,
-        List<Answer> answers
+        @JsonProperty("template_id") Long templateId,
+        @JsonProperty("form_id") Long formId,
+        boolean editable,
+        List<?> answers,
+        @JsonProperty("pre_visit_form") PreVisitAnswersResponse preVisitForm,
+        @JsonProperty("session_id") Long sessionId
 ) {
-    public MedicalRecordsAnswersResponse(PhienKham session) {
-        AnswerListMapper answerListMapper = new AnswerListMapper();
-        this(session.getHoSoBenhAn(), answerListMapper.map(session));
-//        medicalRecord.getDanhSachPhienKham().forEach(phienKham -> lichSuPhienKham.add(new ClinicSessionInformation(phienKham)));
+    public MedicalRecordsAnswersResponse(PreVisitAnswersResponse form) {
+        this(form.templateId(), form.formId(), form.editable(), form.answers(), null, null);
     }
 }

@@ -2,7 +2,9 @@ package mayday.controllers;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import mayday.dto.requests.LinkAnswerImagesBatchRequest;
 import mayday.dto.requests.LinkAnswerImageRequest;
+import mayday.dto.responses.AnswerImagesBatchResponse;
 import mayday.dto.responses.AnswerImageResponse;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
@@ -69,6 +71,17 @@ public class ImageAttachmentController {
             Authentication authentication
     ) {
         AnswerImageResponse response = imageAttachmentService.linkAnswerImage(request, authentication);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponseEnum.OK.withData(response));
+    }
+
+    @PostMapping("/answer-images/batch")
+    public ResponseEntity<ApiResponse<AnswerImagesBatchResponse>> linkAnswerImagesBatch(
+            @Valid @RequestBody LinkAnswerImagesBatchRequest request,
+            Authentication authentication
+    ) {
+        AnswerImagesBatchResponse response =
+                imageAttachmentService.linkAnswerImagesBatch(request, authentication);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseEnum.OK.withData(response));
     }

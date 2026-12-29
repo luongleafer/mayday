@@ -41,3 +41,10 @@ Không kết luận toàn bộ nghiệp vụ đã đạt: bác sĩ cập nhật 
 3. GET/PUT câu trả lời theo mã phiên khám và thao tác kết thúc phiên độc lập với chốt bệnh án chưa có contract chính thức.
 4. main đang thiếu import; schema CAP/MAN và template_id của POST tạo phiên cần BE xác nhận. Chưa xác nhận tạo phiên end-to-end trên main nguyên trạng.
 5. Response legacy của bác sĩ thiếu metadata type/options cho nhiều trường null; response tự khai chưa có điều kiện câu hỏi/min-max; danh sách template chưa có loại mẫu để FE lọc chắc chắn. FE không tự đoán dữ liệu thiếu.
+## Cập nhật main 09d3a9a
+
+Đã merge main mới, bao gồm PR74 fix login và các API câu trả lời theo phiên. Khi giải quyết conflict, dùng DTO/repository BE nguyên trạng main và giữ UI typed-answer của FE.
+
+Bác sĩ lấy session_id từ response bệnh án, đọc/lưu qua GET/PUT /api/v1/sessions/{sessionId}/answers; bệnh nhân vẫn dùng /medical_records/{recordId}/answers. Payload giữ template_id và kiểu JSON; pre_visit_form được giữ riêng, chỉ đọc trong màn bác sĩ. Không dùng recordId thay sessionId.
+
+FE và BE build đạt; 29 test FE liên quan đạt; lint phần FE sửa đạt. Những ghi chú main thiếu API theo phiên/lỗi 9999 ở các phần trước là kết quả của phiên bản PR72 cũ, không phải kết luận đã kiểm chứng trên main mới này.

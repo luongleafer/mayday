@@ -94,6 +94,18 @@ export const medicalRecordsApi = {
     })
   },
 
+  getSessionAnswers(sessionId, options = {}) {
+    return apiRequest(`/v1/sessions/${encodeURIComponent(sessionId)}/answers`, options)
+  },
+
+  updateSessionAnswers(sessionId, answers, options = {}) {
+    return apiRequest(`/v1/sessions/${encodeURIComponent(sessionId)}/answers`, {
+      ...options,
+      method: 'PUT',
+      body: Array.isArray(answers) ? { answers } : answers,
+    })
+  },
+
   // medrec11
   complete(id, { status = 'completed', instructions = '' } = {}, options = {}) {
     return apiRequest(`${basePath}/${encodeURIComponent(id)}`, {

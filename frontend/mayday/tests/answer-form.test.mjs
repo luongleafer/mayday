@@ -44,3 +44,18 @@ test('PR72 payload reaches existing record answers endpoint with template versio
     assert.deepEqual(JSON.parse(captured.options.body), body)
   } finally { globalThis.fetch = original }
 })
+
+test('clinical answers use session ID and retain template identity and typed values', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => { calls.push({ url, options }); return Response.json({ code: '1000', data: 1 }) }
+  try {
+    const body = { template_id: 12, answers: [{ question_id: 1, answer_value: false }] }
+    await medicalRecordsApi.getSessionAnswers(81, { accessToken: 'test' })
+    await medicalRecordsApi.updateSessionAnswers(81, body, { accessToken: 'test' })
+    assert.equal(calls[0].url, '/api/v1/sessions/81/answers')
+    assert.equal(calls[1].url, '/api/v1/sessions/81/answers')
+    assert.equal(calls[1].options.method, 'PUT')
+    assert.deepEqual(JSON.parse(calls[1].options.body), body)
+  } finally { globalThis.fetch = original }
+})
