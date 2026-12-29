@@ -84,7 +84,7 @@ export function LoginPage({ notice, onSignIn }) {
         busy: false,
         info: '',
         error: accountNotFound
-          ? 'Không tìm thấy tài khoản với số điện thoại này.'
+          ? 'Tài khoản không tồn tại hoặc đã bị quản trị viên xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
           : accountLocked
             ? 'Quản trị viên đã khóa tài khoản của bạn. Vui lòng liên hệ quản trị viên để được hỗ trợ mở khóa.'
             : invalidCredentials
