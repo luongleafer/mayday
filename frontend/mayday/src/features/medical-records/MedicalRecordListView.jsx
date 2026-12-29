@@ -204,8 +204,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                     <th>BỆNH NHÂN</th>
                     <th>TRẠNG THÁI</th>
                     <th>BÁC SĨ PHỤ TRÁCH</th>
-                    <th>NGÀY TẠO</th>
-                    <th>NGƯỜI TẠO</th>
+                    <th>NGÀY TIẾP NHẬN</th>
                     <th className="mr-table-actions-col">Thao tác</th>
                   </tr>
                 </thead>
@@ -233,7 +232,6 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                         <td><StatusBadge status={record.status} /></td>
                         <td className={record.assigned_doctor_id ? '' : 'mr-muted'}>{doctorText}</td>
                         <td>{createdDate === '—' ? 'Chưa ghi nhận' : createdDate}</td>
-                        <td>{record.created_by_name || summary?.created_by_name || (record.created_by ? `Người dùng #${record.created_by}` : 'Chưa ghi nhận')}</td>
                         <td className="mr-row-icons">
                           <ActionsMenu label={code} actions={[
                             { label: isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời', onSelect: () => { navigate(`/medical-records/${record.medical_record_id}/answers`) } },
