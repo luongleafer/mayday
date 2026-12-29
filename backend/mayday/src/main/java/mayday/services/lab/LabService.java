@@ -7,6 +7,7 @@ import mayday.dto.responses.CreateLabResponseDto;
 import mayday.dto.responses.LabResultsResponseDto;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.nguoi.NhanVien;
+import mayday.entities.phienkham.PhienKham;
 import mayday.entities.xetnghiem.ChiTietPhieuXetNghiem;
 import mayday.entities.xetnghiem.KetQuaXetNghiem;
 import mayday.entities.xetnghiem.PhieuYeuCauXetNghiem;
@@ -62,9 +63,10 @@ public class LabService {
             Authentication user
     ) {
         Long recordId = parseRecordId(request == null ? null : request.getMedicalRecordId());
-        hoSoBenhAnRepository.findById(recordId)
+        HoSoBenhAn record = hoSoBenhAnRepository.findById(recordId)
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Medical record not found"));
+        ensureRecordInProgress(record);
 
         Long doctorId = resolveAuthenticatedId(user);
         ensureDoctorAssigned(recordId, doctorId);
@@ -138,7 +140,7 @@ public class LabService {
                         ApiResponseEnum.UNAUTHORIZED, "Cannot access another user's data");
             }
         } else {
-            ensureDoctorAssigned(recordId, callerId);
+            ensureDoctorParticipated(recordId, callerId);
         }
 
         List<PhieuYeuCauXetNghiem> requests =
@@ -207,9 +209,27 @@ public class LabService {
                 .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
     }
 
+    private void ensureRecordInProgress(HoSoBenhAn record) {
+        if (!"in_progress".equals(record.getTrangThai())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Medical record must be in progress");
+        }
+    }
+
     private void ensureDoctorAssigned(Long recordId, Long doctorId) {
-        if (phienKhamRepository.existsByMaHoSo(recordId)
-                && !phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
+        PhienKham latestSession = phienKhamRepository
+                .findFirstByMaHoSoOrderByLanKhamThuDescMaPhienKhamDesc(recordId)
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned"));
+        if (!doctorId.equals(latestSession.getMaBacSi())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
+        }
+    }
+
+    private void ensureDoctorParticipated(Long recordId, Long doctorId) {
+        if (!phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
         }

@@ -3,10 +3,9 @@ import { navigate } from '../../app/navigation.js'
 import {
   formatDateTime,
   formatRecordCode,
-  isClinician,
 } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
-import { formatLabStatusLabel, parseRecordIdInput } from './model/rxLab.js'
+import { evaluateRecordWriteEligibility, formatLabStatusLabel, parseRecordIdInput } from './model/rxLab.js'
 import { RxLabRecordPicker } from './RxLabRecordPicker.jsx'
 
 export function LabResultsView({ session, routeRecordId, onExpired }) {
@@ -224,7 +223,7 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
             >
               Về bệnh án
             </button>
-            {isClinician(session) && (
+            {evaluateRecordWriteEligibility(recordDetail, session).eligible && (
               <button
                 type="button"
                 className="rxlab-btn-primary"

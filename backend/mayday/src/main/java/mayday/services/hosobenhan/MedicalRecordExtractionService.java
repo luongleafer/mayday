@@ -45,11 +45,12 @@ public class MedicalRecordExtractionService {
         if (!isStaff(user)) {
             throw MedicalRecordException.forbidden();
         }
-        List<MedicalRecordListItem> items = repository.findRecordList(query.status(), query.patientId(), query.limit(), query.offset()).stream()
+        List<MedicalRecordListItem> items = repository.findRecordList(
+                query.status(), query.patientId(), query.assignedDoctorId(), query.limit(), query.offset()).stream()
                 .map(row -> new MedicalRecordListItem(row.getMedicalRecordId(), row.getPatientId(), row.getPatientName(),
                         row.getStatus(), row.getAssignedDoctorId(), row.getAssignedDoctorName(), templateId(row), createdAt(row)))
                 .toList();
-        long totalRecords = repository.countRecordList(query.status(), query.patientId());
+        long totalRecords = repository.countRecordList(query.status(), query.patientId(), query.assignedDoctorId());
         return new MedicalRecordListResponse(items, totalRecords);
     }
 

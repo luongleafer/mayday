@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { canAccess } from '../src/app/permissions.js'
 import { rxLabApi, rxLabErrorMessage } from '../src/features/rx-lab/api/rxLab.js'
 import {
-  eligibleSessions, resolveSessionId,
+  eligibleSessions, evaluateRecordWriteEligibility, resolveSessionId,
   formatLabStatusLabel,
   parseRecordIdInput,
   parseRxLabRoute,
@@ -121,4 +121,40 @@ test('only a unique eligible session is automatic and choices belong to the curr
   assert.equal(resolveSessionId(sessions, ''), '')
   assert.equal(resolveSessionId(sessions, '3'), '')
   assert.equal(resolveSessionId(sessions, '2'), '2')
+})
+
+test('only the currently assigned doctor on an in_progress record can prescribe or order labs', () => {
+  const doctorSession = { roles: ['doctor'], userId: '12' }
+  assert.deepEqual(
+    evaluateRecordWriteEligibility({ status: 'in_progress', assigned_doctor_id: 12 }, doctorSession),
+    { eligible: true, reason: '' },
+  )
+  assert.equal(
+    evaluateRecordWriteEligibility({ status: 'in_progress', assigned_doctor_id: 99 }, doctorSession).eligible,
+    false,
+  )
+  assert.equal(
+    evaluateRecordWriteEligibility({ status: 'in_progress', assigned_doctor_id: null }, doctorSession).eligible,
+    false,
+  )
+  assert.equal(
+    evaluateRecordWriteEligibility({ status: 'pending', assigned_doctor_id: 12 }, doctorSession).eligible,
+    false,
+  )
+  assert.equal(
+    evaluateRecordWriteEligibility({ status: 'completed', assigned_doctor_id: 12 }, doctorSession).eligible,
+    false,
+  )
+  assert.equal(
+    evaluateRecordWriteEligibility({ status: 'in_progress', assigned_doctor_id: 12 }, { roles: ['admin'], userId: '12' }).eligible,
+    false,
+  )
+  assert.equal(
+    rxLabErrorMessage({ code: '1004', message: 'Medical record must be in progress' }),
+    'Chỉ có thể kê đơn thuốc hoặc tạo yêu cầu xét nghiệm cho hồ sơ đang khám.',
+  )
+  assert.equal(
+    rxLabErrorMessage({ code: '1009', message: 'Doctor not assigned' }),
+    'Bạn không được phân công cho bệnh án này.',
+  )
 })

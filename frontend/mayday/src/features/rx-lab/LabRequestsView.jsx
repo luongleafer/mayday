@@ -4,7 +4,7 @@ import { navigate } from '../../app/navigation.js'
 import { formatDateTime, formatRecordCode } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
 import { createEmptyLabTestRow, validateLabRequestForm } from './model/rxLab.js'
-import { eligibleSessions, resolveSessionId } from './model/rxLab.js'
+import { eligibleSessions, evaluateRecordWriteEligibility, resolveSessionId } from './model/rxLab.js'
 import { MedicalSessionPicker } from './MedicalSessionPicker.jsx'
 import { RxLabRecordPicker } from './RxLabRecordPicker.jsx'
 
@@ -14,6 +14,8 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
   const [sessionChoice, setSessionChoice] = useState('')
   const sessions = eligibleSessions(recordDetail, selectedRecordId)
   const medicalSessionId = resolveSessionId(sessions, sessionChoice)
+  const eligibility = evaluateRecordWriteEligibility(recordDetail, session)
+  const canSubmitForRecord = eligibility.eligible
   const [catalogVersion, setCatalogVersion] = useState(0)
   const catalog = useFacilityRequest(rxLabApi.getLabCatalog, {
     accessToken: session.accessToken, version: catalogVersion, onExpired,
@@ -70,7 +72,7 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
     setSubmitError(null)
 
     const check = validateLabRequestForm({ recordId: selectedRecordId, items })
-    if (!medicalSessionId || !labs.length || !check.valid) {
+    if (!canSubmitForRecord || !medicalSessionId || !labs.length || !check.valid) {
       setValidationErrors(check.errors)
       return
     }
@@ -145,6 +147,7 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
         recordDetail={recordDetail}
         onRecordLoaded={setRecordDetail}
         onExpired={onExpired}
+        onlyAssignedInProgress
       />
 
       {createdLabRequest ? (
@@ -245,6 +248,15 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
             <MedicalSessionPicker sessions={sessions} value={medicalSessionId}
               onChange={setSessionChoice} recordDetail={recordDetail}
               hasSessionList={Array.isArray(recordDetail?.sessions)} />
+
+            {recordDetail && !canSubmitForRecord && (
+              <div className="rxlab-banner rxlab-banner-error" role="alert">
+                <div>
+                  <strong>Không thể tạo yêu cầu xét nghiệm cho bệnh án này</strong>
+                  <p>{eligibility.reason}</p>
+                </div>
+              </div>
+            )}
 
             {submitError && (
               <div className="rxlab-banner rxlab-banner-error" role="alert">
@@ -374,7 +386,7 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
               Thông tin yêu cầu và từng xét nghiệm sẽ được lưu riêng trong hồ sơ.
             </p>
             <div className="rxlab-actions-row">
-              <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId || !labs.length}>
+              <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId || !labs.length || !canSubmitForRecord}>
                 {submitting ? 'Đang tạo yêu cầu...' : 'Tạo yêu cầu xét nghiệm'}
               </button>
               {targetRecordId && (

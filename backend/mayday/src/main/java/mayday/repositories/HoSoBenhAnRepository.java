@@ -48,17 +48,22 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
             left join staff.nguoi doctor
             where (:trangThai is null or h.trangThai = :trangThai)
               and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)
+              and (:assignedDoctorId is null or visit.maBacSi = :assignedDoctorId)
             order by h.maHoSo desc limit :limit offset :offset
             """)
-    List<RecordListRow> findRecordList(String trangThai, Long maBenhNhan, Integer limit, Long offset);
+    List<RecordListRow> findRecordList(String trangThai, Long maBenhNhan, Long assignedDoctorId, Integer limit, Long offset);
 
     @Query("""
             select count(h)
             from HoSoBenhAn h
+            left join PhienKham visit on visit.maHoSo = h.maHoSo and visit.lanKhamThu = (
+                select max(p.lanKhamThu) from PhienKham p where p.maHoSo = h.maHoSo
+            )
             where (:trangThai is null or h.trangThai = :trangThai)
               and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)
+              and (:assignedDoctorId is null or visit.maBacSi = :assignedDoctorId)
             """)
-    long countRecordList(String trangThai, Long maBenhNhan);
+    long countRecordList(String trangThai, Long maBenhNhan, Long assignedDoctorId);
 
     interface RecordListRow {
         Long getMedicalRecordId();

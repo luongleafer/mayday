@@ -7,6 +7,7 @@ import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecor
 import { DeleteRecordModal } from './components/DeleteRecordModal.jsx'
 import { RecordHeaderCard } from './components/RecordHeaderCard.jsx'
 import { CreateVisitModal } from './components/CreateVisitModal.jsx'
+import { evaluateRecordWriteEligibility } from '../rx-lab/model/rxLab.js'
 import {
   canAcceptRecord,
   canCompleteRecord,
@@ -247,6 +248,7 @@ export function MedicalRecordDetailView({
   const showEditAnswers = !state.answersError && answers?.editable === true && canEditAnswers(session, status)
   const showComplete = canCompleteRecord(session, status)
   const showDelete = !patientSelf && canDeleteRecord(session)
+  const canPrescribeOrOrderLab = evaluateRecordWriteEligibility(record, session).eligible
 
   const doctorName = record?.assigned_doctor_name
     || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
@@ -331,13 +333,13 @@ export function MedicalRecordDetailView({
           </RouteLink>
         )}
 
-        {canAccess(session, 'prescriptions:view') && (
+        {canPrescribeOrOrderLab && canAccess(session, 'prescriptions:view') && (
           <RouteLink className="button button-secondary" to={`/prescriptions/${recordId}`}>
             Kê đơn thuốc
           </RouteLink>
         )}
 
-        {canAccess(session, 'lab-requests:view') && (
+        {canPrescribeOrOrderLab && canAccess(session, 'lab-requests:view') && (
           <RouteLink className="button button-secondary" to={`/lab-requests/${recordId}`}>
             Yêu cầu xét nghiệm
           </RouteLink>

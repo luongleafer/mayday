@@ -4,7 +4,7 @@ import { navigate } from '../../app/navigation.js'
 import { formatDateTime, formatRecordCode } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
 import { createEmptyMedicineRow, validatePrescriptionForm } from './model/rxLab.js'
-import { eligibleSessions, resolveSessionId } from './model/rxLab.js'
+import { eligibleSessions, evaluateRecordWriteEligibility, resolveSessionId } from './model/rxLab.js'
 import { MedicalSessionPicker } from './MedicalSessionPicker.jsx'
 import { RxLabRecordPicker } from './RxLabRecordPicker.jsx'
 
@@ -14,6 +14,8 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
   const [sessionChoice, setSessionChoice] = useState('')
   const sessions = eligibleSessions(recordDetail, selectedRecordId)
   const medicalSessionId = resolveSessionId(sessions, sessionChoice)
+  const eligibility = evaluateRecordWriteEligibility(recordDetail, session)
+  const canSubmitForRecord = eligibility.eligible
   const [catalogVersion, setCatalogVersion] = useState(0)
   const catalog = useFacilityRequest(rxLabApi.getMedicineCatalog, {
     accessToken: session.accessToken, version: catalogVersion, onExpired,
@@ -71,7 +73,7 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
     setSubmitError(null)
 
     const check = validatePrescriptionForm({ recordId: selectedRecordId, items })
-    if (!medicalSessionId || !check.valid) {
+    if (!canSubmitForRecord || !medicalSessionId || !check.valid) {
       setValidationErrors(check.errors)
       return
     }
@@ -147,6 +149,7 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
         recordDetail={recordDetail}
         onRecordLoaded={setRecordDetail}
         onExpired={onExpired}
+        onlyAssignedInProgress
       />
 
       {createdPrescription ? (
@@ -251,6 +254,15 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
             <MedicalSessionPicker sessions={sessions} value={medicalSessionId}
               onChange={setSessionChoice} recordDetail={recordDetail}
               hasSessionList={Array.isArray(recordDetail?.sessions)} />
+
+            {recordDetail && !canSubmitForRecord && (
+              <div className="rxlab-banner rxlab-banner-error" role="alert">
+                <div>
+                  <strong>Không thể kê đơn cho bệnh án này</strong>
+                  <p>{eligibility.reason}</p>
+                </div>
+              </div>
+            )}
 
             {submitError && (
               <div className="rxlab-banner rxlab-banner-error" role="alert">
@@ -423,7 +435,7 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
                 : 'Chọn bệnh án để lưu đơn thuốc.'}
             </p>
             <div className="rxlab-actions-row">
-              <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId}>
+              <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId || !canSubmitForRecord}>
                 {submitting ? 'Đang lưu đơn thuốc...' : 'Kê đơn thuốc mới'}
               </button>
               {backRecordId && (

@@ -20,6 +20,8 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
 
     Optional<PhienKham> findFirstByMaHoSoOrderByLanKhamThuDesc(Long maHoSo);
 
+    Optional<PhienKham> findFirstByMaHoSoOrderByLanKhamThuDescMaPhienKhamDesc(Long maHoSo);
+
     boolean existsByMaHoSoAndLanKhamThuGreaterThan(Long maHoSo, Integer lanKhamThu);
 
     String VISIT_PROJECTION = """

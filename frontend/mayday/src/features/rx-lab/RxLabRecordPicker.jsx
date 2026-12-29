@@ -5,6 +5,7 @@ import {
   formatRecordCode,
   getStatusMeta,
   isClinician,
+  isDoctor,
   isPatientOnly,
 } from '../medical-records/model/medicalRecords.js'
 import { formatPatientCode } from '../patients/model/patients.js'
@@ -21,6 +22,7 @@ export function RxLabRecordPicker({
   onRecordError,
   onExpired,
   allowManualLookup = true,
+  onlyAssignedInProgress = false,
 }) {
   const [records, setRecords] = useState([])
   const [loadingList, setLoadingList] = useState(true)
@@ -45,11 +47,24 @@ export function RxLabRecordPicker({
       try {
         let items = []
         if (isClinician(session)) {
+          const doctorFilter = onlyAssignedInProgress && isDoctor(session) && session?.userId
+            ? { status: 'in_progress', assignedDoctorId: session.userId }
+            : {}
           const data = await medicalRecordsApi.listAll(
-            { page: 1, limit: 50 },
+            { ...doctorFilter, page: 1, limit: 100 },
             { accessToken: session.accessToken, signal: controller.signal },
           )
           items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []
+          if (onlyAssignedInProgress) {
+            items = items.filter((item) => {
+              const inProgress = String(item?.status ?? '').toLowerCase() === 'in_progress'
+              if (!inProgress) return false
+              if (isDoctor(session) && session?.userId) {
+                return String(item?.assigned_doctor_id ?? '') === String(session.userId)
+              }
+              return true
+            })
+          }
         } else if (isPatientOnly(session) && session?.userId) {
           const data = await medicalRecordsApi.history(
             session.userId,
@@ -191,8 +206,12 @@ export function RxLabRecordPicker({
                 {loadingList
                   ? 'Đang tải danh sách bệnh nhân...'
                   : records.length === 0
-                    ? 'Chưa có bệnh nhân nào'
-                    : '-- Chọn bệnh nhân --'}
+                    ? (onlyAssignedInProgress
+                      ? 'Không có bệnh án đang khám do bạn phụ trách'
+                      : 'Chưa có bệnh nhân nào')
+                    : (onlyAssignedInProgress
+                      ? '-- Chọn bệnh nhân đang khám --'
+                      : '-- Chọn bệnh nhân --')}
               </option>
               {records.map((item) => {
                 const id = String(item.medical_record_id ?? item.record_id ?? item.id)
