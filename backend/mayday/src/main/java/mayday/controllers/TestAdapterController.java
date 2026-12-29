@@ -596,12 +596,12 @@ public class TestAdapterController {
             List<Map<String, Object>> screeningQuestions = buildScreeningQuestionsPayload();
             Map<String, Object> classification = new LinkedHashMap<>();
             classification.put("validAnswers", List.of(
-                    Map.of("question_id", MedicalRecordClassificationService.Q_DURATION_WEEKS, "option_value", "5"),
-                    Map.of("question_id", MedicalRecordClassificationService.Q_PRIOR_EPISODES, "option_value", "false")
+                    Map.of("question_id", "Q_DURATION_WEEKS", "option_value", "5"),
+                    Map.of("question_id", "Q_PRIOR_EPISODES", "option_value", "false")
             ));
             classification.put("noMatchAnswers", List.of(
-                    Map.of("question_id", MedicalRecordClassificationService.Q_DURATION_WEEKS, "option_value", "no_match_" + tag),
-                    Map.of("question_id", MedicalRecordClassificationService.Q_PRIOR_EPISODES, "option_value", "no_match")
+                    Map.of("question_id", "Q_DURATION_WEEKS", "option_value", "no_match_" + tag),
+                    Map.of("question_id", "Q_PRIOR_EPISODES", "option_value", "no_match")
             ));
 
             Map<String, Object> absentValues = new LinkedHashMap<>();
@@ -1540,7 +1540,7 @@ public class TestAdapterController {
         );
         if (createdTemplates != null && createdTemplates > 0) {
             executeAsDoctorVoid(ignored ->
-                    jdbcTemplate.update("UPDATE maubieu SET ma_nguoi_tao = NULL WHERE ma_nguoi_tao = ?", personId)
+                                        jdbcTemplate.update("UPDATE maubieu SET ma_nguoi_tao = NULL WHERE ma_nguoi_tao = ?", personId)
             );
         }
         jdbcTemplate.update("UPDATE vaitroquyenhan SET ma_nguoi_gan = NULL WHERE ma_nguoi_gan = ?", personId);
