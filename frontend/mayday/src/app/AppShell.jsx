@@ -7,7 +7,7 @@ import { RouteLink } from './RouteLink.jsx'
 import { canAccess, dashboardLink, notificationsLink } from './permissions.js'
 import { getRoleLabel } from '../features/auth/session.js'
 import { notificationsApi } from '../features/notifications/api/notifications.js'
-import { getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
+import { getNotificationReferenceLabel, getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
 import { formatDateTime } from '../features/medical-records/model/medicalRecords.js'
 import './header-notifications.css'
 
@@ -37,9 +37,9 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   useEffect(() => {
     function onNotificationsUpdated(event) {
       const updatedItem = event?.detail?.item
-      if (updatedItem?.id !== undefined) {
+      if (updatedItem?.ma_thong_bao !== undefined) {
         setNotifications((prev) =>
-          prev.map((n) => (String(n.id) === String(updatedItem.id) ? updatedItem : n)),
+          prev.map((n) => (String(n.ma_thong_bao) === String(updatedItem.ma_thong_bao) ? updatedItem : n)),
         )
       }
       setNotifRefreshTick((t) => t + 1)
@@ -94,19 +94,19 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
     setSelectedNotif(null)
     if (!current || isNotificationRead(current)) return
 
-    const nextItem = { ...current, is_read: 1, read_at: new Date().toISOString() }
+    const nextItem = { ...current, thoi_diem_doc: new Date().toISOString() }
     setNotifications((prev) =>
-      prev.map((n) => (String(n.id) === String(current.id) ? nextItem : n)),
+      prev.map((n) => (String(n.ma_thong_bao) === String(current.ma_thong_bao) ? nextItem : n)),
     )
     window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
 
     if (session?.accessToken) {
       notificationsApi
-        .markAsRead(current.id, { accessToken: session.accessToken })
+        .markAsRead(current.ma_thong_bao, { accessToken: session.accessToken })
         .then((updated) => {
-          const resolved = updated?.id ? updated : nextItem
+          const resolved = updated?.ma_thong_bao ? updated : nextItem
           setNotifications((prev) =>
-            prev.map((n) => (String(n.id) === String(current.id) ? resolved : n)),
+            prev.map((n) => (String(n.ma_thong_bao) === String(current.ma_thong_bao) ? resolved : n)),
           )
           window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: resolved } }))
         })
@@ -156,18 +156,18 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
                         const unread = !isNotificationRead(item)
                         return (
                           <button
-                            key={item.id}
+                            key={item.ma_thong_bao}
                             type="button"
                             className={'header-notif-item' + (unread ? ' is-unread' : '')}
                             onClick={() => handleSelectNotif(item)}
                           >
                             <div className="header-notif-item-top">
-                              <span className="header-notif-item-title">{item.title || 'Thông báo'}</span>
+                              <span className="header-notif-item-title">{item.tieu_de || 'Thông báo'}</span>
                               {unread && <span className="header-notif-dot" aria-label="Chưa đọc" />}
                             </div>
-                            {item.body && <p className="header-notif-item-body">{item.body}</p>}
+                            {item.noi_dung && <p className="header-notif-item-body">{item.noi_dung}</p>}
                             <span className="header-notif-item-meta">
-                              {getNotificationTypeMeta(item.type).label} • {formatDateTime(item.created_at)}
+                              {getNotificationTypeMeta(item.ma_loai_thong_bao).label} • {formatDateTime(item.thoi_diem_tao)}
                             </span>
                           </button>
                         )
@@ -211,14 +211,14 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
       <main className="app-main" id="main-content" tabIndex={-1}>{children}</main>
       </div>
       {selectedNotif && (
-        <Modal className="modal-tight" title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseSelectedNotif}>
+        <Modal className="modal-tight" title={selectedNotif.tieu_de || 'Chi tiết thông báo'} onDismiss={handleCloseSelectedNotif}>
           <div className="header-notif-detail">
             <p className="header-notif-detail-meta">
-              {getNotificationTypeMeta(selectedNotif.type).label} • {formatDateTime(selectedNotif.created_at)}
+              {getNotificationTypeMeta(selectedNotif.ma_loai_thong_bao).label} • {formatDateTime(selectedNotif.thoi_diem_tao)}
             </p>
-            <p className="header-notif-detail-body">{selectedNotif.body}</p>
-            {selectedNotif.reference_id && (
-              <p className="header-notif-detail-ref">Mã bản ghi liên quan: #{selectedNotif.reference_id}</p>
+            <p className="header-notif-detail-body">{selectedNotif.noi_dung}</p>
+            {getNotificationReferenceLabel(selectedNotif) && (
+              <p className="header-notif-detail-ref">{getNotificationReferenceLabel(selectedNotif)}</p>
             )}
             <div className="header-notif-detail-actions">
               <button type="button" className="button button-primary" onClick={handleCloseSelectedNotif}>

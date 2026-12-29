@@ -157,3 +157,16 @@ a {
   .pagination-number-group .pagination-edge-button { min-width: 30px; padding-inline: 5px; }
   .pagination-number-group > :is(.button, .pagination-ellipsis) { min-height: 34px; }
 }
+
+.table-page-size {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted, #61758c);
+}
+
+.table-page-size select {
+  width: auto;
+  min-width: 76px;
+}
