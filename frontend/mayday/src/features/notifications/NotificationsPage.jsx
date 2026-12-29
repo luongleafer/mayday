@@ -3,19 +3,21 @@ import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { formatDateTime } from '../medical-records/model/medicalRecords.js'
 import { paginationBounds } from '../patients/model/patients.js'
 import { notificationErrorMessage, notificationsApi } from './api/notifications.js'
 import {
   buildDeviceFcmToken,
   detectBrowserDeviceType,
+  getFcmStorageKey,
+  getNotificationReferenceLabel,
   getNotificationTypeMeta,
   isNotificationRead,
 } from './model/notifications.js'
 import './notifications.css'
 
-const FCM_STORAGE_KEY = 'mayday_web_fcm_token'
 const PAGE_LIMIT = 10
 
 function NotifTypeIcon({ type }) {
@@ -50,17 +52,23 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [banner, setBanner] = useState(null)
   const [selectedNotif, setSelectedNotif] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
-  const [pushRegistered, setPushRegistered] = useState(() => {
-    try {
-      return Boolean(localStorage.getItem(FCM_STORAGE_KEY))
-    } catch {
-      return false
-    }
-  })
+  const fcmStorageKey = getFcmStorageKey(session)
+  const [pushOverride, setPushOverride] = useState(null)
+  const pushRegistered =
+    pushOverride?.key === fcmStorageKey
+      ? pushOverride.registered
+      : (() => {
+          try {
+            return Boolean(localStorage.getItem(fcmStorageKey))
+          } catch {
+            return false
+          }
+        })()
   const [pushBusy, setPushBusy] = useState(false)
   const [pushError, setPushError] = useState('')
   const [pushConfirm, setPushConfirm] = useState(null) // 'enable' | 'disable' | null
@@ -75,7 +83,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setError('')
       try {
         const envelope = await notificationsApi.list(
-          { page, limit: PAGE_LIMIT },
+          { page, limit: pageSize },
           { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
         )
         if (!active) return
@@ -83,7 +91,11 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
         const total = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
         setItems(list)
-        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * PAGE_LIMIT + list.length)
+        setTotalRecords(
+          Number.isFinite(total) && total > 0
+            ? total
+            : (page - 1) * pageSize + list.length + (list.length === pageSize ? 1 : 0),
+        )
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (err?.status === 401) {
@@ -101,14 +113,14 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       active = false
       controller.abort()
     }
-  }, [allowed, page, session.accessToken, onExpired])
+  }, [allowed, page, pageSize, session.accessToken, onExpired])
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
       const updatedItem = event?.detail?.item
-      if (updatedItem?.id !== undefined) {
+      if (updatedItem?.ma_thong_bao !== undefined) {
         setItems((prev) =>
-          prev.map((it) => (String(it.id) === String(updatedItem.id) ? updatedItem : it)),
+          prev.map((it) => (String(it.ma_thong_bao) === String(updatedItem.ma_thong_bao) ? updatedItem : it)),
         )
       }
     }
@@ -127,11 +139,11 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     if (!current || isNotificationRead(current)) return
 
     try {
-      const updated = await notificationsApi.markAsRead(current.id, {
+      const updated = await notificationsApi.markAsRead(current.ma_thong_bao, {
         accessToken: session.accessToken,
       })
-      const nextItem = updated?.id ? updated : { ...current, is_read: '1', read_at: new Date().toISOString() }
-      setItems((prev) => prev.map((it) => (String(it.id) === String(current.id) ? nextItem : it)))
+      const nextItem = updated?.ma_thong_bao ? updated : { ...current, thoi_diem_doc: new Date().toISOString() }
+      setItems((prev) => prev.map((it) => (String(it.ma_thong_bao) === String(current.ma_thong_bao) ? nextItem : it)))
       window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
     } catch (err) {
       if (err?.status === 401) {
@@ -147,9 +159,9 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     setDeleting(true)
     setBanner(null)
     try {
-      await notificationsApi.remove(deleteTarget.id, { accessToken: session.accessToken })
-      setItems((prev) => prev.filter((it) => String(it.id) !== String(deleteTarget.id)))
-      if (selectedNotif && String(selectedNotif.id) === String(deleteTarget.id)) {
+      await notificationsApi.remove(deleteTarget.ma_thong_bao, { accessToken: session.accessToken })
+      setItems((prev) => prev.filter((it) => String(it.ma_thong_bao) !== String(deleteTarget.ma_thong_bao)))
+      if (selectedNotif && String(selectedNotif.ma_thong_bao) === String(deleteTarget.ma_thong_bao)) {
         setSelectedNotif(null)
       }
       setDeleteTarget(null)
@@ -183,7 +195,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       }
       let existing = ''
       try {
-        existing = localStorage.getItem(FCM_STORAGE_KEY) || ''
+        existing = localStorage.getItem(fcmStorageKey) || ''
       } catch {
         existing = ''
       }
@@ -193,11 +205,11 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         { accessToken: session.accessToken },
       )
       try {
-        localStorage.setItem(FCM_STORAGE_KEY, fcmToken)
+        localStorage.setItem(fcmStorageKey, fcmToken)
       } catch {
         // ignore storage restrictions
       }
-      setPushRegistered(true)
+      setPushOverride({ key: fcmStorageKey, registered: true })
       setPushConfirm(null)
       setBanner({ tone: 'success', text: 'Đã bật thông báo đẩy của tài khoản này.' })
     } catch (err) {
@@ -216,17 +228,17 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     if (pushBusy) return
     setPushError('')
     try {
-      localStorage.removeItem(FCM_STORAGE_KEY)
+      localStorage.removeItem(fcmStorageKey)
     } catch {
       // ignore storage restrictions
     }
-    setPushRegistered(false)
+    setPushOverride({ key: fcmStorageKey, registered: false })
     setPushConfirm(null)
     setBanner({ tone: 'success', text: 'Đã tắt thông báo đẩy của tài khoản này.' })
   }
 
   const unreadCount = items.filter((item) => !isNotificationRead(item)).length
-  const bounds = paginationBounds(page, PAGE_LIMIT, totalRecords, items.length)
+  const bounds = paginationBounds(page, pageSize, totalRecords, items.length)
 
   return (
     <AppShell sections={sections} activeSectionId="notifications" session={session} onSignOut={onSignOut}>
@@ -287,48 +299,27 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                     const read = isNotificationRead(item)
                     return (
                       <article
-                        key={item.id}
+                        key={item.ma_thong_bao}
                         className={`notif-row ${read ? 'is-read' : 'is-unread'}`}
                       >
                         <div className="notif-row-icon">
-                          <NotifTypeIcon type={item.type} />
+                          <NotifTypeIcon type={item.ma_loai_thong_bao} />
                         </div>
 
                         <div className="notif-row-body">
-                          <h3>{item.title}</h3>
-                          <p>{item.body}</p>
-                          <time>{formatDateTime(item.created_at)}</time>
+                          <h3>{item.tieu_de}</h3>
+                          <p>{item.noi_dung}</p>
+                          <time>{formatDateTime(item.thoi_diem_tao)}</time>
                         </div>
 
                         <div className="notif-row-actions">
                           <span className={`notif-pill ${read ? 'notif-pill-muted' : 'notif-pill-info'}`}>
                             {read ? 'Đã đọc' : 'Chưa đọc'}
                           </span>
-                          <button
-                            type="button"
-                            className="notif-icon-btn"
-                            aria-label={`Xem ${item.title || 'thông báo'}`}
-                            title="Xem"
-                            onClick={() => handleOpenNotification(item)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            className="notif-icon-btn notif-icon-btn-danger"
-                            aria-label={`Xóa ${item.title || 'thông báo'}`}
-                            title="Xóa"
-                            onClick={() => setDeleteTarget(item)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M3 6h18" />
-                              <path d="M8 6V4h8v2" />
-                              <path d="M19 6l-1 14H6L5 6" />
-                            </svg>
-                          </button>
+                          <ActionsMenu label={item.tieu_de || 'thông báo'} actions={[
+                            { label: 'Xem', onSelect: () => handleOpenNotification(item) },
+                            { label: 'Xóa', danger: true, onSelect: () => setDeleteTarget(item) },
+                          ]} />
                         </div>
                       </article>
                     )
@@ -337,6 +328,15 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
               )}
 
               <footer className="notif-inbox-footer">
+                <PageSizeSelect
+                  label="Số thông báo mỗi trang"
+                  value={pageSize}
+                  disabled={loading}
+                  onChange={(nextSize) => {
+                    setPage(1)
+                    setPageSize(nextSize)
+                  }}
+                />
                 <span className="notif-pagination-summary">
                   Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} thông báo
                 </span>
@@ -417,14 +417,14 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
           </div>
 
           {selectedNotif && (
-            <Modal className="modal-tight" title={selectedNotif.title || 'Chi tiết thông báo'} onDismiss={handleCloseNotification}>
+            <Modal className="modal-tight" title={selectedNotif.tieu_de || 'Chi tiết thông báo'} onDismiss={handleCloseNotification}>
               <div className="notif-detail-modal">
                 <p className="notif-detail-meta">
-                  {getNotificationTypeMeta(selectedNotif.type).label} • {formatDateTime(selectedNotif.created_at)}
+                  {getNotificationTypeMeta(selectedNotif.ma_loai_thong_bao).label} • {formatDateTime(selectedNotif.thoi_diem_tao)}
                 </p>
-                <p className="notif-detail-body">{selectedNotif.body}</p>
-                {selectedNotif.reference_id && (
-                  <p className="notif-detail-ref">Mã bản ghi liên quan: #{selectedNotif.reference_id}</p>
+                <p className="notif-detail-body">{selectedNotif.noi_dung}</p>
+                {getNotificationReferenceLabel(selectedNotif) && (
+                  <p className="notif-detail-ref">{getNotificationReferenceLabel(selectedNotif)}</p>
                 )}
                 <div className="notif-modal-actions">
                   <button type="button" className="button button-primary" onClick={handleCloseNotification}>
@@ -438,7 +438,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
           {deleteTarget && (
             <Modal className="modal-tight" title="Xác nhận xóa thông báo" onDismiss={() => !deleting && setDeleteTarget(null)}>
               <div className="notif-detail-modal">
-                <p>Bạn có chắc muốn xóa thông báo &ldquo;{deleteTarget.title}&rdquo;? Thao tác này không thể hoàn tác.</p>
+                <p>Bạn có chắc muốn xóa thông báo &ldquo;{deleteTarget.tieu_de}&rdquo;? Thao tác này không thể hoàn tác.</p>
                 <div className="notif-modal-actions">
                   <button
                     type="button"

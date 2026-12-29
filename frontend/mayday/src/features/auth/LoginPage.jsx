@@ -75,17 +75,23 @@ export function LoginPage({ notice, onSignIn }) {
       onSignIn(session)
     } catch (error) {
       const accountNotFound = error.status === 404 && error.code === '9992'
-      const invalidCredentials = [401, 403].includes(error.status)
+      const accountLocked =
+        error.status === 403 ||
+        error.code === '1009' ||
+        /locked|khóa/i.test(error.message ?? '')
+      const invalidCredentials = error.status === 401
       setSubmission({
         busy: false,
         info: '',
         error: accountNotFound
-          ? 'Không tìm thấy tài khoản với số điện thoại này.'
-          : invalidCredentials
-          ? 'Số điện thoại hoặc mật khẩu chưa đúng.'
-          : error.status === 404
-            ? 'Không tìm thấy API đăng nhập. Vui lòng kiểm tra cấu hình backend.'
-            : 'Đăng nhập chưa thành công. Vui lòng thử lại.',
+          ? 'Tài khoản không tồn tại hoặc đã bị quản trị viên xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
+          : accountLocked
+            ? 'Quản trị viên đã khóa tài khoản của bạn. Vui lòng liên hệ quản trị viên để được hỗ trợ mở khóa.'
+            : invalidCredentials
+              ? 'Số điện thoại hoặc mật khẩu chưa đúng.'
+              : error.status === 404
+                ? 'Không tìm thấy API đăng nhập. Vui lòng kiểm tra cấu hình backend.'
+                : 'Đăng nhập chưa thành công. Vui lòng thử lại.',
       })
     } finally {
       inFlight.current = false

@@ -2,11 +2,14 @@ package mayday.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -24,6 +27,12 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
                     .writeResponse(response,
                                    HttpStatus.NOT_FOUND,
                                    ApiResponseEnum.NOT_FOUND.getResponse());
+            case LockedException _, DisabledException _ -> ResponseUtils
+                    .writeResponse(response,
+                                   HttpStatus.FORBIDDEN,
+                                   new ApiResponse<>(ApiResponseEnum.UNAUTHORIZED.getCodeAsString(),
+                                                     "User account is locked",
+                                                     null));
             case BadCredentialsException _ -> ResponseUtils
                     .writeResponse(response,
                                    HttpStatus.UNAUTHORIZED,

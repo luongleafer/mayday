@@ -1,6 +1,7 @@
 import { MatchText } from '../../../shared/ui/MatchText.jsx'
 import { RouteLink } from '../../../app/RouteLink.jsx'
 import { Icon } from '../../../shared/ui/Icon.jsx'
+import { ActionsMenu } from '../../../shared/ui/ActionsMenu.jsx'
 import { normalizeSearch } from '../model/searchRows.js'
 import { facilitySections, recordPath } from '../model/sections.js'
 
@@ -88,19 +89,10 @@ export function FacilityTable({ query, section, rows, fallback, onEdit, onRemove
                 </td>
               ))}
               <td className="table-actions">
-                <div className="row-actions">
-                  <button type="button" className={row.unassigned ? 'button button-primary assign-button' : 'row-action'}
-                    onClick={() => onEdit(row, row.unassigned ? 'assign' : 'edit')}
-                    aria-label={(row.unassigned ? 'Gán khoa cho ' : 'Chỉnh sửa ') + row.name}>
-                    {section.id !== 'departments' && <Icon name={row.unassigned ? 'edit-white' : 'edit-link'} />}
-                    {row.unassigned ? 'Gán khoa' : 'Chỉnh sửa'}
-                  </button>
-                  <button className="row-action row-delete" type="button" onClick={() => onRemove(row)}
-                    aria-label={'Xóa ' + row.name} title={'Xóa ' + row.name}>
-                    {section.id !== 'departments' && <Icon name="trash-link" />}
-                    {section.id !== 'rooms' && 'Xóa'}
-                  </button>
-                </div>
+                <ActionsMenu label={row.name} actions={[
+                  { label: row.unassigned ? 'Gán khoa' : 'Chỉnh sửa', onSelect: () => onEdit(row, row.unassigned ? 'assign' : 'edit') },
+                  ...(!row.unassigned ? [{ label: 'Xóa', danger: true, onSelect: () => onRemove(row) }] : []),
+                ]} />
               </td>
             </tr>
           ))}

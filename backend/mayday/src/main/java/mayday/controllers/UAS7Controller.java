@@ -1,5 +1,6 @@
 package mayday.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.UAS7CycleItemDto;
 import mayday.dto.UAS7EligibilityData;
@@ -25,6 +26,7 @@ public class UAS7Controller {
 
     //uas701
     @GetMapping("/eligibility")
+    @PreAuthorize("hasRole('patient')")
     public ResponseEntity<ApiResponse<UAS7EligibilityData>> getEligibility(Authentication authentication) {
         Long maBenhNhan = Long.parseLong(authentication.getName());
         return ResponseEntity.ok(uas7Service.checkUas7Eligibility(maBenhNhan));
@@ -32,8 +34,9 @@ public class UAS7Controller {
 
     // uas702
     @PostMapping
+    @PreAuthorize("hasRole('patient')")
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> createScore(
-            @RequestBody UAS7CreateRequestDto request,
+            @Valid @RequestBody UAS7CreateRequestDto request,
             Authentication authentication) {
         Long maBenhNhan = Long.parseLong(authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -43,8 +46,19 @@ public class UAS7Controller {
     // uas704
     @GetMapping("/patient/{patient_id}")
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> getPatientHistory(
-            @PathVariable("patient_id") String patientId) {
-        return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId));
+            @PathVariable("patient_id") String patientId,
+            @RequestParam(name = "medical_record_id", required = false) String recordId,
+            Authentication authentication) {
+        return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId, recordId, authentication));
+    }
+
+    @GetMapping("/patient/{patient_id}/cycles")
+    @PreAuthorize("hasAnyRole('doctor', 'admin')")
+    public ApiResponse<List<UAS7CycleItemDto>> getPatientCycles(
+            @PathVariable("patient_id") String patientId,
+            @RequestParam(name = "medical_record_id", required = false) String recordId,
+            Authentication authentication) {
+        return uas7Service.getPatientCycleSummaries(patientId, recordId, authentication);
     }
 
     // uas705

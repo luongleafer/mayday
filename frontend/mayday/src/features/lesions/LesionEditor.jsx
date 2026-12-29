@@ -1,3 +1,5 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useId, useRef, useState } from 'react'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { SymptomSlider } from './SymptomSlider.jsx'
@@ -5,7 +7,7 @@ import { lesionError, lesionsApi, milestones, tags } from './api.js'
 import { lesionPayload, symptomFields as symptoms, toLocalDateTime } from './model.js'
 function Input({ label, name, record, type = 'text', required = false, ...props }) {
   const value = record?.[name] ?? ''
-  return <label>{label}{required && ' *'}<input className="text-input" name={name} type={type}
+  return <label>{label}{required && <RequiredMark />}<NumberInput className="text-input" name={name} type={type}
     defaultValue={type === 'datetime-local' ? toLocalDateTime(value) : value} step={type === 'datetime-local' ? '1' : undefined} required={required} {...props} /></label>
 }
 
@@ -22,7 +24,7 @@ function ContextFields({ record }) {
       <label>Bối cảnh<select className="text-input" name="context_mode" value={other ? 'other' : 'tags'} onChange={event => setOther(event.target.value === 'other')}>
         <option value="tags">Các bối cảnh đã ghi nhận</option><option value="other">Khác</option>
       </select></label>
-      {other ? <label>Mô tả bối cảnh khác *<input className="text-input" name="context_other" value={contextOther} onChange={event => setContextOther(event.target.value)} required /></label> :
+      {other ? <label>Mô tả bối cảnh khác <RequiredMark /><input className="text-input" name="context_other" value={contextOther} onChange={event => setContextOther(event.target.value)} required /></label> :
         <label>Bối cảnh (mỗi dòng một mục)<textarea className="text-input" name="context_tags" rows={3}
           value={contextTags} onChange={event => setContextTags(event.target.value)} placeholder={'Sau ăn\nSau vận động'} /></label>}
       <Input label="Tên thuốc" name="medication_name" maxLength={255} record={record} />

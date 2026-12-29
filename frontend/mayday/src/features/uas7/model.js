@@ -39,8 +39,9 @@ export function uas7Route(pathname) {
   if (pathname === '/uas7' || pathname === '/uas7/') return { page: 'home' }
   if (pathname === '/uas7/new') return { page: 'create' }
   if (pathname === '/uas7/cycles/new') return { page: 'create-cycle' }
-  const match = pathname.match(/^\/uas7\/patient\/([1-9]\d*)\/?$/)
-  return match ? { page: 'history', patientId: match[1] } : null
+  const match = pathname.match(/^\/uas7\/patient\/([1-9]\d*)(?:\/record\/([1-9]\d*))?\/?$/)
+  if (!match) return null
+  return match[2] ? { page: 'history', patientId: match[1], recordId: match[2] } : { page: 'history', patientId: match[1] }
 }
 
 export function formatScoreDate(value) {
