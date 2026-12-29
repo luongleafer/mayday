@@ -28,6 +28,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.OffsetDateTime;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -86,6 +88,10 @@ public class MedicalRecordManagementService {
             session.setBacSi(doctor);
             sessionId = session.getMaPhienKham();
         }
+        if (record.getGenericRecordInformation() == null) {
+            record.setGenericRecordInformation(new GenericRecordInformation());
+        }
+        record.getGenericRecordInformation().setThoiDiemKhamLanDau(OffsetDateTime.now());
         record.setTrangThai("in_progress");
         return new SetAcceptMedicalRecordsResponse(record, doctorId, sessionId);
     }

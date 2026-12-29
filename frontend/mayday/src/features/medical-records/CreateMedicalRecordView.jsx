@@ -395,11 +395,11 @@ export function CreateMedicalRecordView({
             )}
           </section>
 
-          <div className="mr-banner mr-banner-warning">
-            {patientSelf
-              ? 'Bệnh án mới sẽ ở trạng thái Chờ tiếp nhận và chưa có bác sĩ phụ trách.'
-              : `Người tạo hồ sơ: ${session.user?.full_name || 'Bác sĩ'}.`}
-          </div>
+          {patientSelf && (
+            <div className="mr-banner mr-banner-warning">
+              Bệnh án mới sẽ ở trạng thái Chờ tiếp nhận và chưa có bác sĩ phụ trách.
+            </div>
+          )}
 
           <div className="mr-form-actions">
             <button
