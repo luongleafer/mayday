@@ -17,6 +17,13 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
@@ -28,9 +35,10 @@ import java.util.regex.Pattern;
 @Lazy
 public class GcsStorageService {
 
-    public static final int MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+    public static final int MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
     private static final String IMAGE_OBJECT_PREFIX = "images/";
     private static final long SIGNED_URL_DURATION_MINUTES = 15;
+    private static final long SIGNED_URL_DURATION_SECONDS = TimeUnit.MINUTES.toSeconds(SIGNED_URL_DURATION_MINUTES);
     private static final int MAX_IMAGE_DIMENSION = 8192;
     private static final long MAX_IMAGE_PIXELS = 12_000_000L;
     // standard 36-char uuid to ensure image path generation safety
@@ -62,7 +70,14 @@ public class GcsStorageService {
         BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(requireBucket(), objectName))
                 .setContentType(mimeType)
                 .build();
-        storage.create(blobInfo, imageBytes);
+        try {
+            storage.create(blobInfo, imageBytes);
+        } catch (RuntimeException exception) {
+            if (exception instanceof StorageException storageException) {
+                throw storageException;
+            }
+            throw new GcsUploadException("GCS image upload failed", exception);
+        }
         return objectName;
     }
 
@@ -71,15 +86,16 @@ public class GcsStorageService {
         storage.delete(BlobId.of(requireBucket(), requireObjectName(objectName)));
     }
 
-    public URL createSignedReadUrl(String objectName) {
-        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(requireBucket(), requireObjectName(objectName)))
+    public SignedReadUrl createSignedReadUrl(String objectName) {
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(bucketName, requireObjectName(objectName)))
                 .build();
-        return storage.signUrl(
+        URL url = storage.signUrl(
                 blobInfo,
                 SIGNED_URL_DURATION_MINUTES,
                 TimeUnit.MINUTES,
                 Storage.SignUrlOption.withV4Signature()
         );
+        return new SignedReadUrl(url, resolveExpiration(url));
     }
 
     String requireBucket() {
@@ -94,7 +110,7 @@ public class GcsStorageService {
             throw new IllegalArgumentException("Image bytes must not be empty");
         }
         if (imageBytes.length > MAX_IMAGE_SIZE_BYTES) {
-            throw new IllegalArgumentException("Image must not exceed 5 MB");
+            throw new IllegalArgumentException("Image must not exceed 10 MiB");
         }
         if (contentType == null) {
             throw new UnsupportedImageFormatException("Image content type is required");
@@ -156,5 +172,36 @@ public class GcsStorageService {
             throw new IllegalArgumentException("Stored object name must match images/<UUID>");
         }
         return objectName;
+    }
+
+    private OffsetDateTime resolveExpiration(URL signedUrl) {
+        String signedAt = null;
+        Long expiresInSeconds = null;
+        String query = signedUrl.getQuery();
+        if (query != null) {
+            for (String part : query.split("&")) {
+                String[] pair = part.split("=", 2);
+                if (pair.length != 2) {
+                    continue;
+                }
+                String key = URLDecoder.decode(pair[0], StandardCharsets.UTF_8);
+                String value = URLDecoder.decode(pair[1], StandardCharsets.UTF_8);
+                if ("X-Goog-Date".equals(key)) {
+                    signedAt = value;
+                } else if ("X-Goog-Expires".equals(key)) {
+                    try {
+                        expiresInSeconds = Long.parseLong(value);
+                    } catch (NumberFormatException ignored) {
+                        expiresInSeconds = null;
+                    }
+                }
+            }
+        }
+        if (signedAt != null && expiresInSeconds != null && expiresInSeconds > 0) {
+            Instant start = LocalDateTime.parse(signedAt, DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'"))
+                    .toInstant(ZoneOffset.UTC);
+            return OffsetDateTime.ofInstant(start.plusSeconds(expiresInSeconds), ZoneOffset.UTC);
+        }
+        return OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(SIGNED_URL_DURATION_SECONDS);
     }
 }

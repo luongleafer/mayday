@@ -2,6 +2,8 @@ package mayday.dto.responses;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.time.OffsetDateTime;
+
 public record ImageAttachmentResponse(
         @JsonProperty("attachment_id") String attachmentId,
         @JsonProperty("user_id") String userId,
@@ -14,6 +16,7 @@ public record ImageAttachmentResponse(
         @JsonProperty("category") String category,
         @JsonProperty("description") String description,
         @JsonProperty("file_size") String fileSize,
-        @JsonProperty("created_at") String createdAt
+        @JsonProperty("created_at") String createdAt,
+        @JsonProperty("file_url_expires_at") OffsetDateTime fileUrlExpiresAt
 ) {
 }

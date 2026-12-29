@@ -46,4 +46,8 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
     Optional<PhienKham> getPhienKhamByMaHoSo(Long recordId);
 
     Integer countByMaHoSo(Long maHoSo);
+
+    boolean existsByMaPhienKhamAndMaHoSoAndMaBacSi(Long aLong, Long aLong1, Long doctorId);
+
+    boolean existsByMaPhienKhamAndMaBacSi(Long aLong, Long doctorId);
 }
