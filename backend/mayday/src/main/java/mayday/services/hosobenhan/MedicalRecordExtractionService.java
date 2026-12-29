@@ -1,6 +1,8 @@
 package mayday.services.hosobenhan;
 
 import mayday.dto.MedicalRecord;
+import mayday.dto.MedicalRecordDetail;
+import mayday.dto.MedicalRecordListItem;
 import mayday.dto.MedicalRecordQuery;
 import mayday.dto.MedicalRecordSummary;
 import mayday.dto.responses.PatientVisitResponse;
@@ -8,6 +10,8 @@ import mayday.exceptions.MedicalRecordException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.HoSoBenhAnRepository.RecordDetailRow;
+import mayday.repositories.HoSoBenhAnRepository.RecordListRow;
 import mayday.repositories.PhienKhamRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
@@ -16,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Set;
+
+import static mayday.services.hosobenhan.MedicalRecordClassificationService.TMPL_URT_ACUTE;
+import static mayday.services.hosobenhan.MedicalRecordClassificationService.TMPL_URT_CHRONIC;
 
 @Service
 @Transactional(readOnly = true)
@@ -33,30 +40,58 @@ public class MedicalRecordExtractionService {
         this.benhNhanRepository = benhNhanRepository;
     }
 
-    public List<MedicalRecord> findAll(MedicalRecordQuery query, Authentication user) {
-//        if (!isStaff(user)) {
-//            throw MedicalRecordException.forbidden();
-//        }
-        return repository.findAll(query.status(), query.patientId(), query.limit(), query.offset());
+    public List<MedicalRecordListItem> findAll(MedicalRecordQuery query, Authentication user) {
+        if (!isStaff(user)) {
+            throw MedicalRecordException.forbidden();
+        }
+        return repository.findRecordList(query.status(), query.patientId(), query.limit(), query.offset()).stream()
+                .map(row -> new MedicalRecordListItem(row.getMedicalRecordId(), row.getPatientId(), row.getStatus(),
+                        row.getAssignedDoctorId(), templateId(row), createdAt(row)))
+                .toList();
     }
 
-    public MedicalRecord findById(long id, Authentication user) {
+    public MedicalRecordDetail findById(long id, Authentication user) {
+        RecordDetailRow row = requireRecordDetail(id, user);
+        // The schema has no record-level completion or last-update timestamps.
+        return new MedicalRecordDetail(row.getMedicalRecordId(), row.getPatientId(), row.getStatus(),
+                row.getAssignedDoctorId(), row.getAssignedDoctorName(), row.getCreatedBy(), templateId(row),
+                row.getInstructions(), null, createdAt(row), null);
+    }
+
+    private RecordDetailRow requireRecordDetail(long id, Authentication user) {
         if (id <= 0) {
             throw MedicalRecordException.invalid("id must be positive");
         }
-        MedicalRecord record = repository.find(id).orElseThrow(MedicalRecordException::notFound);
-//        requirePatientAccess(record.patient_id(), user);
+        RecordDetailRow record = repository.findDetail(id).orElseThrow(MedicalRecordException::notFound);
+        requirePatientAccess(record.getPatientId(), user);
         return record;
     }
 
+    private String templateId(RecordListRow row) {
+        return switch (row.getRecordType()) {
+            case "CAP" -> TMPL_URT_ACUTE;
+            case "MAN" -> TMPL_URT_CHRONIC;
+            default -> row.getInitialTemplateId() == null ? null : row.getInitialTemplateId().toString();
+        };
+    }
+
+    private String createdAt(RecordListRow row) {
+        var firstVisitAt = row.getFirstVisitAt();
+        if (firstVisitAt == null || "draft".equals(row.getStatus()) || "pending".equals(row.getStatus())) {
+            return null;
+        }
+        return firstVisitAt.toString();
+    }
+
     public MedicalRecordSummary summary(long id, Authentication user) {
-        findById(id, user);
-        return repository.findSummary(id).orElseThrow(MedicalRecordException::notFound);
+        RecordDetailRow record = requireRecordDetail(id, user);
+        return new MedicalRecordSummary(record.getMedicalRecordId(), record.getStatus(), record.getPatientName(),
+                record.getAssignedDoctorId(), record.getAssignedDoctorName(), createdAt(record));
     }
 
     public List<MedicalRecord> history(MedicalRecordQuery query, Authentication user) {
-//        requirePatientAccess(query.patientId(), user);
-        return repository.findAll(query.status(), query.patientId(), query.limit(), query.offset());
+        requirePatientAccess(query.patientId(), user);
+        return repository.findHistory(query.status(), query.patientId(), query.limit(), query.offset());
     }
 
     public List<PatientVisitResponse> patientVisits(long patientId, int page, int limit, Authentication user) {
@@ -99,17 +134,15 @@ public class MedicalRecordExtractionService {
     }
 
     private void requirePatientAccess(Long patientId, Authentication user) {
-//        if (isStaff(user)) {
-//            return;
-//        }
-        boolean patient = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_PATIENT"));
-        if (!patient || !String.valueOf(patientId).equals(user.getName())) {
+        if (isStaff(user)) {
+            return;
+        }
+        if (!hasRole(user, "ROLE_PATIENT") || !String.valueOf(patientId).equals(user.getName())) {
             throw MedicalRecordException.forbidden();
         }
     }
 
     private boolean isStaff(Authentication user) {
-        return user.getAuthorities().stream().anyMatch(authority -> STAFF.contains(authority.getAuthority()));
+        return STAFF.stream().anyMatch(role -> hasRole(user, role));
     }
 }

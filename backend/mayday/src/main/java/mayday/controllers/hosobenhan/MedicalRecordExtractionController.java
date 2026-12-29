@@ -1,6 +1,8 @@
 package mayday.controllers.hosobenhan;
 
 import mayday.dto.MedicalRecord;
+import mayday.dto.MedicalRecordDetail;
+import mayday.dto.MedicalRecordListItem;
 import mayday.dto.MedicalRecordQuery;
 import mayday.dto.MedicalRecordSummary;
 import mayday.dto.responses.PatientVisitResponse;
@@ -25,7 +27,7 @@ public class MedicalRecordExtractionController {
     }
 
     @GetMapping("/all")
-    public ApiResponse<List<MedicalRecord>> findAll(
+    public ApiResponse<List<MedicalRecordListItem>> findAll(
             @RequestParam(required = false) String status,
             @RequestParam(name = "patient_id", required = false) Long patientId,
             @RequestParam(defaultValue = "1") int page,
@@ -35,7 +37,7 @@ public class MedicalRecordExtractionController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<MedicalRecord> findById(@PathVariable long id, Authentication user) {
+    public ApiResponse<MedicalRecordDetail> findById(@PathVariable long id, Authentication user) {
         return ApiResponse.ok(service.findById(id, user));
     }
 

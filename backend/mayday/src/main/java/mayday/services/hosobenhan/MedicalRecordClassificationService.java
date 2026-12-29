@@ -25,6 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -267,15 +268,19 @@ public class MedicalRecordClassificationService {
         }
 
         var record = jdbcTemplate.queryForObject("""
-                select ma_ho_so, ma_benh_nhan, loai_benh_an, trang_thai
+                select ma_ho_so, ma_benh_nhan, loai_benh_an, trang_thai,
+                       case when trang_thai not in ('draft', 'pending') then thoi_diem_kham_lan_dau end as first_visit_at
                 from public.hosobenhan where ma_ho_so = ?
                 """, (row, index) -> {
                     String type = row.getString("loai_benh_an");
+                    var firstVisitAt = row.getObject("first_visit_at", OffsetDateTime.class);
                     return CreateMedicalRecordResponseDto.MedicalRecordData.builder()
                             .medicalRecordId(row.getLong("ma_ho_so"))
                             .classificationFormId(formId)
                             .patientId(row.getLong("ma_benh_nhan"))
                             .recordType(type)
+                            .createdBy(form.respondentId())
+                            .createdAt(firstVisitAt == null ? null : firstVisitAt.toString())
                             .templateId(switch (type) {
                                 case "CAP" -> TMPL_URT_ACUTE;
                                 case "MAN" -> TMPL_URT_CHRONIC;
@@ -294,7 +299,7 @@ public class MedicalRecordClassificationService {
 
     private ClassificationForm lockClassificationForm(long formId) {
         return jdbcTemplate.query("""
-                select p.ma_benh_nhan, p.trang_thai, k.ket_qua_goi_y, p.ma_ho_so
+                select p.ma_benh_nhan, p.trang_thai, k.ket_qua_goi_y, p.ma_ho_so, p.ma_nguoi_tra_loi
                 from public.phieutraloi p
                 left join public.phieuphanloai k on k.ma_phieu = p.ma_phieu
                 where p.ma_phieu = ? and p.loai_mau = 'PHAN_LOAI'
@@ -303,11 +308,13 @@ public class MedicalRecordClassificationService {
                 row.getObject("ma_benh_nhan", Long.class),
                 row.getString("trang_thai"),
                 row.getString("ket_qua_goi_y"),
-                row.getObject("ma_ho_so", Long.class)
+                row.getObject("ma_ho_so", Long.class),
+                row.getObject("ma_nguoi_tra_loi", Long.class)
         ), formId).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Classification form", formId));
     }
 
-    private record ClassificationForm(Long patientId, String status, String suggestedType, Long recordId) {
+    private record ClassificationForm(Long patientId, String status, String suggestedType, Long recordId,
+                                      Long respondentId) {
     }
 }
