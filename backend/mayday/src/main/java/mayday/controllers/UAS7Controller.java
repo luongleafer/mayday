@@ -1,5 +1,6 @@
 package mayday.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.UAS7CycleItemDto;
 import mayday.dto.UAS7EligibilityData;
@@ -35,7 +36,7 @@ public class UAS7Controller {
     @PostMapping
     @PreAuthorize("hasRole('patient')")
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> createScore(
-            @RequestBody UAS7CreateRequestDto request,
+            @Valid @RequestBody UAS7CreateRequestDto request,
             Authentication authentication) {
         Long maBenhNhan = Long.parseLong(authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED)

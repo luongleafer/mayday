@@ -9,18 +9,23 @@ import mayday.dto.UAS7EligibilityData;
 import mayday.dto.UAS7ScoreItemDto;
 import mayday.entities.ChuKyTheoDoiUAS7;
 import mayday.entities.NhatKyUASHangNgay;
+import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidParameterValueException;
-import mayday.exceptions.api.MissingParameterException;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.ChuKyTheoDoiUAS7Repository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhatKyUASHangNgayRepository;
+import mayday.utils.PersistenceUtils;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +33,7 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class UAS7Service {
+    private static final ZoneId SCORE_DATE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final NhatKyUASHangNgayRepository nhatKyUASHangNgayRepository;
@@ -47,58 +53,25 @@ public class UAS7Service {
     // UAS702: Khởi tạo điểm UAS7 hằng ngày
     @Transactional
     public ApiResponse<List<UAS7ScoreItemDto>> uas7DailyCreate(Long maBenhNhan, UAS7CreateRequestDto request) {
-        // 1.
         LocalDate scoreDate;
         try {
-            if (request.getScoreDate() == null) {
-                return ApiResponseEnum.INVALID_PARAMETER_TYPE.withData(null);
-            }
             scoreDate = LocalDate.parse(request.getScoreDate());
-        } catch (Exception e) {
-            return ApiResponseEnum.INVALID_PARAMETER_TYPE.withData(null);
+        } catch (DateTimeParseException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
+                    "score_date must be a valid date in YYYY-MM-DD format");
+        }
+        if (scoreDate.isAfter(LocalDate.now(SCORE_DATE_ZONE))) {
+            throw new InvalidParameterValueException("Không thể chấm điểm cho ngày trong tương lai.");
         }
 
-        // 2. Kiểm tra trùng ngày chấm điểm
-        if (nhatKyUASHangNgayRepository.existsByMaBenhNhanAndNgayChamDiem(maBenhNhan, scoreDate)) {
-            return ApiResponseEnum.ACTION_DONE.withData(null);
-        }
-
-        // 3.
-        short iss7;
-        try {
-            if (request.getIss7() == null) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
-            }
-            iss7 = Short.parseShort(request.getIss7());
-            if (iss7 < 0 || iss7 > 3) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
-            }
-        } catch (NumberFormatException e) {
-            return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
-        }
-
-        // 4.
-        short hss7;
-        try {
-            if (request.getHss7() == null) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
-            }
-            hss7 = Short.parseShort(request.getHss7());
-            if (hss7 < 0 || hss7 > 3) {
-                return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
-            }
-        } catch (NumberFormatException e) {
-            return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
-        }
-
-        if (request.getMedicalRecordId() == null || request.getMedicalRecordId().isBlank()) {
-            throw new MissingParameterException("medical_record_id is required");
-        }
+        short iss7 = parseDailyScore("iss7", request.getIss7());
+        short hss7 = parseDailyScore("hss7", request.getHss7());
         long maHoSoMan;
         try {
             maHoSoMan = Long.parseLong(request.getMedicalRecordId());
         } catch (NumberFormatException e) {
-            throw new InvalidParameterValueException("medical_record_id must be a positive integer");
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
+                    "medical_record_id must be a positive integer");
         }
         if (maHoSoMan <= 0) {
             throw new InvalidParameterValueException("medical_record_id must be a positive integer");
@@ -106,6 +79,10 @@ public class UAS7Service {
         hoSoBenhAnRepository.lockEligibleUas7Record(maBenhNhan, maHoSoMan)
                 .orElseThrow(() -> new InvalidParameterValueException(
                         "UAS7 requires an in-progress chronic medical record belonging to the patient"));
+
+        if (nhatKyUASHangNgayRepository.existsByMaBenhNhanAndNgayChamDiem(maBenhNhan, scoreDate)) {
+            throw duplicateDailyScore();
+        }
 
         Optional<ChuKyTheoDoiUAS7> matchingCycle = chuKyTheoDoiUAS7Repository
                 .findFirstByMaBenhNhanAndNgayBatDauLessThanEqualAndNgayKetThucGreaterThanEqualOrderByNgayBatDauDesc(
@@ -127,7 +104,15 @@ public class UAS7Service {
                 .trangThaiNgay("HOP_LE")
                 .build();
 
-        NhatKyUASHangNgay saved = nhatKyUASHangNgayRepository.save(entity);
+        NhatKyUASHangNgay saved;
+        try {
+            saved = nhatKyUASHangNgayRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            if (PersistenceUtils.isUniqueConstraintViolation(e)) {
+                throw duplicateDailyScore();
+            }
+            throw e;
+        }
 
         int dailyScore = iss7 + hss7;
         String nowStr = OffsetDateTime.now().toString();
@@ -148,6 +133,25 @@ public class UAS7Service {
                 .build();
 
         return ApiResponse.created(List.of(item));
+    }
+
+    private short parseDailyScore(String field, String value) {
+        int score;
+        try {
+            score = Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
+                    field + " must be an integer");
+        }
+        if (score < 0 || score > 3) {
+            throw new InvalidParameterValueException(field + " must be between 0 and 3");
+        }
+        return (short) score;
+    }
+
+    private ApiException duplicateDailyScore() {
+        return new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
+                "A UAS7 score has already been recorded for this date");
     }
 
     // UAS704: Truy xuất toàn bộ lịch sử điểm

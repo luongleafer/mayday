@@ -443,7 +443,7 @@ function DailyScoreForm({ medicalRecordId, session, onExpired, api }) {
     } catch (e) {
       if (!alive.current) return
       if (e.status === 401) onExpired(session.accessToken)
-      else setError(uas7Error(e))
+      else setError(uas7Error(e, 'daily-score'))
     } finally { locked.current = false; if (alive.current) setBusy(false) }
   }
   if (result) return <Card pad="large" className="uas7-state uas7-success" role="status"><span className="uas7-success-mark">✓</span><h2>Đã ghi nhận điểm hôm nay</h2><p>Ngày {formatScoreDate(result.score_date)} · Bệnh án #{result.medical_record_id}</p><strong className="uas7-total">{result.daily_score}<small> / 6 điểm trong ngày</small></strong><p>ISS7: {result.iss7} · HSS7: {result.hss7}</p><RouteLink className="button button-primary" to="/uas7">Về theo dõi UAS7</RouteLink></Card>
