@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+@PreAuthorize("hasAnyRole('admin', 'doctor')")
 public class PhanMauService {
     private final PhanMauRepository phanMauRepository;
     private final NhanVienRepository nhanVienRepository;

@@ -1,6 +1,7 @@
 package mayday.dto.responses;
 
 import mayday.entities.bieumaukham.MauBieu;
+import mayday.entities.bieumaukham.NguoiTraLoiType;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
@@ -20,6 +21,10 @@ public record TemplateDetailResponse(
         List<SectionDetailDTO> sections
 ) {
     public TemplateDetailResponse(MauBieu template) {
+        this(template, false);
+    }
+
+    public TemplateDetailResponse(MauBieu template, boolean patientOnly) {
         this(
                 template.getMaMau(),
                 template.getMaCode(),
@@ -30,7 +35,11 @@ public record TemplateDetailResponse(
                 template.getThoiDiemTao() != null ? template.getThoiDiemTao().toString() : null,
                 template.getThoiDiemCapNhat() != null ? template.getThoiDiemCapNhat().toString() : null,
                 template.getSections() != null
-                        ? template.getSections().stream().map(SectionDetailDTO::new).toList()
+                        ? template.getSections().stream()
+                                .filter(section -> !patientOnly
+                                        || section.getNguoiTraLoi() == NguoiTraLoiType.BENH_NHAN
+                                        || section.getNguoiTraLoi() == NguoiTraLoiType.BAC_SI_HOAC_BENH_NHAN)
+                                .map(SectionDetailDTO::new).toList()
                         : List.of()
         );
     }

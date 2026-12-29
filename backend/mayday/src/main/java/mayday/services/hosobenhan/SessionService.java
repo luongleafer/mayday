@@ -1,91 +1,98 @@
 package mayday.services.hosobenhan;
 
-import mayday.annotations.SetDoctor;
+import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateSessionRequest;
 import mayday.dto.responses.CreateSessionResponse;
-import mayday.entities.bieumaukham.MauBieu;
-import mayday.entities.bieumaukham.PhieuTraLoi;
 import mayday.entities.hosobenhan.HoSoBenhAn;
-import mayday.entities.nguoi.NhanVien;
-import mayday.entities.phienkham.PhienKham;
-import mayday.entities.phienkham.PhienKhamCap;
-import mayday.entities.phienkham.PhienKhamMan;
+import mayday.exceptions.MedicalRecordException;
 import mayday.exceptions.api.InvalidParameterValueException;
-import mayday.exceptions.api.NotAccessException;
 import mayday.exceptions.api.NotFoundException;
-import mayday.repositories.*;
+import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.NhanVienRepository;
+import mayday.repositories.PhienKhamRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 public class SessionService {
+    private final HoSoBenhAnRepository medicalRecordRepository;
+    private final NhanVienRepository staffRepository;
+    private final PhienKhamRepository sessionRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    private final HoSoBenhAnRepository hoSoBenhAnRepository;
-    private final NhanVienRepository nhanVienRepository;
-    private final PhienKhamRepository phienKhamRepository;
-    private final MauBieuRepository mauBieuRepository;
-    private final PhieuTraLoiRepository phieuTraLoiRepository;
-
-    public SessionService(HoSoBenhAnRepository hoSoBenhAnRepository, NhanVienRepository nhanVienRepository, PhienKhamRepository phienKhamRepository, MauBieuRepository mauBieuRepository, PhieuTraLoiRepository phieuTraLoiRepository) {
-        this.hoSoBenhAnRepository = hoSoBenhAnRepository;
-        this.nhanVienRepository = nhanVienRepository;
-        this.phienKhamRepository = phienKhamRepository;
-        this.mauBieuRepository = mauBieuRepository;
-        this.phieuTraLoiRepository = phieuTraLoiRepository;
-    }
-
-    @SetDoctor
     @PreAuthorize("hasRole('doctor')")
     @Transactional
-    public CreateSessionResponse createSession(Long medicalRecordId, CreateSessionRequest data, Long doctorId) {
-        HoSoBenhAn hoSoBenhAn = hoSoBenhAnRepository.findById(medicalRecordId).orElseThrow(() -> new NotFoundException("medical record", medicalRecordId));
-        if (!hoSoBenhAn.getTrangThai().equals("in_progress")) {
-            throw new InvalidParameterValueException("Medical record must be in progress to be able to create session");
+    public CreateSessionResponse createSession(Long recordId, CreateSessionRequest request, Long doctorId) {
+        jdbcTemplate.query("select ma_ho_so from public.hosobenhan where ma_ho_so = ? for update",
+                (row, index) -> row.getLong(1), recordId);
+        HoSoBenhAn record = medicalRecordRepository.findById(recordId)
+                .orElseThrow(() -> new NotFoundException("medical record", recordId));
+        if (!"in_progress".equals(record.getTrangThai())) {
+            throw new InvalidParameterValueException("Medical record must be in progress to create a session");
         }
-        NhanVien bacSi = nhanVienRepository.findById(doctorId).orElseThrow(() -> new NotFoundException("doctor", doctorId));
-        MauBieu mauBieu = mauBieuRepository.findById(data.templateId()).orElseThrow(() -> new NotFoundException("template", data.templateId()));
-        PhienKham phienKham = new PhienKham();
-        phienKham.setHoSoBenhAn(hoSoBenhAn);
-        phienKham.setBacSi(nhanVienRepository.findById(doctorId).orElseThrow(() -> new NotFoundException("doctor", doctorId)));
-        phienKham.setLoaiBenhAn(hoSoBenhAn.getLoaiBenhAn());
-        phienKham.setLoaiPhienKham(data.sessionType() == null || data.sessionType().isBlank() ? hoSoBenhAn.getLoaiBenhAn() : data.sessionType());
-        phienKham.setNgayKham(Optional.ofNullable(data.date()).orElse(LocalDate.now()));
-        phienKham.setMaPhongKham(data.roomId());
-        phienKham.setMauBieu(mauBieu);
-
-        phienKham.setLanKhamThu(phienKhamRepository.countByMaHoSo(medicalRecordId) + 1);
-        var savedSession = phienKhamRepository.save(phienKham);
-
-
-        if ("CAP".equals(hoSoBenhAn.getLoaiBenhAn())) {
-            PhienKhamCap phienKhamCap = new PhienKhamCap();
-            phienKhamCap.setMaPhienKham(savedSession.getMaPhienKham());
-            savedSession.setPhienKhamCap(phienKhamCap);
-        } else {
-            PhienKhamMan phienKhamMan = new PhienKhamMan();
-            phienKhamMan.setMaPhienKham(savedSession.getMaPhienKham());
-            savedSession.setPhienKhamMan(phienKhamMan);
+        Long assignedDoctor = sessionRepository.findFirstByMaHoSoOrderByLanKhamThuDesc(recordId)
+                .orElseThrow(() -> new NotFoundException("accepted session for record", recordId)).getMaBacSi();
+        if (!doctorId.equals(assignedDoctor)
+                || request.assignedDoctorId() != null && !doctorId.equals(request.assignedDoctorId())) {
+            throw MedicalRecordException.forbidden();
         }
-        phienKhamRepository.save(savedSession);
-        PhieuTraLoi phieuTraLoi = new PhieuTraLoi();
-        phieuTraLoi.setPhienKham(savedSession);
-        phieuTraLoi.setHoSoBenhAn(hoSoBenhAn);
-        phieuTraLoi.setNguoiTraLoi(bacSi.getNguoi());
-        phieuTraLoi.setMauBieu(mauBieu);
-        phieuTraLoi.setBenhNhan(hoSoBenhAn.getBenhNhan());
-        phieuTraLoiRepository.save(phieuTraLoi);
-        return new CreateSessionResponse(medicalRecordId,
-                                         savedSession.getMaPhienKham(),
-                                         savedSession.getMaPhongKham(),
-                                         savedSession.getNgayKham(),
-                                         data.templateId(),
-                                         savedSession.getLoaiPhienKham()
-        );
+        return insertSession(record, request, doctorId);
+    }
 
+    // The caller holds the medical record lock and owns the surrounding transaction.
+    CreateSessionResponse insertSession(HoSoBenhAn record, CreateSessionRequest request, Long doctorId) {
+        Long recordId = record.getMaHoSo();
+        int visitNumber = sessionRepository.findFirstByMaHoSoOrderByLanKhamThuDesc(recordId)
+                .map(session -> session.getLanKhamThu() + 1).orElse(1);
+        String type = record.getLoaiBenhAn();
+        boolean custom = "TUY_CHINH".equals(type);
+        Long templateId = request.templateId();
+        if (custom) {
+            if (templateId == null && visitNumber == 1) {
+                templateId = record.getMaMauBanDau();
+            }
+            if (templateId == null || visitNumber == 1 && !templateId.equals(record.getMaMauBanDau())) {
+                throw new InvalidParameterValueException("Select the template assigned to this session");
+            }
+            staffRepository.setSessionDoctor(doctorId);
+            if (jdbcTemplate.queryForObject("select public.fn_bac_si_hien_tai()", Long.class) == null) {
+                throw MedicalRecordException.forbidden();
+            }
+            boolean available = Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                    select exists (select 1 from public.maubieu
+                    where ma_mau = ? and loai_mau = 'BENH_AN'
+                      and (trang_thai = 'DANG_DUNG' or ?)
+                      and (pham_vi_chia_se = 'CONG_KHAI' or ma_nguoi_tao = ?))
+                    """, Boolean.class, templateId, visitNumber == 1, doctorId));
+            if (!available) {
+                throw new InvalidParameterValueException("Medical record template is unavailable");
+            }
+        } else if (templateId != null) {
+            throw new InvalidParameterValueException("CAP and MAN sessions use the fixed clinical form");
+        }
+
+        LocalDate date = request.date() == null ? LocalDate.now() : request.date();
+        String sessionType = request.sessionType() == null || request.sessionType().isBlank()
+                ? type : request.sessionType();
+        Long sessionId = jdbcTemplate.queryForObject("""
+                insert into public.phienkham
+                    (ma_ho_so, ma_bac_si, ma_phong_kham, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham, ma_mau)
+                values (?, ?, ?, ?, ?, ?, ?, ?) returning ma_phien_kham
+                """, Long.class, recordId, doctorId, request.roomId(), type, date, visitNumber, sessionType, templateId);
+        switch (type) {
+            case "CAP" -> jdbcTemplate.update("insert into public.phienkhamcap (ma_phien_kham) values (?)", sessionId);
+            case "MAN" -> jdbcTemplate.update("insert into public.phienkhamman (ma_phien_kham) values (?)", sessionId);
+            case "TUY_CHINH" -> jdbcTemplate.update("""
+                    insert into public.phieutraloi (ma_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi, ma_phien_kham)
+                    values (?, ?, ?, ?, ?)
+                    """, templateId, record.getMaBenhNhan(), recordId, doctorId, sessionId);
+            default -> throw new InvalidParameterValueException("Unsupported medical record type");
+        }
+        return new CreateSessionResponse(recordId, sessionId, request.roomId(), date, templateId, sessionType);
     }
 }

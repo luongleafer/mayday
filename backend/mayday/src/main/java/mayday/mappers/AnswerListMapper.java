@@ -32,6 +32,9 @@ public class AnswerListMapper {
     }
 
     public static <T> int updateFromAnswers(Class<T> type, T oldRecord, String prefix, List<Answer> answers) {
+        if (oldRecord == null) {
+            return 0;
+        }
         HashMap<String, Object> map = new HashMap<>();
         answers.stream().filter(
                 answer -> answer.getQuestionId().startsWith(prefix)
@@ -48,7 +51,7 @@ public class AnswerListMapper {
             var fieldJsonProperty = fieldJsonPropertyAnnotation == null ? field.getName() : fieldJsonPropertyAnnotation.value();
             try {
                 field.setAccessible(true);
-                if (map.getOrDefault(fieldJsonProperty, null) != null) {
+                if (map.containsKey(fieldJsonProperty)) {
                     Object value = map.get(fieldJsonProperty);
                     field.set(oldRecord, objectMapper.convertValue(value, field.getType()));
                     updatedCount++;
@@ -59,6 +62,15 @@ public class AnswerListMapper {
             }
         }
         return updatedCount;
+    }
+
+    public static List<Answer> mapSessionAnswers(PhienKham session) {
+        if ("CAP".equals(session.getLoaiBenhAn())) {
+            return toListOfAnswers(Optional.ofNullable(session.getPhienKhamCap().getThongTinKhamCap())
+                    .orElseGet(AcuteSessionInformation::new), QuestionPrefix.TRIEU_CHUNG_LAM_SANG.toString());
+        }
+        return toListOfAnswers(Optional.ofNullable(session.getPhienKhamMan().getThongTinKhamMan())
+                .orElseGet(ChronicSessionInformation::new), QuestionPrefix.BENH_AN_MAN.toString());
     }
 
     public static List<Answer> map(PhienKham session) {

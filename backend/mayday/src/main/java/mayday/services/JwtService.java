@@ -29,14 +29,15 @@ public class JwtService {
         Instant expiry = now.plusSeconds(3600);
 
         TaiKhoan taiKhoan = accountDetails.getTaiKhoan();
+        String role = taiKhoan.getVaiTro().getTenVaiTro();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("mayday")
                 .issuedAt(now)
                 .expiresAt(expiry)
                 .subject(taiKhoan.getMaNguoi().toString())
-                .claim("role", taiKhoan.getVaiTro().getTenVaiTro())
-                .claim("scope", taiKhoan.getVaiTro().getTenVaiTro())
+                .claim("role", role)
+                .claim("scope", role)
                 // Compatibility cho frontend tách scope
                 .build();
         return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();

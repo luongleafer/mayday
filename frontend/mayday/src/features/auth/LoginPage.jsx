@@ -74,11 +74,14 @@ export function LoginPage({ notice, onSignIn }) {
       const session = await signIn(phone, String(fields.get('password')))
       onSignIn(session)
     } catch (error) {
+      const accountNotFound = error.status === 404 && error.code === '9992'
       const invalidCredentials = [401, 403].includes(error.status)
       setSubmission({
         busy: false,
         info: '',
-        error: invalidCredentials
+        error: accountNotFound
+          ? 'Không tìm thấy tài khoản với số điện thoại này.'
+          : invalidCredentials
           ? 'Số điện thoại hoặc mật khẩu chưa đúng.'
           : error.status === 404
             ? 'Không tìm thấy API đăng nhập. Vui lòng kiểm tra cấu hình backend.'
