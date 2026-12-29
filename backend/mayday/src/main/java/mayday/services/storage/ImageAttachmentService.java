@@ -184,6 +184,7 @@ public class ImageAttachmentService {
                     "Attachment is referenced by a lesion photo");
         }
 
+        gcsStorageService.requireBucket();
         String objectKey = attachment.getDuongDanLuuTru();
         try {
             tepDinhKemRepository.delete(attachment);

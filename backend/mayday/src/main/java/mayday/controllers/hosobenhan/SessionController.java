@@ -1,27 +1,33 @@
 package mayday.controllers.hosobenhan;
 
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateSessionRequest;
+import mayday.dto.requests.MedicalRecordAnswersRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateSessionResponse;
+import mayday.dto.responses.MedicalRecordsAnswersResponse;
+import mayday.services.hosobenhan.MedicalRecordManagementService;
 import mayday.services.hosobenhan.SessionService;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 @RestController
+@RequiredArgsConstructor
 public class SessionController {
 
 
     private final SessionService sessionService;
 
-    public SessionController(SessionService sessionService) {
-        this.sessionService = sessionService;
-    }
+    private final MedicalRecordManagementService medicalRecordManagementService;
 
-    @PostMapping("/api/medical-records/{id}/session")
+    @PostMapping({"/api/medical-records/{id}/session", "/api/v1/medical_records/{id}/sessions"})
     public ApiResponse<CreateSessionResponse> createSession(@PathVariable("id") Long medicalRecordId,
                                                             Authentication authentication,
                                                             @Valid @RequestBody CreateSessionRequest request
@@ -29,5 +35,18 @@ public class SessionController {
         return ApiResponse.ok(sessionService.createSession(medicalRecordId, request, Long.parseLong(authentication.getName())));
 
 
+    }
+
+    @GetMapping("/api/v1/sessions/{id}/answers")
+    public ApiResponse<MedicalRecordsAnswersResponse> getAnswers(@PathVariable Long id, Authentication authentication) {
+        return ApiResponse.ok(medicalRecordManagementService.getSessionAnswers(id,
+                Long.parseLong(authentication.getName())));
+    }
+
+    @PutMapping("/api/v1/sessions/{id}/answers")
+    public ApiResponse<Integer> updateAnswers(@PathVariable Long id, @RequestBody JsonNode body,
+                                              Authentication authentication) {
+        return ApiResponse.ok(medicalRecordManagementService.updateSessionAnswers(id,
+                MedicalRecordAnswersRequest.from(body), Long.parseLong(authentication.getName())));
     }
 }

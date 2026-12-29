@@ -3,6 +3,7 @@ package mayday.services.storage;
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
+import com.google.cloud.storage.StorageException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.InvalidMediaTypeException;
@@ -48,17 +49,17 @@ public class GcsStorageService {
 
     public GcsStorageService(
             Storage storage,
-            @Value("${mayday.storage.gcs.bucket}") String bucketName
+            @Value("${mayday.storage.gcs.bucket:}") String bucketName
     ) {
         this.storage = storage;
-        this.bucketName = bucketName;
+        this.bucketName = bucketName.strip();
     }
 
     public String uploadImage(byte[] imageBytes, String contentType) {
         String mimeType = validateImage(imageBytes, contentType);
 
         String objectName = IMAGE_OBJECT_PREFIX + UUID.randomUUID();
-        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(bucketName, objectName))
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(requireBucket(), objectName))
                 .setContentType(mimeType)
                 .build();
         storage.create(blobInfo, imageBytes);
@@ -67,11 +68,11 @@ public class GcsStorageService {
 
     public void deleteImage(String objectName) {
         // GCS returns false when the object is already absent; that is an idempotent no-op
-        storage.delete(BlobId.of(bucketName, requireObjectName(objectName)));
+        storage.delete(BlobId.of(requireBucket(), requireObjectName(objectName)));
     }
 
     public URL createSignedReadUrl(String objectName) {
-        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(bucketName, requireObjectName(objectName)))
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(requireBucket(), requireObjectName(objectName)))
                 .build();
         return storage.signUrl(
                 blobInfo,
@@ -79,6 +80,13 @@ public class GcsStorageService {
                 TimeUnit.MINUTES,
                 Storage.SignUrlOption.withV4Signature()
         );
+    }
+
+    String requireBucket() {
+        if (bucketName.isEmpty()) {
+            throw new StorageException(503, "Configure mayday.storage.gcs.bucket to use image storage");
+        }
+        return bucketName;
     }
 
     private String validateImage(byte[] imageBytes, String contentType) {
