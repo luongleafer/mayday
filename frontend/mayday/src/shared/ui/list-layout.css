@@ -39,4 +39,3 @@
 .app-main .uas7-history-metrics strong { margin: 0; font-size: 28px; line-height: 1.3; }
 .app-main .uas7-table-wrap table :is(th, td):last-child { text-align: center; padding: 10px 12px; }
 .app-main .uas7-table-wrap table td:last-child .button { min-height: 34px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
-
