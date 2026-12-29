@@ -43,7 +43,7 @@ export function PaginationNumbers({
   disabled = false,
   onPageChange,
 }) {
-  const [jumpOpen, setJumpOpen] = useState(false)
+  const [jumpSlot, setJumpSlot] = useState(null)
   const [jumpValue, setJumpValue] = useState('')
   const total = Math.max(1, Number(totalPages) || 1)
   const safeCurrent = Math.min(Math.max(1, Number(currentPage) || 1), total)
@@ -54,15 +54,15 @@ export function PaginationNumbers({
     if (nextPage && nextPage !== safeCurrent) onPageChange(nextPage)
   }
 
-  function openJump() {
+  function openJump(slot) {
     if (disabled) return
     setJumpValue('')
-    setJumpOpen(true)
+    setJumpSlot(slot)
   }
 
   function closeJump(submit = false) {
     if (submit) goTo(jumpValue)
-    setJumpOpen(false)
+    setJumpSlot(null)
     setJumpValue('')
   }
 
@@ -95,7 +95,7 @@ export function PaginationNumbers({
       </button>
       {getPageItems(safeCurrent, total).map((item) => {
         if (typeof item !== 'number') {
-          if (jumpOpen) {
+          if (jumpSlot === item) {
             return (
               <NumberInput
                 key={item}
@@ -109,7 +109,10 @@ export function PaginationNumbers({
                 value={jumpValue}
                 onChange={(event) => setJumpValue(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') closeJump(true)
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    closeJump(true)
+                  }
                   if (event.key === 'Escape') closeJump()
                 }}
                 onBlur={() => closeJump(true)}
@@ -124,7 +127,7 @@ export function PaginationNumbers({
               aria-label="Nhập số trang muốn đến"
               title="Nhập số trang"
               disabled={disabled}
-              onClick={openJump}
+              onClick={() => openJump(item)}
             >
               …
             </button>
