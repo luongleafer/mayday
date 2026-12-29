@@ -9,5 +9,7 @@ public interface AnswerImageRepository extends JpaRepository<AnswerImage, Long> 
 
     boolean existsByMaCauTraLoiAndTepDinhKem_MaTepDinhKem(Long maCauTraLoi, Long maTepDinhKem);
 
+    long countByMaCauTraLoi(Long maCauTraLoi);
+
     List<AnswerImage> findByMaCauTraLoiOrderByCreatedAtAsc(Long maCauTraLoi);
 }

@@ -11,6 +11,7 @@ export const mediaApi = {
   remove: (id, options) => apiRequest(images + '/' + encodeURIComponent(id), { ...options, method: 'DELETE' }),
   linked: (id, options) => apiRequest(answers + '/' + encodeURIComponent(id), options),
   link: (body, options) => apiRequest(answers, { ...options, method: 'POST', body, successCodes: created }),
+  linkBatch: (body, options) => apiRequest(answers + '/batch', { ...options, method: 'POST', body, successCodes: created }),
   unlink: (id, options) => apiRequest(answers + '/' + encodeURIComponent(id), { ...options, method: 'DELETE' }),
 }
 
@@ -20,6 +21,7 @@ export function mediaError(error) {
     '1003': 'Định dạng tệp hoặc dữ liệu không hợp lệ.',
     '1004': 'Dữ liệu không hợp lệ hoặc bệnh án đã đóng.',
     '1006': 'Tệp vượt quá dung lượng cho phép.',
+    '1007': 'Không thể tải ảnh lên kho lưu trữ.',
     '1008': 'Câu trả lời đã đạt giới hạn số ảnh.',
     '1009': 'Bạn không có quyền thực hiện thao tác này.',
     '1010': 'Ảnh này đã được gắn vào câu trả lời.',

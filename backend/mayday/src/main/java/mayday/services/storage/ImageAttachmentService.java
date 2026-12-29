@@ -4,7 +4,9 @@ import com.google.cloud.storage.StorageException;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.AnswerImageContext;
+import mayday.dto.requests.LinkAnswerImagesBatchRequest;
 import mayday.dto.requests.LinkAnswerImageRequest;
+import mayday.dto.responses.AnswerImagesBatchResponse;
 import mayday.dto.responses.AnswerImageResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ImageAttachmentResponse;
@@ -16,6 +18,7 @@ import mayday.exceptions.api.ApiException;
 import mayday.repositories.AnswerContextRepository;
 import mayday.repositories.AnswerImageRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.TepDinhKemRepository;
 import mayday.utils.PersistenceUtils;
@@ -35,10 +38,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.net.URL;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +54,7 @@ public class ImageAttachmentService {
     private static final int MAX_FILE_NAME_LENGTH = 255;
     private static final int MAX_MEDIA_TYPE_LENGTH = 50;
     private static final int MAX_CATEGORY_LENGTH = 100;
+    private static final int MAX_IMAGES_PER_ANSWER = 10;
 
     private final GcsStorageService gcsStorageService;
     private final TepDinhKemRepository tepDinhKemRepository;
@@ -56,6 +62,7 @@ public class ImageAttachmentService {
     private final AnswerContextRepository answerContextRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
+    private final PhienKhamRepository phienKhamRepository;
     private final JdbcTemplate jdbcTemplate;
     private final EntityManager entityManager;
 
@@ -69,14 +76,14 @@ public class ImageAttachmentService {
             String description,
             Authentication authentication
     ) {
-        TaiKhoan owner = resolveOwner(authentication);
+        TaiKhoan owner = requirePatient(authentication);
         if (file == null || file.isEmpty()) {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
                     "A non-empty image file is required");
         }
         if (file.getSize() > GcsStorageService.MAX_IMAGE_SIZE_BYTES) {
             throw apiError(HttpStatus.PAYLOAD_TOO_LARGE, ApiResponseEnum.FILE_TOO_BIG,
-                    "Image must not exceed 5 MiB");
+                    "Image must not exceed 10 MiB");
         }
         if (questionId != null && questionId <= 0) {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
@@ -117,12 +124,12 @@ public class ImageAttachmentService {
         try {
             imageBytes = file.getBytes();
         } catch (IOException exception) {
-            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+            throw apiError(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponseEnum.EXCEPTION,
                     "Unable to read image file");
         }
         if (imageBytes.length > GcsStorageService.MAX_IMAGE_SIZE_BYTES) {
             throw apiError(HttpStatus.PAYLOAD_TOO_LARGE, ApiResponseEnum.FILE_TOO_BIG,
-                    "Image must not exceed 5 MiB");
+                    "Image must not exceed 10 MiB");
         }
 
         String objectKey;
@@ -135,6 +142,13 @@ public class ImageAttachmentService {
             LOGGER.error("GCS image upload failed", exception);
             throw apiError(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponseEnum.FILE_UPLOAD_FAILED,
                     "GCS image upload failed");
+        } catch (GcsUploadException exception) {
+            LOGGER.error("GCS image upload failed", exception);
+            throw apiError(HttpStatus.INTERNAL_SERVER_ERROR, ApiResponseEnum.FILE_UPLOAD_FAILED,
+                    "GCS image upload failed");
+        } catch (IllegalArgumentException exception) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
+                    "Image bytes are malformed or do not match the declared image type");
         }
         boolean cleanupOnRollbackRegistered = registerUploadCleanupOnRollback(objectKey);
         try {
@@ -162,7 +176,14 @@ public class ImageAttachmentService {
 
     @Transactional(readOnly = true)
     public List<ImageAttachmentResponse> getUserAttachments(Long userId, Authentication authentication) {
-        TaiKhoan owner = resolveOwner(authentication);
+        TaiKhoan owner = requirePatient(authentication);
+        if (userId == null || userId <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "user_id must be a positive number");
+        }
+        if (!taiKhoanRepository.existsByMaNguoi(userId)) {
+            throw apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "User not found");
+        }
         requireSameOwner(userId, owner.getMaNguoi());
         return tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(owner.getMaTaiKhoan())
                 .stream()
@@ -172,7 +193,8 @@ public class ImageAttachmentService {
 
     @Transactional
     public void deleteAttachment(Long attachmentId, Authentication authentication) {
-        TaiKhoan owner = resolveOwner(authentication);
+        TaiKhoan owner = requirePatient(authentication);
+        requirePositiveId(attachmentId, "attachment_id");
         TepDinhKem attachment = findOwnedAttachment(attachmentId, owner);
         Long lesionPhotoCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM public.anhchuptonthuong WHERE ma_tep_dinh_kem = ?",
@@ -208,12 +230,16 @@ public class ImageAttachmentService {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
                     "answer_id and attachment_id are required");
         }
+        if (request.answerId() <= 0 || request.attachmentId() <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "answer_id and attachment_id must be positive numbers");
+        }
         if (request.optionValue() != null && request.optionValue().length() > 100) {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "option_value must not exceed 100 characters");
         }
-        TaiKhoan owner = resolveOwner(authentication);
-        AnswerImageContext answer = requireOwnedAnswer(request.answerId(), owner.getMaNguoi());
+        TaiKhoan owner = requirePatient(authentication);
+        AnswerImageContext answer = requireOwnedAnswer(request.answerId(), owner.getMaNguoi(), true);
         TepDinhKem attachment = findOwnedAttachment(request.attachmentId(), owner);
         ensureAnswerImageContextMatches(answer, attachment, owner.getMaNguoi());
 
@@ -221,6 +247,10 @@ public class ImageAttachmentService {
                 request.answerId(), request.attachmentId())) {
             throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
                     "This image is already linked to the answer");
+        }
+        if (answerImageRepository.countByMaCauTraLoi(request.answerId()) >= MAX_IMAGES_PER_ANSWER) {
+            throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.IMAGES_NUMBER_EXCEEDED,
+                    "Answer image limit exceeded");
         }
 
         AnswerImage mapping = new AnswerImage();
@@ -237,42 +267,123 @@ public class ImageAttachmentService {
             }
             throw exception;
         }
-        return new AnswerImageResponse(
-                String.valueOf(saved.getId()),
-                String.valueOf(saved.getMaCauTraLoi()),
-                String.valueOf(attachment.getMaTepDinhKem()),
-                saved.getOptionValue(),
-                toAttachmentResponse(attachment),
-                format(saved.getCreatedAt())
-        );
+        return toAnswerImageResponse(saved, attachment);
+    }
+
+    @Transactional
+    public AnswerImagesBatchResponse linkAnswerImagesBatch(
+            LinkAnswerImagesBatchRequest request,
+            Authentication authentication
+    ) {
+        if (request == null || request.answerId() == null || request.attachments() == null
+                || request.attachments().isEmpty()) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
+                    "answer_id and a non-empty attachments array are required");
+        }
+        if (request.answerId() <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "answer_id must be a positive number");
+        }
+        if (request.attachments().size() > MAX_IMAGES_PER_ANSWER) {
+            throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.IMAGES_NUMBER_EXCEEDED,
+                    "Answer image limit exceeded");
+        }
+        TaiKhoan owner = requirePatient(authentication);
+        AnswerImageContext answer = requireOwnedAnswer(request.answerId(), owner.getMaNguoi(), true);
+
+        List<Long> attachmentIds = new ArrayList<>(request.attachments().size());
+        Set<Long> uniqueAttachmentIds = new HashSet<>();
+        for (LinkAnswerImagesBatchRequest.AttachmentReference reference : request.attachments()) {
+            if (reference == null || reference.attachmentId() == null) {
+                throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
+                        "Every attachment must include attachment_id");
+            }
+            Long attachmentId = reference.attachmentId();
+            if (attachmentId <= 0) {
+                throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                        "attachment_id must be a positive number");
+            }
+            if (!uniqueAttachmentIds.add(attachmentId)) {
+                throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
+                        "This image is already linked to the answer");
+            }
+            attachmentIds.add(attachmentId);
+        }
+
+        List<TepDinhKem> attachments = new ArrayList<>(attachmentIds.size());
+        for (Long attachmentId : attachmentIds) {
+            TepDinhKem attachment = findOwnedAttachment(attachmentId, owner);
+            ensureAnswerImageContextMatches(answer, attachment, owner.getMaNguoi());
+            if (answerImageRepository.existsByMaCauTraLoiAndTepDinhKem_MaTepDinhKem(
+                    request.answerId(), attachmentId)) {
+                throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
+                        "This image is already linked to the answer");
+            }
+            attachments.add(attachment);
+        }
+        if (answerImageRepository.countByMaCauTraLoi(request.answerId()) + attachments.size()
+                > MAX_IMAGES_PER_ANSWER) {
+            throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.IMAGES_NUMBER_EXCEEDED,
+                    "Answer image limit exceeded");
+        }
+
+        List<AnswerImage> mappings = attachments.stream().map(attachment -> {
+            AnswerImage mapping = new AnswerImage();
+            mapping.setMaCauTraLoi(request.answerId());
+            mapping.setTepDinhKem(attachment);
+            return mapping;
+        }).toList();
+        List<AnswerImage> savedMappings;
+        try {
+            savedMappings = answerImageRepository.saveAllAndFlush(mappings);
+        } catch (DataIntegrityViolationException exception) {
+            if (PersistenceUtils.isUniqueConstraintViolation(exception)) {
+                throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
+                        "This image is already linked to the answer");
+            }
+            throw exception;
+        }
+        List<AnswerImagesBatchResponse.DataItem> responses = savedMappings.stream()
+                .map(mapping -> new AnswerImagesBatchResponse.DataItem(
+                        String.valueOf(mapping.getId()),
+                        String.valueOf(mapping.getMaCauTraLoi()),
+                        String.valueOf(mapping.getTepDinhKem().getMaTepDinhKem())))
+                .toList();
+        return new AnswerImagesBatchResponse(String.valueOf(responses.size()), responses);
     }
 
     @Transactional(readOnly = true)
     public List<AnswerImageResponse> getAnswerImages(Long answerId, Authentication authentication) {
-        TaiKhoan owner = resolveOwner(authentication);
-        requireOwnedAnswer(answerId, owner.getMaNguoi());
+        TaiKhoan caller = resolveOwner(authentication);
+        AnswerImageContext answer = requireAnswer(answerId);
+        if (hasRole(authentication, "patient")) {
+            requireOwnedAnswer(answer, caller.getMaNguoi());
+        } else if (hasRole(authentication, "doctor")) {
+            requireDoctorAssignedToAnswer(answer, caller.getMaNguoi());
+        } else {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Only the patient or assigned doctor may read answer images");
+        }
         return answerImageRepository.findByMaCauTraLoiOrderByCreatedAtAsc(answerId)
                 .stream()
                 .map(mapping -> {
-                    requireAttachmentOwner(mapping.getTepDinhKem(), owner);
-                    return new AnswerImageResponse(
-                            String.valueOf(mapping.getId()),
-                            String.valueOf(mapping.getMaCauTraLoi()),
-                            String.valueOf(mapping.getTepDinhKem().getMaTepDinhKem()),
-                            mapping.getOptionValue(),
-                            toAttachmentResponse(mapping.getTepDinhKem()),
-                            format(mapping.getCreatedAt())
-                    );
+                    if (hasRole(authentication, "patient")) {
+                        requireAttachmentOwner(mapping.getTepDinhKem(), caller);
+                    } else {
+                        requireAttachmentPersonOwner(mapping.getTepDinhKem(), answer.ownerId());
+                    }
+                    return toAnswerImageResponse(mapping, mapping.getTepDinhKem());
                 })
                 .toList();
     }
 
     @Transactional
     public void unlinkAnswerImage(Long answerImageId, Authentication authentication) {
-        TaiKhoan owner = resolveOwner(authentication);
+        TaiKhoan owner = requirePatient(authentication);
+        requirePositiveId(answerImageId, "id");
         AnswerImage mapping = answerImageRepository.findById(answerImageId)
-                .orElseThrow(() -> attachmentNotFound());
-        requireOwnedAnswer(mapping.getMaCauTraLoi(), owner.getMaNguoi());
+                .orElseThrow(this::attachmentNotFound);
+        requireOwnedAnswer(mapping.getMaCauTraLoi(), owner.getMaNguoi(), false);
         requireAttachmentOwner(mapping.getTepDinhKem(), owner);
         answerImageRepository.delete(mapping);
     }
@@ -288,8 +399,8 @@ public class ImageAttachmentService {
             throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Cannot identify user");
         }
         return taiKhoanRepository.findByNguoi_MaNguoi(userId)
-                .orElseThrow(() -> apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
-                        "Cannot identify the authenticated account"));
+                .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND,
+                        "Authenticated user not found"));
     }
 
     private void requireSameOwner(Long requestedUserId, Long ownerId) {
@@ -297,6 +408,20 @@ public class ImageAttachmentService {
             throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
                     "Cannot access another user's attachments");
         }
+    }
+
+    private TaiKhoan requirePatient(Authentication authentication) {
+        TaiKhoan owner = resolveOwner(authentication);
+        if (!hasRole(authentication, "patient")) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Only patients may manage their image attachments");
+        }
+        return owner;
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
     }
 
     private HoSoBenhAn requireOwnedOpenMedicalRecord(Long medicalRecordId, Long ownerId) {
@@ -308,41 +433,101 @@ public class ImageAttachmentService {
                     "Cannot link an attachment to another user's medical record");
         }
         if ("completed".equalsIgnoreCase(record.getTrangThai())) {
-            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.ACTION_DONE,
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "Completed medical records cannot be linked");
         }
         return record;
     }
 
-    private AnswerImageContext requireOwnedAnswer(Long answerId, Long ownerId) {
-        AnswerImageContext answer = answerContextRepository.findAnswerContext(answerId)
-                .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Answer not found"));
+    private AnswerImageContext requireOwnedAnswer(Long answerId, Long ownerId, boolean lockAnswer) {
+        AnswerImageContext answer = lockAnswer
+                ? answerContextRepository.findAnswerContextForUpdate(answerId).orElseThrow(this::answerNotFound)
+                : requireAnswer(answerId);
+        requireOwnedAnswer(answer, ownerId);
+        return answer;
+    }
+
+    private AnswerImageContext requireAnswer(Long answerId) {
+        if (answerId == null || answerId <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "answer_id must be a positive number");
+        }
+        return answerContextRepository.findAnswerContext(answerId).orElseThrow(this::answerNotFound);
+    }
+
+    private void requireOwnedAnswer(AnswerImageContext answer, Long ownerId) {
         if (answer.ownerId() == null || !ownerId.equals(answer.ownerId())) {
             throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
                     "Cannot access another user's answer");
         }
+        validateAnswerMedicalRecord(answer);
+    }
+
+    private void requireDoctorAssignedToAnswer(AnswerImageContext answer, Long doctorId) {
+        validateAnswerMedicalRecord(answer);
+        boolean assigned = false;
+        if (answer.sessionId() != null && answer.medicalRecordId() != null) {
+            assigned = phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(
+                    answer.sessionId(), answer.medicalRecordId(), doctorId);
+        } else if (answer.sessionId() != null) {
+            assigned = phienKhamRepository.existsByMaPhienKhamAndMaBacSi(answer.sessionId(), doctorId);
+        }
+        if (!assigned) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Doctor is not assigned to this answer's patient session");
+        }
+    }
+
+    private void validateAnswerMedicalRecord(AnswerImageContext answer) {
+        if (answer.ownerId() == null) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Answer has no patient owner");
+        }
         if (answer.medicalRecordId() != null) {
             HoSoBenhAn record = hoSoBenhAnRepository.findById(answer.medicalRecordId())
-                    .orElseThrow(() -> apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
-                            "Answer is linked to a missing medical record"));
+                    .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND,
+                            "Medical record not found"));
             if (record.getMaBenhNhan() == null || !answer.ownerId().equals(record.getMaBenhNhan())) {
                 throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                         "Answer is linked to an inconsistent medical record");
             }
         }
-        return answer;
     }
 
     private TepDinhKem findOwnedAttachment(Long attachmentId, TaiKhoan owner) {
+        requirePositiveId(attachmentId, "attachment_id");
         return tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(
                         attachmentId, owner.getMaTaiKhoan())
-                .orElseThrow(this::attachmentNotFound);
+                .orElseThrow(() -> {
+                    if (tepDinhKemRepository.existsById(attachmentId)) {
+                        return apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                                "Cannot access another user's attachment");
+                    }
+                    return attachmentNotFound();
+                });
     }
 
     private void requireAttachmentOwner(TepDinhKem attachment, TaiKhoan owner) {
         if (attachment.getTaiKhoan() == null || attachment.getTaiKhoan().getMaTaiKhoan() == null
                 || !owner.getMaTaiKhoan().equals(attachment.getTaiKhoan().getMaTaiKhoan())) {
-            throw attachmentNotFound();
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Cannot access another user's attachment");
+        }
+    }
+
+    private void requireAttachmentPersonOwner(TepDinhKem attachment, Long ownerPersonId) {
+        if (ownerPersonId == null || attachment.getTaiKhoan() == null
+                || attachment.getTaiKhoan().getMaNguoi() == null
+                || !ownerPersonId.equals(attachment.getTaiKhoan().getMaNguoi())) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Answer image attachment does not belong to the patient");
+        }
+    }
+
+    private void requirePositiveId(Long id, String parameterName) {
+        if (id == null || id <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    parameterName + " must be a positive number");
         }
     }
 
@@ -370,7 +555,7 @@ public class ImageAttachmentService {
     }
 
     private ImageAttachmentResponse toAttachmentResponse(TepDinhKem attachment) {
-        URL signedUrl = gcsStorageService.createSignedReadUrl(attachment.getDuongDanLuuTru());
+        SignedReadUrl signedUrl = gcsStorageService.createSignedReadUrl(attachment.getDuongDanLuuTru());
         Long medicalRecordId = attachment.getMaHoSo();
         if (medicalRecordId == null && attachment.getHoSoBenhAn() != null) {
             medicalRecordId = attachment.getHoSoBenhAn().getMaHoSo();
@@ -383,12 +568,24 @@ public class ImageAttachmentService {
                 stringValue(attachment.getMaCauHoi()),
                 attachment.getTenTepGoc(),
                 attachment.getDinhDangTep(),
-                signedUrl.toString(),
+                signedUrl.url().toString(),
                 attachment.getLoaiPhuongTien(),
                 attachment.getPhanLoaiMucDich(),
                 attachment.getMoTaTep(),
                 stringValue(attachment.getDungLuongByte()),
-                format(attachment.getThoiDiemTao())
+                format(attachment.getThoiDiemTao()),
+                signedUrl.expiresAt()
+        );
+    }
+
+    private AnswerImageResponse toAnswerImageResponse(AnswerImage mapping, TepDinhKem attachment) {
+        return new AnswerImageResponse(
+                String.valueOf(mapping.getId()),
+                String.valueOf(mapping.getMaCauTraLoi()),
+                String.valueOf(attachment.getMaTepDinhKem()),
+                mapping.getOptionValue(),
+                toAttachmentResponse(attachment),
+                format(mapping.getCreatedAt())
         );
     }
 
@@ -521,7 +718,17 @@ public class ImageAttachmentService {
         return apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Image attachment not found");
     }
 
+    private ApiException answerNotFound() {
+        return apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Answer not found");
+    }
+
     private ApiException apiError(HttpStatus status, ApiResponseEnum code, String message) {
-        return new ApiException(status, code, message);
+        // Slide 8 fixes response messages; keep its message text independent from internal details.
+        String responseMessage = switch (code) {
+            case NOT_FOUND -> "Post is not existed.";
+            case ACTION_DONE -> "Action has been done previously.";
+            default -> code.getMessage();
+        };
+        return new ApiException(status, code, responseMessage);
     }
 }

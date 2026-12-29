@@ -1535,7 +1535,7 @@ public class TestAdapterController {
         );
         if (createdTemplates != null && createdTemplates > 0) {
             executeAsDoctorVoid(ignored ->
-                    jdbcTemplate.update("UPDATE maubieu SET ma_nguoi_tao = NULL WHERE ma_nguoi_tao = ?", personId)
+                                        jdbcTemplate.update("UPDATE maubieu SET ma_nguoi_tao = NULL WHERE ma_nguoi_tao = ?", personId)
             );
         }
         jdbcTemplate.update("UPDATE vaitroquyenhan SET ma_nguoi_gan = NULL WHERE ma_nguoi_gan = ?", personId);
