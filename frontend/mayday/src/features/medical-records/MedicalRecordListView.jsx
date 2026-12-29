@@ -3,6 +3,7 @@ import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
 import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { paginationBounds } from '../patients/model/patients.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { StatusBadge } from './components/StatusBadge.jsx'
 import { MedicalRecordSearch } from './components/MedicalRecordSearch.jsx'
@@ -23,7 +24,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
   const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [patientFilter, setPatientFilter] = useState(null)
   const [version, setVersion] = useState(0)
-  const [state, setState] = useState({ status: 'loading', items: [], error: null })
+  const [state, setState] = useState({ status: 'loading', items: [], totalRecords: 0, error: null })
   const [summaries, setSummaries] = useState({})
 
   useEffect(() => {
@@ -32,16 +33,21 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
 
     api.listAll(
       { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: pageSize },
-      { accessToken: session.accessToken, signal: controller.signal },
+      { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
     )
-      .then((data) => {
+      .then((envelope) => {
         if (!active) return
-        const items = Array.isArray(data) ? data : []
-        setState({ status: 'success', items, error: null })
+        const raw = envelope?.data ?? envelope
+        const items = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
+        const parsedTotal = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
+        const totalRecords = Number.isFinite(parsedTotal) && parsedTotal > 0
+          ? parsedTotal
+          : (page - 1) * pageSize + items.length
+        setState({ status: 'success', items, totalRecords, error: null })
 
-        // Enrich patient_name and created_at via medrec06 when missing from list items
+        // Enrich patient_name, assigned_doctor_name, and created_at via medrec06 when missing from list items
         const missingNameIds = items
-          .filter((item) => !item.patient_name && item.medical_record_id)
+          .filter((item) => (!item.patient_name || (!item.assigned_doctor_name && item.assigned_doctor_id)) && item.medical_record_id)
           .map((item) => item.medical_record_id)
 
         if (missingNameIds.length > 0) {
@@ -70,7 +76,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
           onExpired?.(session.accessToken)
           return
         }
-        setState({ status: 'error', items: [], error })
+        setState({ status: 'error', items: [], totalRecords: 0, error })
       })
 
     return () => {
@@ -80,8 +86,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
   }, [statusFilter, patientFilter, page, pageSize, version, session.accessToken, onExpired, api])
 
   const activeFilterMeta = statusFilter ? getStatusMeta(statusFilter) : null
-  const canNextPage = state.items.length >= pageSize
-  const estimatedTotalPages = canNextPage ? page + 1 : page
+  const bounds = paginationBounds(page, pageSize, state.totalRecords, state.items.length)
 
   return (
     <div className="mr-page page-motion">
@@ -199,8 +204,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                     <th>BỆNH NHÂN</th>
                     <th>TRẠNG THÁI</th>
                     <th>BÁC SĨ PHỤ TRÁCH</th>
-                    <th>NGÀY TẠO</th>
-                    <th>NGƯỜI TẠO</th>
+                    <th>NGÀY TIẾP NHẬN</th>
                     <th className="mr-table-actions-col">Thao tác</th>
                   </tr>
                 </thead>
@@ -212,6 +216,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                       || summary?.patient_name
                       || (record.patient_id ? `Bệnh nhân #${record.patient_id}` : '—')
                     const doctorText = record.assigned_doctor_name
+                      || summary?.assigned_doctor_name
                       || (record.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : 'Chưa có bác sĩ phụ trách')
                     const createdDate = formatDateOnly(record.created_at || summary?.created_at)
                     const isCompleted = String(record.status).toLowerCase() === 'completed'
@@ -227,7 +232,6 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                         <td><StatusBadge status={record.status} /></td>
                         <td className={record.assigned_doctor_id ? '' : 'mr-muted'}>{doctorText}</td>
                         <td>{createdDate === '—' ? 'Chưa ghi nhận' : createdDate}</td>
-                        <td>{record.created_by_name || summary?.created_by_name || (record.created_by ? `Người dùng #${record.created_by}` : 'Chưa ghi nhận')}</td>
                         <td className="mr-row-icons">
                           <ActionsMenu label={code} actions={[
                             { label: isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời', onSelect: () => { navigate(`/medical-records/${record.medical_record_id}/answers`) } },
@@ -240,8 +244,6 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                 </tbody>
               </table>
             </div>
-          </section>
-
           <footer className="mr-list-footer">
             <PageSizeSelect
               label="Số bệnh án mỗi trang"
@@ -252,11 +254,8 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                 setPageSize(nextSize)
               }}
             />
-            <span className="mr-muted">
-              {state.items.length
-                ? `Hiển thị ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + state.items.length} bệnh án`
-                : '0 bệnh án'}
-              {statusFilter ? ` • Trạng thái: ${activeFilterMeta?.listLabel}` : ''}
+            <span className="mr-pagination-summary">
+              Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} bệnh án
             </span>
             <div className="patients-pagination-controls">
               <button
@@ -273,7 +272,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
               <div className="patients-page-numbers">
                 <PaginationNumbers
                   currentPage={page}
-                  totalPages={estimatedTotalPages}
+                  totalPages={bounds.totalPages}
                   buttonClass="patients-page-num"
                   onPageChange={(nextPage) => {
                     setState((current) => ({ ...current, status: 'loading', error: null }))
@@ -284,16 +283,17 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
               <button
                 className="button button-secondary patients-page-btn"
                 type="button"
-                disabled={!canNextPage}
+                disabled={page >= bounds.totalPages}
                 onClick={() => {
                   setState((current) => ({ ...current, status: 'loading', error: null }))
-                  setPage((p) => p + 1)
+                  setPage((p) => Math.min(bounds.totalPages, p + 1))
                 }}
               >
                 Trang sau
               </button>
             </div>
           </footer>
+          </section>
         </>
       )}
     </div>
