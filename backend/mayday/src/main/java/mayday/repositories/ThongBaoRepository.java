@@ -21,4 +21,15 @@ public interface ThongBaoRepository extends JpaRepository<ThongBao, Long> {
             @Param("maUngDung") String maUngDung,
             Pageable pageable
     );
+    @Query("""
+            select count(t) from ThongBao t
+            where t.maTaiKhoan = :maTaiKhoan
+              and t.thoiDiemXoa is null
+              and t.thoiDiemDoc is null
+              and (t.maUngDung is null or t.maUngDung = :maUngDung)
+            """)
+    long countUnreadNotifications(
+            @Param("maTaiKhoan") Long maTaiKhoan,
+            @Param("maUngDung") String maUngDung
+    );
 }

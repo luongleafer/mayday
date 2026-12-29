@@ -4,12 +4,14 @@ import lombok.RequiredArgsConstructor;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.NotificationItemResponse;
+import mayday.dto.responses.NotificationListResponse;
 import mayday.entities.thongbao.ThongBao;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.ThongBaoRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,12 +31,13 @@ public class NotificationService {
     private final ThongBaoRepository thongBaoRepository;
     private final JdbcTemplate jdbcTemplate;
     private final EntityManager entityManager;
+    private final FcmPushService fcmPushService;
 
     @Value("${mayday.notifications.app-code:DRMAYDAY_WEB}")
     private String appCode;
 
     @Transactional(readOnly = true)
-    public ApiResponse<List<NotificationItemResponse>> getNotifications(
+    public NotificationListResponse getNotifications(
             Long maNguoi,
             int page,
             int limit) {
@@ -53,12 +56,20 @@ public class NotificationService {
                         "Không tìm thấy tài khoản đang hoạt động."
                 ));
 
-        List<NotificationItemResponse> data = thongBaoRepository
-                .findVisibleNotifications(maTaiKhoan, appCode, PageRequest.of(page - 1, limit))
+        Page<ThongBao> notificationPage = thongBaoRepository
+                .findVisibleNotifications(maTaiKhoan, appCode, PageRequest.of(page - 1, limit));
+
+        List<NotificationItemResponse> data = notificationPage
                 .map(this::toResponse)
                 .getContent();
 
-        return ApiResponse.ok(data);
+        long unreadCount = thongBaoRepository.countUnreadNotifications(maTaiKhoan, appCode);
+
+        return NotificationListResponse.ok(
+                data,
+                notificationPage.getTotalElements(),
+                unreadCount
+        );
     }
 
     @Transactional
@@ -150,6 +161,48 @@ public class NotificationService {
         }
 
         return ApiResponse.ok(Map.of());
+    }
+
+    @Transactional
+    public ApiResponse<NotificationItemResponse> sendTestNotification(
+            Long maNguoi,
+            String customTitle,
+            String customBody) {
+        Long maTaiKhoan = taiKhoanRepository.findActiveAccountIdByPersonId(maNguoi)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED,
+                        "Không tìm thấy tài khoản đang hoạt động."
+                ));
+        String title = (customTitle != null && !customTitle.isBlank())
+                ? customTitle.trim()
+                : "Thông báo test cho Mayday";
+        String body = (customBody != null && !customBody.isBlank())
+                ? customBody.trim()
+                : "Kết nối tới FCM thành công";
+
+        // 1. Lưu vào bảng thongbao để đồng bộ hộp thư trong ứng dụng
+        ThongBao thongBao = new ThongBao();
+        thongBao.setMaTaiKhoan(maTaiKhoan);
+        thongBao.setMaLoaiThongBao("HE_THONG");
+        thongBao.setMaUngDung(appCode);
+        thongBao.setTieuDe(title);
+        thongBao.setNoiDung(body);
+        ThongBao saved = thongBaoRepository.save(thongBao);
+
+        // 2. Gửi Push thật tới các thiết bị còn hiệu lực của tài khoản này
+        fcmPushService.sendToAccount(
+                maTaiKhoan,
+                title,
+                body,
+                Map.of(
+                        "ma_thong_bao", String.valueOf(saved.getMaThongBao()),
+                        "ma_loai_thong_bao", "HE_THONG",
+                        "url", "/notifications"
+                )
+        );
+
+        return ApiResponse.ok(toResponse(saved));
     }
 
     private NotificationItemResponse toResponse(ThongBao notification) {

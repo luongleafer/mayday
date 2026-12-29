@@ -26,7 +26,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   const [notifRefreshTick, setNotifRefreshTick] = useState(0)
   const notifWrapRef = useRef(null)
   const canViewNotif = canAccess(session, 'notifications:view')
-  const unreadCount = notifications.filter((n) => !isNotificationRead(n)).length
+  const [unreadCount, setUnreadCount] = useState(0)
 
   function toggleSidebar() {
     const next = !sidebarCollapsed
@@ -39,8 +39,11 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
       const updatedItem = event?.detail?.item
       if (updatedItem?.id !== undefined) {
         setNotifications((prev) =>
-          prev.map((n) => (String(n.id) === String(updatedItem.id) ? updatedItem : n)),
+            prev.map((n) => (String(n.id) === String(updatedItem.id) ? updatedItem : n)),
         )
+      }
+      if (typeof event?.detail?.unreadCount === 'number') {
+        setUnreadCount(event.detail.unreadCount)
       }
       setNotifRefreshTick((t) => t + 1)
     }
@@ -71,13 +74,13 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
     const controller = new AbortController()
     let active = true
     notificationsApi
-      .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
-      .then((data) => {
-        if (!active) return
-        const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
-        setNotifications(list)
-      })
-      .catch(() => {})
+        .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
+        .then(({ items, unreadCount: serverUnread }) => {
+          if (!active) return
+          setNotifications(items)
+          setUnreadCount(serverUnread)
+        })
+        .catch(() => {})
     return () => {
       active = false
       controller.abort()
@@ -92,26 +95,21 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   function handleCloseSelectedNotif() {
     const current = selectedNotif
     setSelectedNotif(null)
-    if (!current || isNotificationRead(current)) return
+    if (!current || isNotificationRead(current) || !session?.accessToken) return
 
-    const nextItem = { ...current, is_read: 1, read_at: new Date().toISOString() }
-    setNotifications((prev) =>
-      prev.map((n) => (String(n.id) === String(current.id) ? nextItem : n)),
-    )
-    window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
-
-    if (session?.accessToken) {
-      notificationsApi
+    notificationsApi
         .markAsRead(current.id, { accessToken: session.accessToken })
-        .then((updated) => {
-          const resolved = updated?.id ? updated : nextItem
+        .then((resolved) => {
+          if (!resolved?.id) return
           setNotifications((prev) =>
-            prev.map((n) => (String(n.id) === String(current.id) ? resolved : n)),
+              prev.map((n) => (String(n.id) === String(current.id) ? resolved : n)),
           )
+          setUnreadCount((c) => Math.max(0, c - 1))
           window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: resolved } }))
         })
-        .catch(() => {})
-    }
+        .catch(() => {
+          // Thất bại -> giữ nguyên trạng thái cũ
+        })
   }
   return (
     <div className="app-shell resource-shell">
