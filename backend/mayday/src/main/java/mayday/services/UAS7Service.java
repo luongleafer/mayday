@@ -9,7 +9,8 @@ import mayday.dto.UAS7EligibilityData;
 import mayday.dto.UAS7ScoreItemDto;
 import mayday.entities.ChuKyTheoDoiUAS7;
 import mayday.entities.NhatKyUASHangNgay;
-import mayday.entities.hosobenhan.HoSoBenhAn;
+import mayday.exceptions.api.InvalidParameterValueException;
+import mayday.exceptions.api.MissingParameterException;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.ChuKyTheoDoiUAS7Repository;
@@ -36,21 +37,11 @@ public class UAS7Service {
     // UAS701: Kiểm tra điều kiện chấm điểm
     @Transactional(readOnly = true)
     public ApiResponse<UAS7EligibilityData> checkUas7Eligibility(Long maBenhNhan) {
-        Optional<HoSoBenhAn> hoSoActive = hoSoBenhAnRepository.findActiveByMaBenhNhan(maBenhNhan);
-
-        if (hoSoActive.isPresent()) {
-            UAS7EligibilityData data = UAS7EligibilityData.builder()
-                    .eligible("true")
-                    .medicalRecordId(String.valueOf(hoSoActive.get().getMaHoSo()))
-                    .build();
-            return ApiResponse.ok(data);
-        }
-
-        UAS7EligibilityData data = UAS7EligibilityData.builder()
-                .eligible("false")
-                .medicalRecordId(null)
-                .build();
-        return ApiResponse.ok(data);
+        Optional<Long> recordId = hoSoBenhAnRepository.findLatestEligibleUas7Record(maBenhNhan);
+        return ApiResponse.ok(UAS7EligibilityData.builder()
+                .eligible(Boolean.toString(recordId.isPresent()))
+                .medicalRecordId(recordId.map(String::valueOf).orElse(null))
+                .build());
     }
 
     // UAS702: Khởi tạo điểm UAS7 hằng ngày
@@ -100,16 +91,21 @@ public class UAS7Service {
             return ApiResponseEnum.INVALID_PARAMETER_VALUE.withData(null);
         }
 
-        // 5. Parse medical_record_id
-        Long maHoSoMan = null;
-        if (request.getMedicalRecordId() != null && !request.getMedicalRecordId().isBlank()) {
-            try {
-                maHoSoMan = Long.parseLong(request.getMedicalRecordId());
-            } catch (NumberFormatException e) {
-                return ApiResponseEnum.NOT_FOUND.withData(null);
-            }
+        if (request.getMedicalRecordId() == null || request.getMedicalRecordId().isBlank()) {
+            throw new MissingParameterException("medical_record_id is required");
         }
-
+        long maHoSoMan;
+        try {
+            maHoSoMan = Long.parseLong(request.getMedicalRecordId());
+        } catch (NumberFormatException e) {
+            throw new InvalidParameterValueException("medical_record_id must be a positive integer");
+        }
+        if (maHoSoMan <= 0) {
+            throw new InvalidParameterValueException("medical_record_id must be a positive integer");
+        }
+        hoSoBenhAnRepository.lockEligibleUas7Record(maBenhNhan, maHoSoMan)
+                .orElseThrow(() -> new InvalidParameterValueException(
+                        "UAS7 requires an in-progress chronic medical record belonging to the patient"));
 
         Optional<ChuKyTheoDoiUAS7> matchingCycle = chuKyTheoDoiUAS7Repository
                 .findFirstByMaBenhNhanAndNgayBatDauLessThanEqualAndNgayKetThucGreaterThanEqualOrderByNgayBatDauDesc(
@@ -141,7 +137,7 @@ public class UAS7Service {
 
         UAS7ScoreItemDto item = UAS7ScoreItemDto.builder()
                 .patientId(String.valueOf(maBenhNhan))
-                .medicalRecordId(maHoSoMan != null ? String.valueOf(maHoSoMan) : null)
+                .medicalRecordId(String.valueOf(maHoSoMan))
                 .scoreDate(scoreDate.toString())
                 .iss7(String.valueOf(iss7))
                 .hss7(String.valueOf(hss7))
@@ -230,8 +226,7 @@ public class UAS7Service {
             return ApiResponseEnum.NOT_FOUND.withData(null);
         }
 
-        Optional<HoSoBenhAn> hoSoActive = hoSoBenhAnRepository.findActiveByMaBenhNhan(maBenhNhan);
-        if (hoSoActive.isEmpty()) {
+        if (hoSoBenhAnRepository.findLatestEligibleUas7Record(maBenhNhan).isEmpty()) {
             return ApiResponseEnum.NOT_FOUND.withData(null);
         }
 

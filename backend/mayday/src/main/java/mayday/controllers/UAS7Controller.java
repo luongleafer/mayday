@@ -25,6 +25,7 @@ public class UAS7Controller {
 
     //uas701
     @GetMapping("/eligibility")
+    @PreAuthorize("hasRole('patient')")
     public ResponseEntity<ApiResponse<UAS7EligibilityData>> getEligibility(Authentication authentication) {
         Long maBenhNhan = Long.parseLong(authentication.getName());
         return ResponseEntity.ok(uas7Service.checkUas7Eligibility(maBenhNhan));
@@ -32,6 +33,7 @@ public class UAS7Controller {
 
     // uas702
     @PostMapping
+    @PreAuthorize("hasRole('patient')")
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> createScore(
             @RequestBody UAS7CreateRequestDto request,
             Authentication authentication) {
