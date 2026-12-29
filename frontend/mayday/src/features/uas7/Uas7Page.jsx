@@ -251,7 +251,7 @@ function CycleDailyStats({ cycle, session, onExpired, api }) {
   </div>
 }
 
-function PatientCyclesList({ session, onExpired, api }) {
+function PatientCyclesList({ session, onExpired, api, canCreateCycle }) {
   const [version, setVersion] = useState(0)
   const [page, setPage] = useState(1)
   const [expandedId, setExpandedId] = useState(null)
@@ -269,14 +269,14 @@ function PatientCyclesList({ session, onExpired, api }) {
       </div>
       <div className="uas7-cycles-actions">
         <button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Tải lại</button>
-        <RouteLink className="button button-primary" to="/uas7/cycles/new">Thêm đợt mới</RouteLink>
+        {canCreateCycle && <RouteLink className="button button-primary" to="/uas7/cycles/new">Thêm đợt mới</RouteLink>}
       </div>
     </div>
     {request.status === 'loading' ? <p className="uas7-muted">Đang tải danh sách đợt chấm điểm…</p>
       : request.status === 'error' ? <div className="uas7-error" role="alert">{uas7Error(request.error)}</div>
       : cycles.length === 0 ? <div className="uas7-cycles-empty">
-          <p>Bạn chưa có đợt chấm điểm UAS7 nào. Hãy tạo đợt mới (7 ngày liên tiếp) để bắt đầu theo dõi.</p>
-          <RouteLink className="button button-secondary" to="/uas7/cycles/new">Thêm đợt chấm điểm mới</RouteLink>
+          <p>Bạn chưa có đợt chấm điểm UAS7 nào.</p>
+          {canCreateCycle && <RouteLink className="button button-secondary" to="/uas7/cycles/new">Thêm đợt chấm điểm mới</RouteLink>}
         </div>
       : <><div className="uas7-cycle-list">
           {pagedCycles.map(cycle => {
@@ -383,15 +383,39 @@ function CreateCycleForm({ session, onExpired, api }) {
 function PatientJournal({ session, onExpired, page, api }) {
   const [version, setVersion] = useState(0)
   const request = useFacilityRequest(api.eligibility, { version, accessToken: session.accessToken, onExpired })
-  if (request.status === 'loading') return <LoadingState message="Đang kiểm tra điều kiện chấm điểm…" />
-  if (request.status === 'error') return <ErrorState error={request.error} onRetry={() => setVersion(v => v + 1)} />
+  const isHome = page === 'home'
   const eligible = request.data?.eligible === 'true' || request.data?.eligible === true
-  if (!eligible) return <Card pad="large" className="uas7-state"><Icon name="lock" /><h2>Chưa thể ghi nhật ký</h2><p>Bạn cần có hồ sơ bệnh án đang hoạt động để chấm điểm. Vui lòng liên hệ cơ sở khám để được hỗ trợ.</p><button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Kiểm tra lại</button></Card>
-  if (page === 'create') return <DailyScoreForm key={request.data.medical_record_id} medicalRecordId={request.data.medical_record_id} session={session} onExpired={onExpired} api={api} />
-  if (page === 'create-cycle') return <CreateCycleForm session={session} onExpired={onExpired} api={api} />
+  let eligibilityNotice = null
+
+  function retryEligibility() {
+    setVersion(current => current + 1)
+  }
+
+  if (request.status === 'loading') {
+    eligibilityNotice = <LoadingState message="Đang kiểm tra điều kiện chấm điểm…" />
+  } else if (request.status === 'error') {
+    eligibilityNotice = <ErrorState error={request.error} onRetry={retryEligibility} />
+  } else if (!eligible) {
+    eligibilityNotice = (
+      <Card pad="large" className="uas7-state">
+        <Icon name="lock" />
+        <h2>Chưa thể chấm điểm mới</h2>
+        <p>Bạn cần có hồ sơ bệnh án mạn đang điều trị để chấm điểm hoặc tạo đợt mới.</p>
+        <button className="button button-secondary" type="button" onClick={retryEligibility}>Kiểm tra lại</button>
+        {!isHome && <RouteLink to="/uas7">Xem các đợt đã chấm</RouteLink>}
+      </Card>
+    )
+  }
+
+  if (!isHome) {
+    if (eligibilityNotice) return eligibilityNotice
+    if (page === 'create') return <DailyScoreForm key={request.data.medical_record_id} medicalRecordId={request.data.medical_record_id} session={session} onExpired={onExpired} api={api} />
+    return <CreateCycleForm session={session} onExpired={onExpired} api={api} />
+  }
+
   return <div className="uas7-patient-home">
-    <div className="uas7-patient-grid"><Card pad="large" className="uas7-start"><span className="uas7-ready">Đủ điều kiện chấm điểm</span><h2>Ghi lại tình trạng của bạn hôm nay</h2><p>Nhập hai điểm ngứa và sẩn phù theo hướng dẫn của bác sĩ. Điểm hằng ngày giúp bác sĩ theo dõi quá trình điều trị.</p><div className="uas7-record-ref">Hồ sơ bệnh án <b>#{request.data.medical_record_id}</b></div><RouteLink className="button button-primary" to="/uas7/new">Chấm điểm hằng ngày <span aria-hidden="true">→</span></RouteLink></Card><Card pad="large" className="uas7-help"><Icon name="department-allergy" /><h2>Hai chỉ số, một nhật ký</h2><p>ISS7 · Điểm ngứa, từ 0 đến 3.</p><p>HSS7 · Điểm sẩn phù, từ 0 đến 3.</p><small>Điểm trong ngày là tổng hai chỉ số, tối đa 6 điểm. Chọn điểm theo hướng dẫn của bác sĩ.</small></Card></div>
-    <PatientCyclesList session={session} onExpired={onExpired} api={api} />
+    {eligibilityNotice || <div className="uas7-patient-grid"><Card pad="large" className="uas7-start"><span className="uas7-ready">Đủ điều kiện chấm điểm</span><h2>Ghi lại tình trạng của bạn hôm nay</h2><p>Nhập hai điểm ngứa và sẩn phù theo hướng dẫn của bác sĩ. Điểm hằng ngày giúp bác sĩ theo dõi quá trình điều trị.</p><div className="uas7-record-ref">Hồ sơ bệnh án <b>#{request.data.medical_record_id}</b></div><RouteLink className="button button-primary" to="/uas7/new">Chấm điểm hằng ngày <span aria-hidden="true">→</span></RouteLink></Card><Card pad="large" className="uas7-help"><Icon name="department-allergy" /><h2>Hai chỉ số, một nhật ký</h2><p>ISS7 · Điểm ngứa, từ 0 đến 3.</p><p>HSS7 · Điểm sẩn phù, từ 0 đến 3.</p><small>Điểm trong ngày là tổng hai chỉ số, tối đa 6 điểm. Chọn điểm theo hướng dẫn của bác sĩ.</small></Card></div>}
+    <PatientCyclesList session={session} onExpired={onExpired} api={api} canCreateCycle={eligible} />
   </div>
 }
 
