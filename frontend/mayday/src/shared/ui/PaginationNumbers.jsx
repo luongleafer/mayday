@@ -109,7 +109,7 @@ export function PaginationNumbers({
             type="button"
             className={`${buttonClasses} ${active ? 'button-primary' : 'button-secondary'}`.trim()}
             aria-current={active ? 'page' : undefined}
-            disabled={disabled || active}
+            disabled={disabled}
             onClick={() => goTo(item)}
           >
             {item}

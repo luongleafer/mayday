@@ -36,12 +36,15 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     @Query("""
             select h.maHoSo as medicalRecordId, h.maBenhNhan as patientId, h.trangThai as status,
-                   visit.maBacSi as assignedDoctorId, h.loaiBenhAn as recordType,
-                   h.maMauBanDau as initialTemplateId, h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt
+                   visit.maBacSi as assignedDoctorId, doctor.hoTen as assignedDoctorName,
+                   h.loaiBenhAn as recordType, h.maMauBanDau as initialTemplateId,
+                   h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt
             from HoSoBenhAn h
             left join PhienKham visit on visit.maHoSo = h.maHoSo and visit.lanKhamThu = (
                 select max(p.lanKhamThu) from PhienKham p where p.maHoSo = h.maHoSo
             )
+            left join visit.bacSi staff
+            left join staff.nguoi doctor
             where (:trangThai is null or h.trangThai = :trangThai)
               and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)
             order by h.maHoSo desc limit :limit offset :offset
@@ -49,10 +52,14 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
     List<RecordListRow> findRecordList(String trangThai, Long maBenhNhan, Integer limit, Long offset);
 
     @Query("""
-            select count(h) from HoSoBenhAn h
-            where (:status is null or h.trangThai = :status)
-              and (:patientId is null or h.maBenhNhan = :patientId)
+            select count(h)
+            from HoSoBenhAn h
+            where (:trangThai is null or h.trangThai = :trangThai)
+              and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)
             """)
+    long countRecordList(String trangThai, Long maBenhNhan);
+
+    @Query("select count(h) from HoSoBenhAn h where (:status is null or h.trangThai = :status) and (:patientId is null or h.maBenhNhan = :patientId)")
     long countRecords(@Param("status") String status, @Param("patientId") Long patientId);
 
     interface RecordListRow {
@@ -60,6 +67,7 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
         Long getPatientId();
         String getStatus();
         Long getAssignedDoctorId();
+        String getAssignedDoctorName();
         String getRecordType();
         Long getInitialTemplateId();
         OffsetDateTime getFirstVisitAt();
@@ -88,7 +96,6 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     interface RecordDetailRow extends RecordListRow {
         String getPatientName();
-        String getAssignedDoctorName();
         Long getCreatedBy();
         String getInstructions();
     }

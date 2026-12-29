@@ -3,6 +3,7 @@ package mayday.services.hosobenhan;
 import mayday.dto.MedicalRecord;
 import mayday.dto.MedicalRecordDetail;
 import mayday.dto.MedicalRecordListItem;
+import mayday.dto.responses.MedicalRecordListResponse;
 import mayday.dto.MedicalRecordQuery;
 import mayday.dto.MedicalRecordSummary;
 import mayday.dto.responses.PatientVisitResponse;
@@ -40,14 +41,16 @@ public class MedicalRecordExtractionService {
         this.benhNhanRepository = benhNhanRepository;
     }
 
-    public List<MedicalRecordListItem> findAll(MedicalRecordQuery query, Authentication user) {
+    public MedicalRecordListResponse findAll(MedicalRecordQuery query, Authentication user) {
         if (!isStaff(user)) {
             throw MedicalRecordException.forbidden();
         }
-        return repository.findRecordList(query.status(), query.patientId(), query.limit(), query.offset()).stream()
+        List<MedicalRecordListItem> items = repository.findRecordList(query.status(), query.patientId(), query.limit(), query.offset()).stream()
                 .map(row -> new MedicalRecordListItem(row.getMedicalRecordId(), row.getPatientId(), row.getStatus(),
-                        row.getAssignedDoctorId(), templateId(row), createdAt(row)))
+                        row.getAssignedDoctorId(), row.getAssignedDoctorName(), templateId(row), createdAt(row)))
                 .toList();
+        long totalRecords = repository.countRecordList(query.status(), query.patientId());
+        return new MedicalRecordListResponse(items, totalRecords);
     }
 
     public long countRecords(MedicalRecordQuery query, Authentication user, boolean allRecords) {

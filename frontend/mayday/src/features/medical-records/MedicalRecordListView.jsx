@@ -34,9 +34,9 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
       { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: pageSize },
       { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
     )
-      .then((data) => {
+      .then((envelope) => {
         if (!active) return
-        const { items, totalRecords } = readListPage(data)
+        const { items, totalRecords } = readListPage(envelope)
         setState({ status: 'success', items, totalRecords, error: null })
 
         // Enrich patient_name and created_at via medrec06 when missing from list items
