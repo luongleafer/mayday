@@ -17,8 +17,11 @@ import mayday.exceptions.api.UserExistsException;
 import mayday.repositories.DanhMucLoaiMauRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.MauBieuRepository;
+import mayday.services.hosobenhan.PreVisitFormService;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,13 +34,16 @@ public class MauBieuService {
     private final MauBieuRepository mauBieuRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final DanhMucLoaiMauRepository danhMucLoaiMauRepository;
+    private final PreVisitFormService preVisitFormService;
 
     private final String DEFAULT_TEMPLATE_NAME = "BENH_AN";
 
-    public MauBieuService(MauBieuRepository mauBieuRepository, HoSoBenhAnRepository hoSoBenhAnRepository, DanhMucLoaiMauRepository danhMucLoaiMauRepository) {
+    public MauBieuService(MauBieuRepository mauBieuRepository, HoSoBenhAnRepository hoSoBenhAnRepository,
+                          DanhMucLoaiMauRepository danhMucLoaiMauRepository, PreVisitFormService preVisitFormService) {
         this.mauBieuRepository = mauBieuRepository;
         this.hoSoBenhAnRepository = hoSoBenhAnRepository;
         this.danhMucLoaiMauRepository = danhMucLoaiMauRepository;
+        this.preVisitFormService = preVisitFormService;
     }
 
     public TemplateListResponse getAllTemplates(Pageable page, String isActive) {
@@ -58,13 +64,22 @@ public class MauBieuService {
     }
 
     @Transactional(readOnly = true)
-    public TemplateDetailResponse getTemplateDetail(Long id) {
+    public TemplateDetailResponse getTemplateDetail(Long id, Authentication viewer) {
         MauBieu template = mauBieuRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("template", id));
-        return new TemplateDetailResponse(template);
+        boolean patient = viewer.getAuthorities().stream()
+                .anyMatch(role -> "ROLE_PATIENT".equalsIgnoreCase(role.getAuthority()));
+        if (patient) {
+            if (!PreVisitFormService.FORM_TYPE.equals(template.getLoaiMau())
+                    || template.getTrangThai() != TrangThaiMauType.DANG_DUNG
+                    && !preVisitFormService.patientHasTemplate(Long.parseLong(viewer.getName()), id)) {
+                throw new AccessDeniedException("Cannot access this template");
+            }
+        }
+        return new TemplateDetailResponse(template, patient);
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @Transactional
     @SetDoctor
     public CreateTemplateResponse createTemplate(CreateTemplateRequest request, Long doctorId) {
@@ -81,7 +96,7 @@ public class MauBieuService {
         return new CreateTemplateResponse(newTemplate);
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @Transactional
     @SetDoctor
     public EditTemplateResponse editTemplate(Long id, EditTemplateRequest request, Long doctorId) {
@@ -117,7 +132,7 @@ public class MauBieuService {
         return new EditTemplateResponse(template);
     }
 
-    @PreAuthorize("hasAnyRole({'admin', 'doctor', 'bac_si'})")
+    @PreAuthorize("hasAnyRole('admin', 'doctor')")
     @Transactional
     @SetDoctor
     public void deleteTemplate(Long templateId, Long doctorId) {

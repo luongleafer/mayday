@@ -4,6 +4,7 @@ import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
 import mayday.services.storage.GcsUploadException;
+import com.google.cloud.storage.StorageException;
 import mayday.services.storage.GcsStorageService;
 import mayday.services.storage.SignedReadUrl;
 import mayday.services.storage.UnsupportedImageFormatException;
@@ -43,6 +44,18 @@ class GcsStorageServiceTests {
     void setUp() {
         storage = mock(Storage.class);
         service = new GcsStorageService(storage, "private-test-bucket");
+    }
+
+    @Test
+    void rejectsStorageOperationsWithoutConfiguredBucket() throws IOException {
+        var unconfiguredService = new GcsStorageService(storage, " ");
+        String objectName = "images/12345678-1234-1234-1234-123456789abc";
+        byte[] image = validPngBytes();
+
+        assertThrows(StorageException.class, () -> unconfiguredService.uploadImage(image, "image/png"));
+        assertThrows(StorageException.class, () -> unconfiguredService.createSignedReadUrl(objectName));
+        assertThrows(StorageException.class, () -> unconfiguredService.deleteImage(objectName));
+        verifyNoInteractions(storage);
     }
 
     @Test

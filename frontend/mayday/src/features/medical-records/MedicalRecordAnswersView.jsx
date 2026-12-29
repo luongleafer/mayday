@@ -52,12 +52,18 @@ export function MedicalRecordAnswersView({
       api.summary(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
       api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }),
     ])
-      .then(async ([record, summary, rawAnswers]) => {
+      .then(async ([record, summary, recordAnswers]) => {
+        if (!active) return
+        const sessionId = patientSelf ? null : recordAnswers?.session_id
+        const rawAnswers = sessionId
+          ? await api.getSessionAnswers(sessionId, { accessToken: session.accessToken, signal: controller.signal })
+          : recordAnswers
         if (!active) return
         const normalized = normalizeAnswersResponse(rawAnswers, questionDescriptions)
+        const questionMetadata = new Map((rawAnswers?.answers ?? []).map((row) => [row.question_id, row]))
 
         let templateMap = new Map()
-        if (record?.template_id) {
+        if (patientSelf && record?.template_id) {
           try {
             const tpl = await api.getTemplateDetail(record.template_id, {
               accessToken: session.accessToken,
@@ -92,7 +98,8 @@ export function MedicalRecordAnswersView({
             question_id: item.question_id,
             question_text: item.question_text,
             question_option_id: item.question_option_id ?? null,
-            options: [],
+            options: questionMetadata.get(item.question_id)?.options ?? [],
+            type: questionMetadata.get(item.question_id)?.type_question,
             answer_text: item.answer_text ?? '',
           })
         }
@@ -111,6 +118,8 @@ export function MedicalRecordAnswersView({
           record,
           summary,
           rows: sortedRows,
+          sessionId,
+          serverEditable: rawAnswers?.editable,
           hasSavedAnswers: normalized.items.length > 0,
           error: null,
         })
@@ -128,7 +137,7 @@ export function MedicalRecordAnswersView({
       active = false
       controller.abort()
     }
-  }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions])
+  }, [recordId, version, session.accessToken, onExpired, api, questionDescriptions, patientSelf])
 
   const recordCode = formatRecordCode(recordId)
   const listPath = patientSelf ? '/my-medical-record' : '/medical-records'
@@ -164,6 +173,7 @@ export function MedicalRecordAnswersView({
     if (saving) return
 
     const payload = state.rows
+      .filter((row) => patientSelf || draftValues[row.question_id] !== initialDraftValues[row.question_id])
       .map((row) => {
         const text = String(draftValues[row.question_id] ?? '').trim()
         const matchedOption = (row.options ?? []).find(
@@ -186,7 +196,11 @@ export function MedicalRecordAnswersView({
     setSaving(true)
     setBanner(null)
     try {
-      await api.updateAnswers(recordId, payload, { accessToken: session.accessToken })
+      if (patientSelf) {
+        await api.updateAnswers(recordId, payload, { accessToken: session.accessToken })
+      } else {
+        await api.updateSessionAnswers(state.sessionId, payload, { accessToken: session.accessToken })
+      }
       setFillingEmpty(false)
       setBanner({
         tone: 'success',
@@ -199,7 +213,7 @@ export function MedicalRecordAnswersView({
         onExpired?.(session.accessToken)
         return
       }
-      if (String(error.code) === '4003') {
+      if (String(error.code) === '4003' || error.status === 409 && String(error.code) === '1010') {
         setLockedByServer(true)
       }
       setBanner({ tone: 'error', text: medicalRecordErrorMessage(error, { recordCode }) })
@@ -243,7 +257,8 @@ export function MedicalRecordAnswersView({
   const doctorName = record?.assigned_doctor_name
     || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
 
-  const editable = !lockedByServer && canEditAnswers(session, status)
+  const editable = !lockedByServer && canEditAnswers(session, status) && state.serverEditable !== false
+    && (patientSelf || Boolean(state.sessionId))
   const isCompleted = lockedByServer || status === 'completed'
   const changed = JSON.stringify(draftValues) !== JSON.stringify(initialDraftValues)
   const filled = rows.filter((row) => String(draftValues[row.question_id] ?? '').trim()).length
@@ -270,7 +285,7 @@ export function MedicalRecordAnswersView({
           {index + 1}. {formatQuestionLabel(row.question_id, row.question_text, questionDescriptions)}
         </label>
         {editable ? (
-          row.options && row.options.length > 0 ? (
+          row.options?.length > 0 && row.type !== 'checkbox' ? (
             <select
               id={`answer-${row.question_id}`}
               className="text-input"
@@ -292,7 +307,7 @@ export function MedicalRecordAnswersView({
               id={`answer-${row.question_id}`}
               className="text-input"
               type="text"
-              placeholder="Nhập câu trả lời…"
+              placeholder={row.type === 'checkbox' ? row.options.map((opt) => opt.option_value).join(', ') : 'Nhập câu trả lời…'}
               value={draftValues[row.question_id] ?? ''}
               disabled={saving}
               onChange={(event) =>

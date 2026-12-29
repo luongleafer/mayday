@@ -5,10 +5,13 @@ import mayday.entities.nguoi.TaiKhoan;
 import mayday.repositories.TaiKhoanRepository;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.stereotype.Component;
+
 
 @Component
 public class AccountManager implements UserDetailsManager {
@@ -54,6 +57,7 @@ public class AccountManager implements UserDetailsManager {
     @Nonnull
     public UserDetails loadUserByUsername(@Nonnull String username) throws UsernameNotFoundException {
         TaiKhoan taiKhoan = repository.loadAccountByUsername(username).orElseThrow(() -> new UsernameNotFoundException("khong tim thay tai khoan"));
+        if (!taiKhoan.getTrangThaiHoatDong()) throw new BadCredentialsException("User is locked");
 //        return User.builder().username(taiKhoan.getTenDangNhap()).password(taiKhoan.getMatKhauMaHoa()).build();
         return new AccountDetails(taiKhoan);
     }

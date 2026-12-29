@@ -1,17 +1,16 @@
 package mayday.controllers.hosobenhan;
 
-import mayday.dto.AnswerDTO;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.requests.CreditMedicalRecordsRequestBody;
+import mayday.dto.requests.MedicalRecordAnswersRequest;
 import mayday.dto.responses.MedicalRecordsAnswersResponse;
 import mayday.dto.responses.CreditMedicalRecordsResponse;
 import mayday.dto.responses.SetAcceptMedicalRecordsResponse;
-import mayday.entities.qa.Answer;
 import mayday.services.hosobenhan.MedicalRecordManagementService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import tools.jackson.databind.JsonNode;
 
 
 @RestController
@@ -47,13 +46,12 @@ public class MedicalRecordManagementController {
     //medrec08
     @GetMapping("/{id}/answers")
     ApiResponse<MedicalRecordsAnswersResponse> getMedicalRecordsAnswers(@PathVariable Long id, Authentication authentication) {
-        Long viewerId = Long.parseLong(authentication.getName());
-        return ApiResponse.ok(medicalRecordManagementService.getMedicalRecordsAnswers(id, viewerId));
+        return ApiResponse.ok(medicalRecordManagementService.getMedicalRecordsAnswers(id, authentication));
     }
 
     @PutMapping("/{id}/answers")
-    ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody AnswerDTO answers, Authentication authentication) {
-        Long viewerId = Long.parseLong(authentication.getName());
-        return ApiResponse.ok(medicalRecordManagementService.updateMedicalRecordsAnswers(id, answers, viewerId));
+    ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody JsonNode body, Authentication authentication) {
+        return ApiResponse.ok(medicalRecordManagementService.updateMedicalRecordsAnswers(
+                id, MedicalRecordAnswersRequest.from(body), authentication));
     }
 }

@@ -57,17 +57,17 @@ public class GcsStorageService {
 
     public GcsStorageService(
             Storage storage,
-            @Value("${mayday.storage.gcs.bucket}") String bucketName
+            @Value("${mayday.storage.gcs.bucket:}") String bucketName
     ) {
         this.storage = storage;
-        this.bucketName = bucketName;
+        this.bucketName = bucketName.strip();
     }
 
     public String uploadImage(byte[] imageBytes, String contentType) {
         String mimeType = validateImage(imageBytes, contentType);
 
         String objectName = IMAGE_OBJECT_PREFIX + UUID.randomUUID();
-        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(bucketName, objectName))
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(requireBucket(), objectName))
                 .setContentType(mimeType)
                 .build();
         try {
@@ -83,7 +83,7 @@ public class GcsStorageService {
 
     public void deleteImage(String objectName) {
         // GCS returns false when the object is already absent; that is an idempotent no-op
-        storage.delete(BlobId.of(bucketName, requireObjectName(objectName)));
+        storage.delete(BlobId.of(requireBucket(), requireObjectName(objectName)));
     }
 
     public SignedReadUrl createSignedReadUrl(String objectName) {
@@ -96,6 +96,13 @@ public class GcsStorageService {
                 Storage.SignUrlOption.withV4Signature()
         );
         return new SignedReadUrl(url, resolveExpiration(url));
+    }
+
+    String requireBucket() {
+        if (bucketName.isEmpty()) {
+            throw new StorageException(503, "Configure mayday.storage.gcs.bucket to use image storage");
+        }
+        return bucketName;
     }
 
     private String validateImage(byte[] imageBytes, String contentType) {

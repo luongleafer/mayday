@@ -9,16 +9,13 @@ import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
 import mayday.entities.bieumaukham.TrangThaiMauType;
-import mayday.entities.hosobenhan.*;
-import mayday.entities.nguoi.BenhNhan;
-import mayday.entities.phienkham.PhienKham;
-import mayday.entities.phienkham.PhienKhamCap;
-import mayday.entities.phienkham.PhienKhamMan;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.MissingParameterException;
 import mayday.exceptions.api.NotFoundException;
-import mayday.repositories.*;
+import mayday.repositories.BenhNhanRepository;
+import mayday.repositories.CauHoiRepository;
+import mayday.repositories.MauBieuRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -28,9 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -274,23 +269,27 @@ public class MedicalRecordClassificationService {
         }
 
         var record = jdbcTemplate.queryForObject("""
-                                                         select ma_ho_so, ma_benh_nhan, loai_benh_an, trang_thai
-                                                         from public.hosobenhan where ma_ho_so = ?
-                                                         """, (row, index) -> {
-            String type = row.getString("loai_benh_an");
-            return CreateMedicalRecordResponseDto.MedicalRecordData.builder()
-                    .medicalRecordId(row.getLong("ma_ho_so"))
-                    .classificationFormId(formId)
-                    .patientId(row.getLong("ma_benh_nhan"))
-                    .recordType(type)
-                    .templateId(switch (type) {
-                        case "CAP" -> TMPL_URT_ACUTE;
-                        case "MAN" -> TMPL_URT_CHRONIC;
-                        default -> null;
-                    })
-                    .status(row.getString("trang_thai"))
-                    .build();
-        }, recordId);
+                select ma_ho_so, ma_benh_nhan, loai_benh_an, trang_thai,
+                       case when trang_thai not in ('draft', 'pending') then thoi_diem_kham_lan_dau end as first_visit_at
+                from public.hosobenhan where ma_ho_so = ?
+                """, (row, index) -> {
+                    String type = row.getString("loai_benh_an");
+                    var firstVisitAt = row.getObject("first_visit_at", OffsetDateTime.class);
+                    return CreateMedicalRecordResponseDto.MedicalRecordData.builder()
+                            .medicalRecordId(row.getLong("ma_ho_so"))
+                            .classificationFormId(formId)
+                            .patientId(row.getLong("ma_benh_nhan"))
+                            .recordType(type)
+                            .createdBy(form.respondentId())
+                            .createdAt(firstVisitAt == null ? null : firstVisitAt.toString())
+                            .templateId(switch (type) {
+                                case "CAP" -> TMPL_URT_ACUTE;
+                                case "MAN" -> TMPL_URT_CHRONIC;
+                                default -> null;
+                            })
+                            .status(row.getString("trang_thai"))
+                            .build();
+                }, recordId);
 
         return CreateMedicalRecordResponseDto.builder()
                 .code(ApiResponseEnum.OK.getCodeAsString())
@@ -301,20 +300,22 @@ public class MedicalRecordClassificationService {
 
     private ClassificationForm lockClassificationForm(long formId) {
         return jdbcTemplate.query("""
-                                          select p.ma_benh_nhan, p.trang_thai, k.ket_qua_goi_y, p.ma_ho_so
-                                          from public.phieutraloi p
-                                          left join public.phieuphanloai k on k.ma_phieu = p.ma_phieu
-                                          where p.ma_phieu = ? and p.loai_mau = 'PHAN_LOAI'
-                                          for update of p
-                                          """, (row, index) -> new ClassificationForm(
-                        row.getObject("ma_benh_nhan", Long.class),
-                        row.getString("trang_thai"),
-                        row.getString("ket_qua_goi_y"),
-                        row.getObject("ma_ho_so", Long.class)
-                ), formId).stream().findFirst()
+                select p.ma_benh_nhan, p.trang_thai, k.ket_qua_goi_y, p.ma_ho_so, p.ma_nguoi_tra_loi
+                from public.phieutraloi p
+                left join public.phieuphanloai k on k.ma_phieu = p.ma_phieu
+                where p.ma_phieu = ? and p.loai_mau = 'PHAN_LOAI'
+                for update of p
+                """, (row, index) -> new ClassificationForm(
+                row.getObject("ma_benh_nhan", Long.class),
+                row.getString("trang_thai"),
+                row.getString("ket_qua_goi_y"),
+                row.getObject("ma_ho_so", Long.class),
+                row.getObject("ma_nguoi_tra_loi", Long.class)
+        ), formId).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Classification form", formId));
     }
 
-    private record ClassificationForm(Long patientId, String status, String suggestedType, Long recordId) {
+    private record ClassificationForm(Long patientId, String status, String suggestedType, Long recordId,
+                                      Long respondentId) {
     }
 }
