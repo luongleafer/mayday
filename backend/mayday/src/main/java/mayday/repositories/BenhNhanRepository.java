@@ -27,7 +27,9 @@ public interface BenhNhanRepository extends JpaRepository<BenhNhan, Long> {
     );
 
     @Query("""
-            select new mayday.dto.PatientItemDto(b.maBenhNhan, n.hoTen, n.soDienThoai, n.gioiTinh, year(n.ngaySinh))
+            select new mayday.dto.PatientItemDto(b.maBenhNhan, n.hoTen, n.soDienThoai, n.gioiTinh, year(n.ngaySinh),
+                    n.diaChiTinhTp, n.diaChiXaPhuong, n.diaChiSoNhaThonPho, b.maHis, b.ngheNghiep,
+                    b.danToc, b.bhytGiaTriDen, b.bhytSoThe, b.nguoiNhaHoTenDiaChi, b.nguoiNhaSoDienThoai)
             from BenhNhan b join b.nguoi n
             where (:gender is null or n.gioiTinh = :gender)
               and (:minYear is null or year(n.ngaySinh) >= :minYear)

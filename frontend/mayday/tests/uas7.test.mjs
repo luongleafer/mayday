@@ -26,6 +26,22 @@ test('a business failure in an HTTP 201 response remains a failure', async () =>
   globalThis.fetch = async () => Response.json({ code: '5002', message: 'Score for date already submitted', data: null }, { status: 201 })
   try { await assert.rejects(uas7Api.create({}), error => error.code === '5002') } finally { globalThis.fetch = original }
 })
+
+test('PR75 keeps patient history and cycles scoped to the selected medical record', async () => {
+  const original = globalThis.fetch
+  const urls = []
+  globalThis.fetch = async url => { urls.push(url); return Response.json({ code: '1000', data: [] }) }
+  try {
+    await uas7Api.history('12', {}, '48')
+    await uas7Api.patientCycles('12', {}, '48')
+    assert.deepEqual(urls, [
+      '/api/v1/uas7-scores/patient/12?medical_record_id=48',
+      '/api/v1/uas7-scores/patient/12/cycles?medical_record_id=48',
+    ])
+    assert.deepEqual(uas7Route('/uas7/patient/12/record/48'), { page: 'history', patientId: '12', recordId: '48' })
+    assert.match(uas7Error({ code: '1010' }, 'daily-score'), /Mỗi ngày chỉ được gửi một lần/)
+  } finally { globalThis.fetch = original }
+})
 test('daily validation preserves zero and rejects invalid dates, scores and records', () => {
   assert.equal(scorePayload({ date: '2026-12-09', iss: 0, hss: 0 }, '1').iss7, '0')
   for (const changes of [{ date: '2026-02-30' }, { date: '2026-13-01' }, { iss: '' }, { iss: 4 }, { hss: -1 }, { hss: 1.5 }]) assert.throws(() => scorePayload({ date: '2026-12-09', iss: 0, hss: 0, ...changes }, '1'))

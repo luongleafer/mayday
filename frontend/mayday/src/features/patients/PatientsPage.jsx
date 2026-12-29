@@ -1,3 +1,4 @@
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useState } from 'react'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
@@ -9,11 +10,12 @@ import { navigate } from '../../app/navigation.js'
 import { canAccess, getHomePath } from '../../app/permissions.js'
 import { patientErrorMessage, patientsApi } from './api/patients.js'
 import { CreatePatientModal } from './components/CreatePatientModal.jsx'
+import { SortControl } from '../../shared/ui/SortControl.jsx'
 import { PatientActionsMenu } from './components/PatientActionsMenu.jsx'
 import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
-const PAGE_LIMIT = 10
+const PAGE_SIZES = [5, 10, 20, 30]
 
 export function PatientsPage({ session, sections, onSignOut, onExpired = () => {}, api = patientsApi }) {
   const allowed = canAccess(session, 'patients:view')
@@ -28,6 +30,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
   const [showFilters, setShowFilters] = useState(false)
   const [sort, setSort] = useState(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedPatient, setSelectedPatient] = useState(null)
@@ -57,7 +60,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
         minYear: minYearFilter,
         maxYear: maxYearFilter,
         page,
-        limit: PAGE_LIMIT,
+        limit: pageSize,
         sortBy: sort?.key, sortDir: sort?.dir,
       },
       { accessToken: session.accessToken, signal: controller.signal },
@@ -79,7 +82,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
       active = false
       controller.abort()
     }
-  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, sort, page, version, session.accessToken, onExpired, api])
+  }, [allowed, appliedKeyword, genderFilter, minYearFilter, maxYearFilter, sort, page, pageSize, version, session.accessToken, onExpired, api])
 
   const forbiddenByServer = state.status === 'error' && (String(state.error?.code) === '3103' || state.error?.status === 403)
 
@@ -151,7 +154,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
     )
   }
 
-  const bounds = paginationBounds(page, PAGE_LIMIT, state.totalRecords, state.items.length)
+  const bounds = paginationBounds(page, pageSize, state.totalRecords, state.items.length)
   const hasFilters = Boolean(appliedKeyword || genderFilter || minYearFilter || maxYearFilter)
 
   return (
@@ -241,7 +244,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
                 <div className="field">
                   <label htmlFor="patients-min-year">Năm sinh từ</label>
-                  <input
+                  <NumberInput
                     id="patients-min-year"
                     className="text-input"
                     type="number"
@@ -259,7 +262,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
                 <div className="field">
                   <label htmlFor="patients-max-year">Đến năm</label>
-                  <input
+                  <NumberInput
                     id="patients-max-year"
                     className="text-input"
                     type="number"
@@ -327,25 +330,18 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
           <section className="patients-table-card" aria-label="Danh sách bệnh nhân">
             <div className="patients-table-toolbar">
               <span>{state.totalRecords} bệnh nhân</span>
-              <label className="patients-sort-control">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                  <path d="M4 6h16M4 12h11M4 18h6" />
-                </svg>
-                <span>Sắp xếp</span>
-                <select aria-label="Sắp xếp danh sách bệnh nhân"
-                  value={sort ? `${sort.key}:${sort.dir}` : ''}
-                  onChange={event => {
-                    const [key, dir] = event.target.value.split(':')
-                    setPage(1)
-                    setSort(key ? { key, dir } : null)
-                  }}>
-                  <option value="">{appliedKeyword ? 'Phù hợp nhất' : 'Mặc định'}</option>
-                  <option value="full_name:asc">Họ tên: A → Z</option>
-                  <option value="full_name:desc">Họ tên: Z → A</option>
-                  <option value="phone:asc">Số điện thoại: tăng dần</option>
-                  <option value="phone:desc">Số điện thoại: giảm dần</option>
-                </select>
-              </label>
+              <SortControl label="Sắp xếp danh sách bệnh nhân"
+                value={sort ? sort.key + ':' + sort.dir : ''} searching={Boolean(appliedKeyword)}
+                onChange={value => {
+                  const [key, dir] = value.split(':')
+                  setPage(1)
+                  setSort(key ? { key, dir } : null)
+                }} options={[
+                  { value: 'full_name:asc', label: 'Họ tên: A → Z' },
+                  { value: 'full_name:desc', label: 'Họ tên: Z → A' },
+                  { value: 'phone:asc', label: 'Số điện thoại: tăng dần' },
+                  { value: 'phone:desc', label: 'Số điện thoại: giảm dần' },
+                ]} />
             </div>
             <div className="patients-table-wrap">
               <table className="patients-table">
@@ -384,6 +380,16 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             </div>
 
             <footer className="patients-table-footer">
+              <label className="patients-page-size">
+                <span>Số bệnh nhân mỗi trang</span>
+                <select className="text-input" value={pageSize} onChange={event => {
+                  setState(current => ({ ...current, status: 'loading', error: null }))
+                  setPage(1)
+                  setPageSize(Number(event.target.value))
+                }}>
+                  {PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
               <span className="patients-pagination-summary">
                 Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} bệnh nhân
               </span>
@@ -437,11 +443,22 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
           </>}>
           <h3 className="patient-detail-name">{selectedPatient.full_name || 'Chưa có họ tên'}</h3>
           <dl className="patient-detail-fields">
-            <div><dt>Mã bệnh nhân</dt><dd>{selectedPatient.user_id}</dd></div>
-            <div><dt>Số điện thoại</dt><dd>{selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : 'Chưa có thông tin'}</dd></div>
-            <div><dt>Giới tính</dt><dd>{formatGenderLabel(selectedPatient.gender) === '—' ? 'Chưa có thông tin' : formatGenderLabel(selectedPatient.gender)}</dd></div>
-            <div><dt>Năm sinh</dt><dd>{selectedPatient.year_of_birth || 'Chưa có thông tin'}</dd></div>
-            <div><dt>Nghề nghiệp</dt><dd>{selectedPatient.occupation || selectedPatient.career || 'Chưa có thông tin'}</dd></div>
+            {[
+              ['Mã bệnh nhân', selectedPatient.user_id],
+              ['Số điện thoại', selectedPatient.phone ? formatPhoneDisplay(selectedPatient.phone) : ''],
+              ['Giới tính', formatGenderLabel(selectedPatient.gender) === '—' ? '' : formatGenderLabel(selectedPatient.gender)],
+              ['Năm sinh', selectedPatient.year_of_birth],
+              ['Tỉnh/Thành phố', selectedPatient.province],
+              ['Xã/Phường', selectedPatient.ward],
+              ['Địa chỉ chi tiết', selectedPatient.address_detail],
+              ['Mã HIS', selectedPatient.his_code],
+              ['Nghề nghiệp', selectedPatient.occupation || selectedPatient.career],
+              ['Dân tộc', selectedPatient.ethnic],
+              ['Số thẻ BHYT', selectedPatient.insurance_card_number],
+              ['Ngày hết hạn BHYT', selectedPatient.insurance_expire_date],
+              ['Người nhà liên hệ', selectedPatient.guardian_info || selectedPatient.next_of_kin_name],
+              ['SĐT người nhà', selectedPatient.guardian_phone || selectedPatient.next_of_kin_phone],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa có thông tin'}</dd></div>)}
           </dl>
         </Modal>}
 
@@ -451,7 +468,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
             onExpired={onExpired}
             onDismiss={() => setCreateOpen(false)}
             onCreated={() => {
-              const nextTotalPages = Math.max(1, Math.ceil((state.totalRecords + 1) / PAGE_LIMIT))
+              const nextTotalPages = Math.max(1, Math.ceil((state.totalRecords + 1) / pageSize))
               if (nextTotalPages > bounds.totalPages) {
                 setState((current) => ({ ...current, status: 'loading', error: null }))
                 setPage(nextTotalPages)
