@@ -25,6 +25,9 @@ public class CreateLabRequestDto {
     @AllArgsConstructor
     @Builder
     public static class LabRequestItemDto {
+        @JsonProperty("test_code")
+        private String testCode;
+
         @JsonProperty("test_name")
         private String testName;
 

@@ -35,11 +35,12 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
     List<MedicalRecord> findHistory(String trangThai, Long maBenhNhan, Integer limit, Long offset);
 
     @Query("""
-            select h.maHoSo as medicalRecordId, h.maBenhNhan as patientId, h.trangThai as status,
-                   visit.maBacSi as assignedDoctorId, doctor.hoTen as assignedDoctorName,
+            select h.maHoSo as medicalRecordId, h.maBenhNhan as patientId, patient.hoTen as patientName,
+                   h.trangThai as status, visit.maBacSi as assignedDoctorId, doctor.hoTen as assignedDoctorName,
                    h.loaiBenhAn as recordType, h.maMauBanDau as initialTemplateId,
                    h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt
             from HoSoBenhAn h
+            join Nguoi patient on patient.maNguoi = h.maBenhNhan
             left join PhienKham visit on visit.maHoSo = h.maHoSo and visit.lanKhamThu = (
                 select max(p.lanKhamThu) from PhienKham p where p.maHoSo = h.maHoSo
             )
@@ -62,6 +63,7 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
     interface RecordListRow {
         Long getMedicalRecordId();
         Long getPatientId();
+        String getPatientName();
         String getStatus();
         Long getAssignedDoctorId();
         String getAssignedDoctorName();
@@ -92,7 +94,6 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
     Optional<RecordDetailRow> findDetail(long id);
 
     interface RecordDetailRow extends RecordListRow {
-        String getPatientName();
         Long getCreatedBy();
         String getInstructions();
     }

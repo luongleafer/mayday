@@ -46,6 +46,10 @@ export const rxLabApi = {
     })
   },
 
+  getMedicineCatalog(_id, options) {
+    return apiRequest('/v1/medicines', options)
+  },
+
   getLabCatalog(_id, options) {
     return apiRequest('/v1/labs', options)
   },

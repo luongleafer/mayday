@@ -8,6 +8,7 @@ import {
   isPatientOnly,
 } from '../medical-records/model/medicalRecords.js'
 import { formatPatientCode } from '../patients/model/patients.js'
+import { StatusBadge } from '../medical-records/components/StatusBadge.jsx'
 import { parseRecordIdInput } from './model/rxLab.js'
 
 export function RxLabRecordPicker({
@@ -105,7 +106,25 @@ export function RxLabRecordPicker({
           signal: controller.signal,
         })
         if (!active) return
-        onRecordLoaded?.(data)
+        let resolvedDetail = data
+        if (!Array.isArray(data?.sessions) && data?.patient_id) {
+          try {
+            const visits = await medicalRecordsApi.visits(
+              data.patient_id,
+              { page: 1, limit: 100 },
+              { accessToken: session.accessToken, signal: controller.signal },
+            )
+            if (!active) return
+            resolvedDetail = {
+              ...data,
+              sessions: visits.filter((item) => String(item?.medical_record_id) === cleanId),
+            }
+          } catch {
+            // Keep detail without fallback sessions when visits lookup is unavailable.
+          }
+        }
+        if (!active) return
+        onRecordLoaded?.(resolvedDetail)
         onRecordError?.(null)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
@@ -156,14 +175,12 @@ export function RxLabRecordPicker({
     onSelectRecordId(parsed)
   }
 
-  const recordStatus = recordDetail ? getStatusMeta(recordDetail.status) : null
-
   return (
     <div className="rxlab-record-stack">
       <div className="rxlab-card rxlab-selector-card">
         <div className="rxlab-selector-grid">
           <label className="rxlab-field">
-            <span className="rxlab-field-label">Chọn bệnh án</span>
+            <span className="rxlab-field-label">Chọn bệnh nhân</span>
             <select
               className="rxlab-input-sm"
               value={parseRecordIdInput(selectedRecordId)}
@@ -172,10 +189,10 @@ export function RxLabRecordPicker({
             >
               <option value="">
                 {loadingList
-                  ? 'Đang tải danh sách bệnh án...'
+                  ? 'Đang tải danh sách bệnh nhân...'
                   : records.length === 0
-                    ? 'Chưa có bệnh án nào'
-                    : '-- Chọn bệnh án --'}
+                    ? 'Chưa có bệnh nhân nào'
+                    : '-- Chọn bệnh nhân --'}
               </option>
               {records.map((item) => {
                 const id = String(item.medical_record_id ?? item.record_id ?? item.id)
@@ -183,7 +200,7 @@ export function RxLabRecordPicker({
                 const statusMeta = getStatusMeta(item.status)
                 return (
                   <option key={id} value={id}>
-                    {formatRecordCode(id)} • {patientName} ({statusMeta.label})
+                    {patientName} ({statusMeta.label})
                   </option>
                 )
               })}
@@ -221,11 +238,7 @@ export function RxLabRecordPicker({
             <h2 className="rxlab-summary-name">
               {recordDetail.patient_name || recordDetail.full_name || 'Bệnh nhân'}
             </h2>
-            {recordStatus && (
-              <span className={`rxlab-status-pill rxlab-status-${recordStatus.tone}`}>
-                {recordStatus.label}
-              </span>
-            )}
+            {recordDetail.status && <StatusBadge status={recordDetail.status} />}
           </div>
 
           <div className="rxlab-meta-grid">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
 import { navigate } from '../../app/navigation.js'
 import { formatDateTime, formatRecordCode } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
@@ -13,6 +14,12 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
   const [sessionChoice, setSessionChoice] = useState('')
   const sessions = eligibleSessions(recordDetail, selectedRecordId)
   const medicalSessionId = resolveSessionId(sessions, sessionChoice)
+  const [catalogVersion, setCatalogVersion] = useState(0)
+  const catalog = useFacilityRequest(rxLabApi.getMedicineCatalog, {
+    accessToken: session.accessToken, version: catalogVersion, onExpired,
+  })
+  const catalogItems = Array.isArray(catalog.data) ? catalog.data : catalog.data?.items
+  const medicines = Array.isArray(catalogItems) ? catalogItems.filter(med => med?.medicine_name) : []
   const [note, setNote] = useState('')
   const [items, setItems] = useState(() => [createEmptyMedicineRow(1)])
   const [rowCounter, setRowCounter] = useState(2)
@@ -281,6 +288,13 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
                 Danh sách thuốc &nbsp;•&nbsp; {items.length} loại
               </h3>
 
+              {!medicines.length && <div className="rxlab-empty-box" role="status">
+                {catalog.status === 'loading' ? 'Đang tải danh mục thuốc…'
+                  : catalog.status === 'error' ? 'Không tải được danh mục thuốc.' : 'Danh mục thuốc trống.'}
+                {catalog.status !== 'loading' && <button type="button" className="rxlab-btn-outline"
+                  onClick={() => setCatalogVersion(v => v + 1)}>Tải lại danh mục</button>}
+              </div>}
+
               {validationErrors.itemsEmpty ? (
                 <div className="rxlab-empty-box" role="alert">
                   <strong>{validationErrors.itemsEmpty}</strong>
@@ -320,14 +334,25 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
                           className={`rxlab-item-row rxlab-col-grid-rx ${rowErr ? 'rxlab-item-row-error' : ''}`}
                         >
                           <div className="rxlab-cell-wrap">
-                            <input
+                            <select
                               className={`rxlab-cell-input ${rowErr ? 'rxlab-input-error' : ''}`}
-                              type="text"
-                              aria-label={`Tên thuốc dòng ${index + 1}`}
+                              aria-label={`Thuốc dòng ${index + 1}`}
                               value={item.medicineName}
+                              disabled={!medicines.length}
                               onChange={(e) => handleItemChange(index, 'medicineName', e.target.value)}
-                              placeholder="Tên thuốc (bắt buộc)"
-                            />
+                            >
+                              <option value="">Chọn thuốc</option>
+                              {medicines.map((med) => (
+                                <option
+                                  key={med.medicine_code || med.medicine_name}
+                                  value={med.medicine_name}
+                                  disabled={items.some((row, i) => i !== index && row.medicineName === med.medicine_name)}
+                                >
+                                  {med.medicine_name}
+                                  {med.active_ingredient ? ` (${med.active_ingredient})` : ''}
+                                </option>
+                              ))}
+                            </select>
                             {rowErr && <span className="rxlab-field-error">{rowErr}</span>}
                           </div>
 

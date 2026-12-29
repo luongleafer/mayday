@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/v1", "/api"})
@@ -19,6 +20,12 @@ import java.util.List;
 public class LabController {
 
     private final LabService labService;
+
+    // lab00: get_lab_catalog
+    @GetMapping({"/labs", "/labs/"})
+    public ResponseEntity<ApiResponse<List<Map<String, String>>>> getLabCatalog() {
+        return ResponseEntity.ok(ApiResponse.ok(labService.getLabCatalog()));
+    }
 
     // lab01: create_lab_request
     @PostMapping({"/lab-requests", "/lab-requests/"})

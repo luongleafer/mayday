@@ -24,7 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +37,18 @@ public class PrescriptionService {
     private final PhienKhamRepository phienKhamRepository;
     private final NhanVienRepository nhanVienRepository;
     private final ThuocRepository thuocRepository;
+
+    public List<Map<String, String>> getMedicineCatalog() {
+        return thuocRepository.findAllByOrderByTenThuocAsc().stream()
+                .map(thuoc -> {
+                    Map<String, String> item = new LinkedHashMap<>();
+                    item.put("medicine_code", thuoc.getMaThuoc());
+                    item.put("medicine_name", thuoc.getTenThuoc());
+                    item.put("active_ingredient", thuoc.getHoatChat() != null ? thuoc.getHoatChat() : "");
+                    return item;
+                })
+                .toList();
+    }
 
     @Transactional
     @PreAuthorize("hasRole('doctor')")

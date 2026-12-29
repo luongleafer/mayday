@@ -10,15 +10,24 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+import java.util.Map;
+
 @RestController
-@RequestMapping({"/api/v1/prescriptions", "/api/prescriptions"})
+@RequestMapping({"/api/v1", "/api"})
 @RequiredArgsConstructor
 public class PrescriptionController {
 
     private final PrescriptionService prescriptionService;
 
+    // rx00: get_medicine_catalog
+    @GetMapping({"/medicines", "/medicines/"})
+    public ResponseEntity<ApiResponse<List<Map<String, String>>>> getMedicineCatalog() {
+        return ResponseEntity.ok(ApiResponse.ok(prescriptionService.getMedicineCatalog()));
+    }
+
     // rx01: create_prescription
-    @PostMapping({"", "/"})
+    @PostMapping({"/prescriptions", "/prescriptions/"})
     public ResponseEntity<ApiResponse<CreatePrescriptionResponseDto.PrescriptionData>> createPrescription(
             @RequestBody CreatePrescriptionRequestDto request,
             Authentication user
