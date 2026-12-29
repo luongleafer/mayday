@@ -3,10 +3,14 @@ import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { SortControl } from '../../shared/ui/SortControl.jsx'
+import { sortRows } from '../../shared/sort.js'
+import { rankedResults } from '../../shared/search.js'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
 import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { adminErrorMessage, permissionsApi, rolePermissionsApi, rolesApi } from './api/admin.js'
-import { buildRoleTree, filterPermissionsByQuery, formatRoleLabel } from './model/admin.js'
+import { buildRoleTree, formatRoleLabel } from './model/admin.js'
 import './admin.css'
 
 const PAGE_LIMIT = 10
@@ -24,15 +28,6 @@ function SearchIcon() {
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="11" cy="11" r="8" />
       <path d="m21 21-4.3-4.3" />
-    </svg>
-  )
-}
-
-function EditIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
     </svg>
   )
 }
@@ -438,7 +433,7 @@ function RolesTreeView({
                 <tr>
                   <th scope="col">Tên vai trò</th>
                   <th scope="col">Mô tả</th>
-                  <th scope="col" aria-hidden="true" />
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -452,23 +447,11 @@ function RolesTreeView({
                     </td>
                     <td className="admin-row-muted">{role.description || 'Chưa có mô tả vai trò.'}</td>
                     <td className="admin-table-actions">
-                      {rolePermCounts[String(role.id)] === 0 ? (
-                        <button
-                          type="button"
-                          className="button button-primary"
-                          onClick={() => openGrantModal(role)}
-                        >
-                          Cấp quyền
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          onClick={() => openPermissionsModal(role)}
-                        >
-                          Xem quyền
-                        </button>
-                      )}
+                      <ActionsMenu label={formatRoleLabel(role.name, roles)} actions={[
+                        rolePermCounts[String(role.id)] === 0
+                          ? { label: 'Cấp quyền', onSelect: () => openGrantModal(role) }
+                          : { label: 'Xem quyền', onSelect: () => openPermissionsModal(role) },
+                      ]} />
                     </td>
                   </tr>
                 ))}
@@ -757,6 +740,7 @@ function PermissionsListView({
   onExpired,
 }) {
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState('')
   const [page, setPage] = useState(1)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
@@ -766,7 +750,7 @@ function PermissionsListView({
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
-  const filtered = useMemo(() => filterPermissionsByQuery(permissions, query), [permissions, query])
+  const filtered = useMemo(() => sortRows(rankedResults(permissions, query, item => [item.name, item.description]), sort, ['name']), [permissions, query, sort])
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_LIMIT))
   const currentPage = Math.min(page, totalPages)
   const paged = useMemo(() => {
@@ -916,10 +900,16 @@ function PermissionsListView({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
+                setSort('')
                 setPage(1)
               }}
             />
           </div>
+          <SortControl label="Sắp xếp danh sách quyền hạn" value={sort} searching={Boolean(query.trim())}
+            disabled={loading} onChange={value => { setSort(value); setPage(1) }} options={[
+              { value: 'name:asc', label: 'Tên định danh: A → Z' },
+              { value: 'name:desc', label: 'Tên định danh: Z → A' },
+            ]} />
         </div>
 
         {loading ? (
@@ -933,7 +923,7 @@ function PermissionsListView({
                 <tr>
                   <th scope="col">Tên định danh</th>
                   <th scope="col">Mô tả</th>
-                  <th scope="col" aria-hidden="true" />
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -942,26 +932,10 @@ function PermissionsListView({
                     <td className="admin-row-primary">{perm.name}</td>
                     <td className="admin-row-muted">{perm.description || '—'}</td>
                     <td className="admin-table-actions">
-                      <div className="admin-row-actions">
-                        <button
-                          type="button"
-                          className="admin-icon-btn"
-                          aria-label={`Sửa ${perm.name}`}
-                          title="Sửa quyền hạn"
-                          onClick={() => openEditModal(perm)}
-                        >
-                          <EditIcon />
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-icon-btn admin-icon-btn-danger"
-                          aria-label={`Xóa ${perm.name}`}
-                          title="Xóa quyền hạn"
-                          onClick={() => setDeleteTarget(perm)}
-                        >
-                          <TrashIcon />
-                        </button>
-                      </div>
+                      <ActionsMenu label={perm.name} actions={[
+                        { label: 'Sửa quyền hạn', onSelect: () => openEditModal(perm) },
+                        { label: 'Xóa quyền hạn', danger: true, onSelect: () => setDeleteTarget(perm) },
+                      ]} />
                     </td>
                   </tr>
                 ))}

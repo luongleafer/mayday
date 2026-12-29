@@ -3,6 +3,7 @@ import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
 import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { formatDateTime } from '../medical-records/model/medicalRecords.js'
 import { paginationBounds } from '../patients/model/patients.js'
@@ -304,31 +305,10 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                           <span className={`notif-pill ${read ? 'notif-pill-muted' : 'notif-pill-info'}`}>
                             {read ? 'Đã đọc' : 'Chưa đọc'}
                           </span>
-                          <button
-                            type="button"
-                            className="notif-icon-btn"
-                            aria-label={`Xem ${item.title || 'thông báo'}`}
-                            title="Xem"
-                            onClick={() => handleOpenNotification(item)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            className="notif-icon-btn notif-icon-btn-danger"
-                            aria-label={`Xóa ${item.title || 'thông báo'}`}
-                            title="Xóa"
-                            onClick={() => setDeleteTarget(item)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M3 6h18" />
-                              <path d="M8 6V4h8v2" />
-                              <path d="M19 6l-1 14H6L5 6" />
-                            </svg>
-                          </button>
+                          <ActionsMenu label={item.title || 'thông báo'} actions={[
+                            { label: 'Xem', onSelect: () => handleOpenNotification(item) },
+                            { label: 'Xóa', danger: true, onSelect: () => setDeleteTarget(item) },
+                          ]} />
                         </div>
                       </article>
                     )

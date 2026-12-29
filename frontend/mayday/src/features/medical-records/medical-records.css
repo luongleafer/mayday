@@ -226,13 +226,17 @@
 
 .mr-table-actions-col {
   width: 100px;
+  text-align: right;
 }
 
 .mr-row-icons {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  width: 100px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mr-row-icons > .actions-menu-trigger {
+  margin-left: auto;
 }
 
 .mr-icon-action {

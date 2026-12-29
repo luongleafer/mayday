@@ -5,6 +5,8 @@ import { templateErrorMessage, templatesApi } from '../src/features/templates/ap
 import {
   formatDisplayCondition,
   isTemplateActive,
+  isTemplateDraft,
+  templateStatus,
   parseDisplayCondition,
   parseTemplatesRoute,
   shouldShowQuestion,
@@ -69,12 +71,12 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send backend
     assert.equal(captured[3].body.is_active, '0')
     assert.deepEqual(captured[5].body, {
       title: 'Triệu chứng',
-      order: 1,
-      is_required: true,
-      filled_by: 'docpat',
+      order: '1',
+      is_required: '1',
+      filled_by: 'patdoc',
     })
-    assert.equal(captured[8].body.order, 1)
-    assert.equal(captured[8].body.is_required, true)
+    assert.equal(captured[8].body.order, '1')
+    assert.equal(captured[8].body.is_required, '1')
     assert.equal(captured[8].body.parent_question_id, 5)
     assert.deepEqual(captured[8].body.show_if_answer, { gia_tri: 'YES' })
     assert.equal(captured[8].body.options[0].option_value, 'YES')
@@ -103,6 +105,27 @@ test('template writes map draft/stopped to string flags while list filtering kee
     assert.equal(calls.length, count)
     const initial = { name: 'A', description: '', version: '1', isActive: 'DANG_DUNG' }
     assert.deepEqual(templateEditChanges({ ...initial, isActive: 'NGUNG_DUNG' }, initial), { isActive: 'NGUNG_DUNG' })
+  } finally { globalThis.fetch = original }
+})
+
+test('PR77 status distinguishes drafts from published flags and publish uses its own endpoint', async () => {
+  assert.equal(isTemplateDraft({ is_active: '1', status: 'NHAP' }), true)
+  assert.equal(isTemplateActive({ is_active: '1', status: 'NHAP' }), false)
+  assert.equal(isTemplateDraft({ is_active: '1', status: 'DANG_DUNG' }), false)
+  assert.equal(isTemplateActive({ is_active: '1', status: 'DANG_DUNG' }), true)
+  assert.equal(templateStatus({ is_active: '0', status: 'NGUNG_DUNG' }), 'NGUNG_DUNG')
+  assert.equal(isTemplateDraft({ is_active: 'NHAP' }), true)
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, method: options.method, body: options.body })
+    return Response.json({ code: '1000', data: null })
+  }
+  try {
+    await templatesApi.publish(77)
+    assert.equal(calls[0].url, '/api/v1/templates/77/publish')
+    assert.equal(calls[0].method, 'POST')
+    assert.equal(calls[0].body, undefined)
   } finally { globalThis.fetch = original }
 })
 

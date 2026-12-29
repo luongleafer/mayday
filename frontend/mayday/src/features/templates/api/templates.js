@@ -37,6 +37,11 @@ function templateWriteStatus(value) {
 }
 
 export const templatesApi = {
+  publish(id, options = {}) {
+    return apiRequest(`/v1/templates/${encodeURIComponent(id)}/publish`, {
+      ...options, method: 'POST', successCodes: ['1000'],
+    })
+  },
   // tmpl02: GET /api/v1/templates/all (backend uses 0-indexed page)
   listAll({ page = 1, limit = 20, isActive } = {}, options = {}) {
     const zeroBasedPage = Math.max(0, Number(page || 1) - 1)
@@ -104,12 +109,12 @@ export const templatesApi = {
     return apiRequest(`/v1/templates/${encodeURIComponent(templateId)}/sections`, {
       ...options,
       method: 'POST',
-      successCodes: ['1000', '1001'],
+      successCodes: ['1000'],
       body: {
         title: clean(title),
-        order: toIntOrUndefined(order) ?? 1,
-        is_required: toBool(isRequired, false),
-        filled_by: clean(filledBy) || 'patient',
+        order: String(toIntOrUndefined(order) ?? 1),
+        is_required: toBool(isRequired, false) ? '1' : '0',
+        filled_by: filledBy === 'docpat' ? 'patdoc' : clean(filledBy) || 'patient',
       },
     })
   },
@@ -119,9 +124,9 @@ export const templatesApi = {
     const body = {}
     if (title !== undefined) body.title = clean(title)
     const parsedOrder = toIntOrUndefined(order)
-    if (parsedOrder !== undefined) body.order = parsedOrder
-    if (isRequired !== undefined) body.is_required = toBool(isRequired, false)
-    if (filledBy !== undefined && clean(filledBy) !== '') body.filled_by = clean(filledBy)
+    if (parsedOrder !== undefined) body.order = String(parsedOrder)
+    if (isRequired !== undefined) body.is_required = toBool(isRequired, false) ? '1' : '0'
+    if (filledBy !== undefined && clean(filledBy) !== '') body.filled_by = filledBy === 'docpat' ? 'patdoc' : clean(filledBy)
     return apiRequest(`/v1/templates/sections/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
@@ -146,8 +151,8 @@ export const templatesApi = {
       question_text: clean(payload.questionText ?? payload.question_text),
       type_question: clean(payload.typeQuestion ?? payload.type_question) || 'text',
       placeholder: clean(payload.placeholder) || undefined,
-      order: toIntOrUndefined(payload.order) ?? 1,
-      is_required: toBool(payload.isRequired ?? payload.is_required, false),
+      order: String(toIntOrUndefined(payload.order) ?? 1),
+      is_required: toBool(payload.isRequired ?? payload.is_required, false) ? '1' : '0',
       parent_question_id: toIntOrUndefined(payload.parentQuestionId ?? payload.parent_question_id),
       show_if_answer: parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer),
       help_text: clean(payload.helpText ?? payload.help_text) || undefined,
@@ -164,7 +169,7 @@ export const templatesApi = {
     return apiRequest(`/v1/templates/sections/${encodeURIComponent(sectionId)}/questions`, {
       ...options,
       method: 'POST',
-      successCodes: ['1000', '1001'],
+      successCodes: ['1000'],
       body,
     })
   },

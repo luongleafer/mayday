@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
-import { getRouteState } from '../../app/navigation.js'
-import { Icon } from '../../shared/ui/Icon.jsx'
+import { getRouteState, navigate } from '../../app/navigation.js'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { StatusBadge } from './components/StatusBadge.jsx'
 import { MedicalRecordSearch } from './components/MedicalRecordSearch.jsx'
@@ -198,7 +198,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                     <th>BÁC SĨ PHỤ TRÁCH</th>
                     <th>NGÀY TẠO</th>
                     <th>NGƯỜI TẠO</th>
-                    <th className="mr-table-actions-col"><span className="sr-only">Thao tác</span></th>
+                    <th className="mr-table-actions-col">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -226,25 +226,10 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                         <td>{createdDate === '—' ? 'Chưa ghi nhận' : createdDate}</td>
                         <td>{record.created_by_name || summary?.created_by_name || (record.created_by ? `Người dùng #${record.created_by}` : 'Chưa ghi nhận')}</td>
                         <td className="mr-row-icons">
-                          <RouteLink
-                            className={'icon-button mr-icon-action' + (isCompleted ? ' is-muted' : '')}
-                            to={`/medical-records/${record.medical_record_id}/answers`}
-                            title={isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời'}
-                            aria-label={`Phiếu trả lời ${code}`}
-                          >
-                            <Icon name="edit" />
-                          </RouteLink>
-                          <RouteLink
-                            className="icon-button mr-icon-action"
-                            to={`/medical-records/${record.medical_record_id}`}
-                            title="Xem chi tiết bệnh án"
-                            aria-label={`Xem chi tiết ${code}`}
-                          >
-                            <svg className="mr-eye-svg" viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" strokeWidth="2" />
-                              <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
-                            </svg>
-                          </RouteLink>
+                          <ActionsMenu label={code} actions={[
+                            { label: isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời', onSelect: () => { navigate(`/medical-records/${record.medical_record_id}/answers`) } },
+                            { label: 'Xem chi tiết bệnh án', onSelect: () => { navigate(`/medical-records/${record.medical_record_id}`) } },
+                          ]} />
                         </td>
                       </tr>
                     )

@@ -6,6 +6,7 @@ import {
   FILLED_BY_LABELS,
   formatDisplayCondition,
   isTemplateDraft,
+  templateStatus,
   QUESTION_TYPE_LABELS,
   shouldShowQuestion,
   templateStatusLabel,
@@ -109,7 +110,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       name: template.name || '',
       description: template.description || '',
       version: String(template.version || '1'),
-      isActive: template.is_active || 'NHAP',
+      isActive: templateStatus(template) || 'NHAP',
     }
     setTmplForm(initial)
     setTmplInitialForm(initial)
@@ -160,7 +161,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       title: section?.title || '',
       order: String(section?.order ?? sections.length + 1),
       isRequired: isReq ? '1' : '0',
-      filledBy: section?.filled_by || 'patient',
+      filledBy: section?.filled_by === 'patdoc' ? 'docpat' : section?.filled_by || 'patient',
     }
     setSectionForm(initial)
     setSectionErrors({})
@@ -571,7 +572,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   type="number"
                   min="1"
                   value={tmplForm.version}
-                  disabled={!canEditSections || busy}
+                  disabled
                   onChange={(e) => setTmplForm((v) => ({ ...v, version: e.target.value }))}
                 />
               </label>

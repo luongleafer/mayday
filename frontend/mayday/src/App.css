@@ -18,9 +18,117 @@
 }
 
 .app-main {
+  min-width: 0;
   margin-top: 16px;
   padding-bottom: 48px;
 }
+
+.actions-menu-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, #5b6b80);
+  cursor: pointer;
+}
+
+.actions-menu-trigger:hover,
+.actions-menu-trigger[aria-expanded="true"] {
+  color: var(--brand, #245b9e);
+  background: var(--icon-blue, #edf4ff);
+}
+
+.actions-menu-trigger:focus-visible {
+  outline: 2px solid var(--brand, #245b9e);
+  outline-offset: 2px;
+}
+
+.facility-table tbody tr:has(.actions-menu-trigger[aria-expanded="true"]),
+.mr-table tbody tr:has(.actions-menu-trigger[aria-expanded="true"]),
+.tmpl-table tbody tr:has(.actions-menu-trigger[aria-expanded="true"]),
+.admin-table tbody tr:has(.actions-menu-trigger[aria-expanded="true"]) {
+  background: var(--surface-hover, #f4f7fb);
+}
+
+.actions-menu {
+  position: fixed;
+  z-index: 40;
+  padding: 6px;
+  border: 1px solid var(--line, #dbe3ec);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  box-shadow: 0 8px 28px rgb(15 30 52 / 16%), 0 2px 6px rgb(15 30 52 / 6%);
+}
+
+.actions-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink, #1f2937);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.actions-menu button:hover,
+.actions-menu button:focus-visible {
+  background: var(--surface-hover, #f4f7fb);
+  color: var(--brand, #245b9e);
+}
+
+.actions-menu button.is-danger:hover,
+.actions-menu button.is-danger:focus-visible { color: #c0392b; }
+.actions-menu .icon { width: 20px; height: 20px; flex: 0 0 20px; }
+.actions-menu button.is-danger { color: var(--danger, #c0392b); }
+.actions-menu button span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Keep row actions as compact as the patient table. */
+.app-main :is(.admin-table, .facility-table, .mr-table, .tmpl-table):has(.actions-menu-trigger) :is(th, td) {
+  padding-left: 14px;
+  padding-right: 14px;
+  overflow-wrap: anywhere;
+}
+.app-main :is(.admin-table, .facility-table, .mr-table, .tmpl-table):has(.actions-menu-trigger) :is(th, td):last-child {
+  width: 88px;
+  min-width: 88px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.app-main :is(.admin-table, .facility-table, .mr-table, .tmpl-table):has(.actions-menu-trigger) th {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.app-main .admin-table-users { min-width: 820px; }
+.app-main .admin-table-users :is(th, td):nth-child(2) { width: 140px; }
+.app-main .admin-table-users :is(th, td):nth-child(3) { width: 140px; white-space: nowrap; }
+.app-main .admin-table-users :is(th, td):nth-child(4) { width: 130px; }
+.app-main .admin-table-users :is(th, td):nth-child(5) { width: 160px; }
+.app-main :is(.admin-table-roles, .admin-table-perms) { min-width: 520px; }
+.app-main .facility-table { min-width: 520px; }
+.app-main .tmpl-table { min-width: 640px; }
+.app-main .tmpl-table th:first-child { width: 26%; }
+.app-main .tmpl-table th:nth-child(2) { width: 34%; }
+.app-main .mr-table:has(.actions-menu-trigger) { min-width: 700px; }
+
+.admin-page, .admin-card, .facility-panel, .tmpl-card { min-width: 0; }
+.list-toolbar-meta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.list-sort-control { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: 13px; }
+.list-sort-control svg { flex: none; }
+.list-sort-control select { max-width: 220px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.list-sort-control select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .skip-link {
   position: fixed;

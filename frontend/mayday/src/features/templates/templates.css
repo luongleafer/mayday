@@ -125,7 +125,18 @@
 }
 
 .tmpl-table-actions-col {
-  width: 116px;
+  width: 100px;
+  text-align: right;
+}
+
+.tmpl-table td:last-child {
+  width: 100px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tmpl-table td:last-child > .actions-menu-trigger {
+  margin-left: auto;
 }
 
 .tmpl-code-link {

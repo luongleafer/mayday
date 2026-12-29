@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
 import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
-import { templateStatusLabel, templateStatusTone, validateTemplateForm, templateEditChanges } from './model/templates.js'
+import { templateStatus, templateStatusLabel, templateStatusTone, validateTemplateForm, templateEditChanges } from './model/templates.js'
 
 const PAGE_LIMIT = 10
 
@@ -26,6 +27,8 @@ export function TemplatesListView({ session, onExpired }) {
 
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [lifecycle, setLifecycle] = useState(null)
+  const [changingStatus, setChangingStatus] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,13 +74,38 @@ export function TemplatesListView({ session, onExpired }) {
     setFormModal({ mode: 'create' })
   }
 
+  function openNewVersion(tmpl) {
+    setFormValues({ codeTemplate: tmpl.code_template, name: tmpl.name, description: tmpl.description || '', version: String(Number(tmpl.version || 1) + 1), isActive: 'NHAP' })
+    setFormErrors({})
+    setFormSubmitError('')
+    setFormModal({ mode: 'create' })
+  }
+
+  async function changeStatus() {
+    if (!lifecycle || changingStatus) return
+    setChangingStatus(true)
+    setBanner(null)
+    try {
+      const id = lifecycle.template.id ?? lifecycle.template.code_template
+      if (lifecycle.kind === 'publish') await templatesApi.publish(id, { accessToken: session.accessToken })
+      else await templatesApi.update(id, { isActive: 'NGUNG_DUNG' }, { accessToken: session.accessToken })
+      setBanner({ tone: 'success', text: lifecycle.kind === 'publish' ? 'Đã phát hành mẫu phiếu.' : 'Đã ngừng dùng mẫu phiếu.' })
+      setLifecycle(null)
+      setVersion(v => v + 1)
+    } catch (err) {
+      if (err?.status === 401) onExpired?.()
+      else setBanner({ tone: 'error', text: templateErrorMessage(err) })
+      setLifecycle(null)
+    } finally { setChangingStatus(false) }
+  }
+
   function openEditModal(tmpl) {
     const initialValues = {
       codeTemplate: tmpl.code_template || '',
       name: tmpl.name || '',
       description: tmpl.description || '',
       version: String(tmpl.version || '1'),
-      isActive: tmpl.is_active || 'NHAP',
+      isActive: templateStatus(tmpl) || 'NHAP',
     }
     setFormValues(initialValues)
     setFormErrors({})
@@ -220,7 +248,7 @@ export function TemplatesListView({ session, onExpired }) {
                   <th>PHIÊN BẢN</th>
                   <th>TRẠNG THÁI</th>
                   <th className="tmpl-table-actions-col">
-                    <span className="sr-only">Thao tác</span>
+                    Thao tác
                   </th>
                 </tr>
               </thead>
@@ -248,45 +276,14 @@ export function TemplatesListView({ session, onExpired }) {
                         </span>
                       </td>
                       <td>
-                        <div className="tmpl-row-icons">
-                          <button
-                            type="button"
-                            className="tmpl-icon-btn"
-                            aria-label={`Sửa ${tmpl.name}`}
-                            title="Sửa"
-                            onClick={() => openEditModal(tmpl)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M12 20h9" />
-                              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            className="tmpl-icon-btn"
-                            aria-label={`Xem ${tmpl.name}`}
-                            title="Xem cấu trúc"
-                            onClick={() => navigate(`/templates/${encodeURIComponent(rowKey)}`)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            className="tmpl-icon-btn tmpl-icon-btn-danger"
-                            aria-label={`Xóa ${tmpl.name}`}
-                            title="Xóa"
-                            onClick={() => setDeleteTarget(tmpl)}
-                          >
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M3 6h18" />
-                              <path d="M8 6V4h8v2" />
-                              <path d="M19 6l-1 14H6L5 6" />
-                            </svg>
-                          </button>
-                        </div>
+                        <ActionsMenu label={tmpl.name} actions={[
+                          { label: 'Sửa', hidden: templateStatus(tmpl) !== 'NHAP', onSelect: () => openEditModal(tmpl) },
+                          { label: 'Phát hành', icon: 'nav-records', hidden: templateStatus(tmpl) !== 'NHAP', onSelect: () => setLifecycle({ kind: 'publish', template: tmpl }) },
+                          { label: 'Ngừng dùng', icon: 'lock', hidden: templateStatus(tmpl) !== 'DANG_DUNG', onSelect: () => setLifecycle({ kind: 'stop', template: tmpl }) },
+                          { label: 'Tạo phiên bản mới', icon: 'nav-records', hidden: templateStatus(tmpl) !== 'NGUNG_DUNG', onSelect: () => openNewVersion(tmpl) },
+                          { label: 'Xem cấu trúc', onSelect: () => navigate(`/templates/${encodeURIComponent(rowKey)}`) },
+                          { label: 'Xóa', danger: true, hidden: templateStatus(tmpl) !== 'NHAP', onSelect: () => setDeleteTarget(tmpl) },
+                        ]} />
                       </td>
                     </tr>
                   )
@@ -329,6 +326,17 @@ export function TemplatesListView({ session, onExpired }) {
           </div>
         </footer>
       </section>
+
+      {lifecycle && <Modal className="tmpl-modal" title={lifecycle.kind === 'publish' ? 'Phát hành mẫu phiếu' : 'Ngừng dùng mẫu phiếu'} onDismiss={() => !changingStatus && setLifecycle(null)}>
+        <div className="tmpl-modal-form">
+          <p>{lifecycle.kind === 'publish' ? 'Sau khi phát hành, nội dung mẫu sẽ được khóa. Mẫu cần có câu hỏi trước khi phát hành.' : 'Mẫu sẽ không được dùng cho hồ sơ mới. Dữ liệu đã ghi nhận vẫn được giữ lại.'}</p>
+          <strong>{lifecycle.template.name}</strong>
+          <div className="tmpl-modal-actions">
+            <button className="button button-secondary" type="button" disabled={changingStatus} onClick={() => setLifecycle(null)}>Hủy</button>
+            <button className="button button-primary" type="button" disabled={changingStatus} onClick={changeStatus}>{changingStatus ? 'Đang xử lý…' : 'Xác nhận'}</button>
+          </div>
+        </div>
+      </Modal>}
 
       {formModal && (
         <Modal
@@ -410,7 +418,7 @@ export function TemplatesListView({ session, onExpired }) {
             </div>
 
             <div className="tmpl-modal-actions">
-              <small>{editingPublished ? 'Mẫu đã phát hành không sửa nội dung; có thể ngừng dùng.' : 'Chưa hỗ trợ phát hành mẫu nháp sang Đang dùng.'}</small>
+              <small>{editingPublished ? 'Mẫu đã phát hành không sửa nội dung; có thể ngừng dùng.' : 'Lưu bản nháp, thêm câu hỏi rồi chọn Phát hành trong menu Thao tác.'}</small>
               <button
                 type="button"
                 className="button button-secondary"

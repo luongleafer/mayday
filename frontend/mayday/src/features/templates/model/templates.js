@@ -10,6 +10,7 @@ export const FILLED_BY_LABELS = {
   patient: 'Bệnh nhân',
   doctor: 'Bác sĩ',
   docpat: 'Bệnh nhân & Bác sĩ',
+  patdoc: 'Bệnh nhân & Bác sĩ',
 }
 
 export const QUESTION_TYPE_LABELS = {
@@ -34,24 +35,33 @@ export function templateEditChanges(values, initial) {
 }
 
 export function isTemplateActive(tmpl) {
+  if (tmpl?.status) return tmpl.status === 'DANG_DUNG'
   const raw = tmpl?.is_active
   return raw === 'DANG_DUNG' || raw === '1' || raw === 1 || raw === true || raw === 'true'
 }
 
 /** Returns true when the template is in NHAP (draft) status and its sections can be edited or deleted. */
 export function isTemplateDraft(tmpl) {
-  return String(tmpl?.is_active ?? '').trim() === 'NHAP'
+  return templateStatus(tmpl) === 'NHAP'
+}
+
+export function templateStatus(tmpl) {
+  const status = String(tmpl?.status ?? tmpl?.is_active ?? '').trim()
+  if (TEMPLATE_STATUS_LABELS[status]) return status
+  if (status === '0') return 'NGUNG_DUNG'
+  // Legacy boolean flags do not distinguish a draft from a published template.
+  return ''
 }
 
 export function templateStatusLabel(tmpl) {
-  const raw = String(tmpl?.is_active ?? '').trim()
+  const raw = templateStatus(tmpl)
   if (TEMPLATE_STATUS_LABELS[raw]) return TEMPLATE_STATUS_LABELS[raw]
   return isTemplateActive(tmpl) ? 'Đang dùng' : 'Ngừng dùng'
 }
 
 export function templateStatusTone(tmpl) {
   if (isTemplateActive(tmpl)) return 'ok'
-  if (String(tmpl?.is_active ?? '').trim() === 'NHAP') return 'draft'
+  if (isTemplateDraft(tmpl)) return 'draft'
   return 'muted'
 }
 
