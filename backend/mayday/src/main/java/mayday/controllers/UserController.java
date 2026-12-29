@@ -35,11 +35,11 @@ public class UserController {
             @RequestParam(defaultValue = "20", required = false) @Min(1) int limit,
             @RequestParam(required = false, name = "role_id") Long roleId
     ) {
-        var usersList = userService.getListUsers(page, limit, roleId);
+        var usersPage = userService.getListUsers(page, limit, roleId);
         return new ListUsersResponse(ApiResponseEnum.OK.getCodeAsString(),
                                      ApiResponseEnum.OK.getMessage(),
-                                     usersList,
-                                     usersList.size());
+                                     usersPage.getContent(),
+                                     (int) usersPage.getTotalElements());
     }
 
     @ResponseBody

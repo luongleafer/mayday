@@ -175,3 +175,28 @@ a {
   opacity: 1;
   cursor: default;
 }
+
+.patients-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.patients-page-btn {
+  min-height: 38px;
+  padding: 6px 16px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.patients-page-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 700px) {
+  .patients-pagination-controls {
+    flex-wrap: wrap;
+  }
+}

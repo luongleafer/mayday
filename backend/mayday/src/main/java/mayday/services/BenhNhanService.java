@@ -57,7 +57,7 @@ public class BenhNhanService {
         String searchKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
         int pageIndex = Math.max(0, page - 1);
         int pageSize = limit > 0 ? limit : 20;
-        if (sortBy != null && !List.of("full_name", "phone").contains(sortBy)
+        if (sortBy != null && !List.of("full_name", "phone", "user_id").contains(sortBy)
                 || !List.of("asc", "desc").contains(sortDir)) {
             throw new InvalidRequestException("Invalid patient sort");
         }

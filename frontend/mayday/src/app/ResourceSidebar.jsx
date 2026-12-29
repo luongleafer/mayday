@@ -6,7 +6,7 @@ import { canAccess, dashboardLink, getVisibleResourceGroups, notificationsLink, 
 import { Icon } from '../shared/ui/Icon.jsx'
 import './sidebar.css'
 
-export function ResourceSidebar({ sections, activeSectionId, pathname, session, collapsed = false, onToggle }) {
+export function ResourceSidebar({ sections, activeSectionId, pathname, session, collapsed = false, onToggle, unreadNotifications = 0 }) {
   const root = useRef(null)
   const toggle = useRef(null)
   const flyout = useRef(null)
@@ -61,10 +61,16 @@ export function ResourceSidebar({ sections, activeSectionId, pathname, session, 
   function item(link, child = false, index = 0) {
     const active = child ? activeSectionId === link.id || pathname === link.path
       : activeSectionId === link.id || pathname === link.path || pathname.startsWith(link.path + '/')
+    const badgeCount = link.id === notificationsLink.id ? Number(unreadNotifications) || 0 : 0
     return <li key={link.id}><RouteLink className={'u040-it' + (child ? ' is-child' : '')}
       style={{ '--i': index }} to={link.path} title={link.label} aria-label={link.label}
       aria-current={active ? 'page' : undefined} onClick={() => setSelection(null)}>
       <Icon name={link.icon} /><span className="u040-label">{link.label}</span>
+      {badgeCount > 0 && (
+        <span className="sidebar-notif-badge" aria-label={`${badgeCount} thông báo chưa đọc`}>
+          {badgeCount}
+        </span>
+      )}
     </RouteLink></li>
   }
 
