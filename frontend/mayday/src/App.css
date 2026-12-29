@@ -23,6 +23,19 @@
   padding-bottom: 48px;
 }
 
+.required-mark, .required { color: #c62828; font-weight: 600; }
+.number-input { position: relative; display: inline-flex; width: 100%; min-width: 0; vertical-align: middle; }
+.number-input > input[type="number"] { width: 100%; min-width: 0; padding-right: 48px; appearance: textfield; -moz-appearance: textfield; }
+.number-input > input::-webkit-inner-spin-button,
+.number-input > input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.number-input-controls { position: absolute; right: 5px; top: 5px; bottom: 5px; display: flex; flex-direction: column; width: 32px; border-left: 1px solid var(--line); }
+.number-input-controls > button { display: grid; place-items: center; flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--primary); cursor: pointer; }
+.number-input-controls > button:hover:not(:disabled) { background: var(--soft-blue); }
+.number-input-controls > button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.number-input-controls > button:disabled { opacity: .35; cursor: default; }
+.number-input-controls svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.number-input:has(.pagination-jump-input) { width: 112px; }
+
 .actions-menu-trigger {
   display: inline-grid;
   place-items: center;

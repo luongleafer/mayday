@@ -1,3 +1,4 @@
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useState } from 'react'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
@@ -243,7 +244,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
                 <div className="field">
                   <label htmlFor="patients-min-year">Năm sinh từ</label>
-                  <input
+                  <NumberInput
                     id="patients-min-year"
                     className="text-input"
                     type="number"
@@ -261,7 +262,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
 
                 <div className="field">
                   <label htmlFor="patients-max-year">Đến năm</label>
-                  <input
+                  <NumberInput
                     id="patients-max-year"
                     className="text-input"
                     type="number"

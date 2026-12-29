@@ -1,3 +1,5 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { medicalRecordsApi, medicalRecordErrorMessage } from './api/medicalRecords.js'
@@ -79,7 +81,7 @@ export function MedicalRecordAnswersView({ session, recordId, scope, onExpired, 
         return <label key={String(option.option_value)} className={'mr-option-pill' + (checked ? ' is-selected' : '')}><input type={row.type_question === 'checkbox' ? 'checkbox' : 'radio'} name={`answer-${row.key}`} checked={checked} disabled={saving} onChange={() => update(row, row.type_question === 'checkbox' ? checked ? value.filter(item => item !== option.option_value) : [...(value || []), option.option_value] : option.option_value)} />{option.option_text}</label>
       })}</div>
     }
-    return <input className="text-input" aria-label={row.question_text} type={['number', 'date'].includes(row.type_question) ? row.type_question : 'text'} step={row.type_question === 'number' ? 'any' : undefined} disabled={saving} value={value ?? ''} onChange={event => update(row, event.target.value)} />
+    return <NumberInput className="text-input" aria-label={row.question_text} type={['number', 'date'].includes(row.type_question) ? row.type_question : 'text'} step={row.type_question === 'number' ? 'any' : undefined} disabled={saving} value={value ?? ''} onChange={event => update(row, event.target.value)} />
   }
   return <div className="mr-page">
     <nav className="breadcrumb" aria-label="Đường dẫn"><RouteLink to={detailPath}>{formatRecordCode(recordId)}</RouteLink><span>›</span><strong>Phiếu trả lời</strong></nav>
@@ -92,7 +94,7 @@ export function MedicalRecordAnswersView({ session, recordId, scope, onExpired, 
       {state.form.preVisit && <section className="mr-card"><h2>Phiếu tự khai của bệnh nhân</h2><p className="mr-muted">Thông tin tham khảo, chỉ đọc tại màn hình này.</p><dl>{state.form.preVisit.rows.map(row => <div key={row.key}><dt>{row.question_text}</dt><dd className="visit-summary">{formatAnswer(row)}</dd></div>)}</dl></section>}
       <form onSubmit={save}><section className="mr-card mr-answers-list">
         {!state.form.rows.length && <p>Phiếu chưa có câu hỏi khả dụng.</p>}
-        {groups.map((group, index) => group.title ? <details key={group.key} className="mr-answer-group" open={index === 0}><summary>{group.title} · {group.items.length} mục</summary>{group.items.map(row => <fieldset key={row.key} className="mr-question-block"><legend>{row.question_text}{row.is_required ? ' *' : ''}</legend>{field(row)}</fieldset>)}</details> : group.items.map((row, rowIndex) => <fieldset key={row.key} className="mr-question-block"><legend>{rowIndex + 1}. {row.question_text}{row.is_required ? ' *' : ''}</legend>{field(row)}</fieldset>))}
+        {groups.map((group, index) => group.title ? <details key={group.key} className="mr-answer-group" open={index === 0}><summary>{group.title} · {group.items.length} mục</summary>{group.items.map(row => <fieldset key={row.key} className="mr-question-block"><legend>{row.question_text}{row.is_required && <RequiredMark />}</legend>{field(row)}</fieldset>)}</details> : group.items.map((row, rowIndex) => <fieldset key={row.key} className="mr-question-block"><legend>{rowIndex + 1}. {row.question_text}{row.is_required && <RequiredMark />}</legend>{field(row)}</fieldset>))}
       </section><div className="mr-form-actions">{editable && <button className="button button-primary" disabled={saving || !dirty}>{saving ? 'Đang lưu…' : 'Lưu câu trả lời'}</button>}</div></form>
     </>}
   </div>

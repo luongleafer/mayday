@@ -1,3 +1,5 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
@@ -544,7 +546,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <form className="tmpl-modal-form" onSubmit={handleSaveTemplate} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
-              <span>Tên mẫu phiếu *</span>
+              <span>Tên mẫu phiếu <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -567,7 +569,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
                 <span>Phiên bản</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
@@ -614,7 +616,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <form className="tmpl-modal-form" onSubmit={handleSaveSection} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
-              <span>Tiêu đề nội dung *</span>
+              <span>Tiêu đề nội dung <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -627,7 +629,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
                 <span>Thứ tự</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
@@ -683,7 +685,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
-                <span>Mã câu hỏi *</span>
+                <span>Mã câu hỏi <RequiredMark /></span>
                 <input
                   className="tmpl-input"
                   type="text"
@@ -713,7 +715,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             </div>
 
             <label className="tmpl-field">
-              <span>Nội dung câu hỏi *</span>
+              <span>Nội dung câu hỏi <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -736,7 +738,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
               </label>
               <label className="tmpl-field">
                 <span>Thứ tự</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
@@ -944,7 +946,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                           ))}
                         </div>
                       ) : (
-                        <input
+                        <NumberInput
                           className="tmpl-input"
                           type={q.type_question === 'number' ? 'number' : q.type_question === 'date' ? 'date' : 'text'}
                           placeholder={q.placeholder || 'Nhập câu trả lời...'}

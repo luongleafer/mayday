@@ -1,3 +1,4 @@
+import { NumberInput } from './NumberInput.jsx'
 import { useState } from 'react'
 import { getPageItems } from '../pagination.js'
 
@@ -68,7 +69,7 @@ export function PaginationNumbers({
         if (typeof item !== 'number') {
           if (jumpOpen) {
             return (
-              <input
+              <NumberInput
                 key={item}
                 className="pagination-jump-input"
                 type="number"

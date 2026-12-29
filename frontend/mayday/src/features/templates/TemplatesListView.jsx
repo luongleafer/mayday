@@ -1,3 +1,5 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useState } from 'react'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
@@ -352,7 +354,7 @@ export function TemplatesListView({ session, onExpired }) {
             )}
 
             <label className="tmpl-field">
-              <span>Mã định danh mẫu *</span>
+              <span>Mã định danh mẫu <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -365,7 +367,7 @@ export function TemplatesListView({ session, onExpired }) {
             </label>
 
             <label className="tmpl-field">
-              <span>Tên mẫu phiếu *</span>
+              <span>Tên mẫu phiếu <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -392,7 +394,7 @@ export function TemplatesListView({ session, onExpired }) {
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
                 <span>Phiên bản</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
@@ -417,8 +419,8 @@ export function TemplatesListView({ session, onExpired }) {
               </label>
             </div>
 
+            <small className="tmpl-form-hint">{editingPublished ? 'Mẫu đã phát hành không sửa nội dung; có thể ngừng dùng.' : 'Lưu bản nháp, thêm câu hỏi rồi chọn Phát hành trong menu Thao tác.'}</small>
             <div className="tmpl-modal-actions">
-              <small>{editingPublished ? 'Mẫu đã phát hành không sửa nội dung; có thể ngừng dùng.' : 'Lưu bản nháp, thêm câu hỏi rồi chọn Phát hành trong menu Thao tác.'}</small>
               <button
                 type="button"
                 className="button button-secondary"

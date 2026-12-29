@@ -1,3 +1,4 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
@@ -97,7 +98,7 @@ function StaffAssignmentFields({ idPrefix, catalog, loading, values, onChange })
   return (
     <div className="admin-form-grid">
       <div className="admin-field">
-        <label htmlFor={`${idPrefix}-branch`}>Chi nhánh làm việc *</label>
+        <label htmlFor={`${idPrefix}-branch`}>Chi nhánh làm việc <RequiredMark /></label>
         <select
           id={`${idPrefix}-branch`}
           className="admin-select"
@@ -120,7 +121,7 @@ function StaffAssignmentFields({ idPrefix, catalog, loading, values, onChange })
         </select>
       </div>
       <div className="admin-field">
-        <label htmlFor={`${idPrefix}-department`}>Khoa phòng *</label>
+        <label htmlFor={`${idPrefix}-department`}>Khoa phòng <RequiredMark /></label>
         <select
           id={`${idPrefix}-department`}
           className="admin-select"
@@ -752,7 +753,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
             )}
 
             <div className="admin-field">
-              <label htmlFor="modal-user-name">Họ và tên *</label>
+              <label htmlFor="modal-user-name">Họ và tên <RequiredMark /></label>
               <input
                 id="modal-user-name"
                 className="admin-input"
@@ -764,7 +765,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
             </div>
 
             <div className="admin-field">
-              <label htmlFor="modal-user-phone">Số điện thoại *</label>
+              <label htmlFor="modal-user-phone">Số điện thoại <RequiredMark /></label>
               <input
                 id="modal-user-phone"
                 className="admin-input"
@@ -776,7 +777,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
             </div>
 
             <div className="admin-field">
-              <label htmlFor="modal-user-password">Mật khẩu khởi tạo *</label>
+              <label htmlFor="modal-user-password">Mật khẩu khởi tạo <RequiredMark /></label>
               <input
                 id="modal-user-password"
                 className="admin-input"
@@ -802,7 +803,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 />
               </div>
               <div className="admin-field">
-                <label htmlFor="modal-user-role">Vai trò *</label>
+                <label htmlFor="modal-user-role">Vai trò <RequiredMark /></label>
                 <RoleSelect
                   id="modal-user-role"
                   value={effectiveCreateRoleId}
@@ -961,7 +962,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 )}
 
                 <div className="admin-field">
-                  <label htmlFor="modal-edit-user-name">Họ và tên *</label>
+                  <label htmlFor="modal-edit-user-name">Họ và tên <RequiredMark /></label>
                   <input
                     id="modal-edit-user-name"
                     className="admin-input"
@@ -986,7 +987,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                     />
                   </div>
                   <div className="admin-field">
-                    <label htmlFor="modal-edit-user-role">Vai trò *</label>
+                    <label htmlFor="modal-edit-user-role">Vai trò <RequiredMark /></label>
                     <RoleSelect
                       id="modal-edit-user-role"
                       value={editForm.role_id}
@@ -1045,7 +1046,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 )}
 
                 <div className="admin-field">
-                  <label htmlFor="modal-assign-branch">Chi nhánh *</label>
+                  <label htmlFor="modal-assign-branch">Chi nhánh <RequiredMark /></label>
                   <select
                     id="modal-assign-branch"
                     className="admin-select"
@@ -1068,7 +1069,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 </div>
 
                 <div className="admin-field">
-                  <label htmlFor="modal-assign-dept">Khoa *</label>
+                  <label htmlFor="modal-assign-dept">Khoa <RequiredMark /></label>
                   <select
                     id="modal-assign-dept"
                     className="admin-select"
@@ -1268,7 +1269,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
 
         <div className="admin-form-grid">
           <div className="admin-field">
-            <label htmlFor="user-create-name">Họ và tên *</label>
+            <label htmlFor="user-create-name">Họ và tên <RequiredMark /></label>
             <input
               id="user-create-name"
               className="admin-input"
@@ -1279,7 +1280,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
           <div className="admin-field">
-            <label htmlFor="user-create-phone">Số điện thoại *</label>
+            <label htmlFor="user-create-phone">Số điện thoại <RequiredMark /></label>
             <input
               id="user-create-phone"
               className="admin-input"
@@ -1290,7 +1291,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
           <div className="admin-field admin-field-full">
-            <label htmlFor="user-create-password">Mật khẩu khởi tạo *</label>
+            <label htmlFor="user-create-password">Mật khẩu khởi tạo <RequiredMark /></label>
             <input
               id="user-create-password"
               className="admin-input"
@@ -1318,7 +1319,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
           <div className="admin-field">
-            <label htmlFor="user-create-role">Vai trò *</label>
+            <label htmlFor="user-create-role">Vai trò <RequiredMark /></label>
             <RoleSelect
               id="user-create-role"
               value={effectiveRoleId}
@@ -1633,7 +1634,7 @@ function UserEditView({ userId, session, roles, onSuccess, onExpired }) {
 
             <div className="admin-form-grid">
               <div className="admin-field">
-                <label htmlFor="user-edit-name">Họ và tên *</label>
+                <label htmlFor="user-edit-name">Họ và tên <RequiredMark /></label>
                 <input
                   id="user-edit-name"
                   className="admin-input"
@@ -1656,7 +1657,7 @@ function UserEditView({ userId, session, roles, onSuccess, onExpired }) {
                 />
               </div>
               <div className="admin-field">
-                <label htmlFor="user-edit-role">Vai trò *</label>
+                <label htmlFor="user-edit-role">Vai trò <RequiredMark /></label>
                 <RoleSelect
                   id="user-edit-role"
                   value={form.role_id}
@@ -1845,7 +1846,7 @@ function UserAssignView({ userId, session, roles, onSuccess, onExpired }) {
 
             <div className="admin-form-grid">
               <div className="admin-field">
-                <label htmlFor="assign-branch">Chi nhánh *</label>
+                <label htmlFor="assign-branch">Chi nhánh <RequiredMark /></label>
                 <select
                   id="assign-branch"
                   className="admin-select"
@@ -1866,7 +1867,7 @@ function UserAssignView({ userId, session, roles, onSuccess, onExpired }) {
                 </select>
               </div>
               <div className="admin-field">
-                <label htmlFor="assign-department">Khoa *</label>
+                <label htmlFor="assign-department">Khoa <RequiredMark /></label>
                 <select
                   id="assign-department"
                   className="admin-select"

@@ -1,3 +1,4 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
@@ -504,7 +505,7 @@ function RolesTreeView({
             )}
 
             <div className="admin-field">
-              <label htmlFor="modal-role-name">Tên vai trò *</label>
+              <label htmlFor="modal-role-name">Tên vai trò <RequiredMark /></label>
               <input
                 id="modal-role-name"
                 className="admin-input"
@@ -992,7 +993,7 @@ function PermissionsListView({
             )}
 
             <div className="admin-field">
-              <label htmlFor="modal-perm-name">Tên định danh *</label>
+              <label htmlFor="modal-perm-name">Tên định danh <RequiredMark /></label>
               <input
                 id="modal-perm-name"
                 className="admin-input"

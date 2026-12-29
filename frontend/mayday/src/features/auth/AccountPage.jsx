@@ -1,3 +1,4 @@
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
@@ -85,7 +86,7 @@ export function AccountPage({ session, sections, onSignOut, onExpired, password 
               <label>Số điện thoại<input className="text-input" value={profile.phone || ''} readOnly /><small>Số điện thoại đăng nhập không thể thay đổi tại đây.</small></label>
               <label>Giới tính<select className="text-input" name="gender" defaultValue={profile.gender || ''}><option value="">Chưa cập nhật</option><option value="Nam">Nam</option><option value="Nu">Nữ</option></select></label>
               {!profile.year_of_birth && <label>Ngày sinh<input className="text-input" name="date_of_birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)} /></label>}
-              {fields.filter(([name]) => name !== 'year_of_birth' || profile.year_of_birth).map(([name, label, type = 'text']) => <label key={name}>{label}<input className="text-input" name={name} type={type} defaultValue={profile[name] ?? ''} required={name === 'full_name'} min={type === 'number' ? 1900 : undefined} max={type === 'number' ? new Date().getFullYear() : undefined} /></label>)}
+              {fields.filter(([name]) => name !== 'year_of_birth' || profile.year_of_birth).map(([name, label, type = 'text']) => <label key={name}>{label}<NumberInput className="text-input" name={name} type={type} defaultValue={profile[name] ?? ''} required={name === 'full_name'} min={type === 'number' ? 1900 : undefined} max={type === 'number' ? new Date().getFullYear() : undefined} /></label>)}
             </>}
         </fieldset>
         <div className="account-footer"><button className="button button-primary" disabled={busy}>{busy ? 'Đang lưu…' : password ? 'Đổi mật khẩu' : 'Lưu thay đổi'}</button></div>
