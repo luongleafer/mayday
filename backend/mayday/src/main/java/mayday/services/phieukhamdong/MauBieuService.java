@@ -10,6 +10,7 @@ import mayday.dto.responses.TemplateDetailResponse;
 import mayday.dto.responses.TemplateListResponse;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.bieumaukham.TrangThaiMauType;
+import mayday.entities.hosobenhan.TrangThaiBenhAnType;
 import mayday.exceptions.api.InvalidParameterValueException;
 import mayday.exceptions.api.NotAccessException;
 import mayday.exceptions.api.NotFoundException;
@@ -139,6 +140,12 @@ public class MauBieuService {
         if (hoSoBenhAnRepository.existsHoSoBenhAnByMaMauBanDau(templateId))
             throw new NotAccessException("Template being used by medical records can't be deleted");
         mauBieuRepository.deleteById(templateId);
+    }
+
+    @SetDoctor
+    @Transactional
+    public void publishTemplate(Long templateId, Long doctorId) {
+        mauBieuRepository.publishTemplate(templateId);
     }
 
 }
