@@ -301,8 +301,13 @@
 }
 
 .admin-table-actions {
+  width: 100px;
   text-align: right;
   white-space: nowrap;
+}
+
+.admin-table-actions > .actions-menu-trigger {
+  margin-left: auto;
 }
 
 .admin-row-actions {

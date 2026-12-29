@@ -1,3 +1,4 @@
+import { WheelDateInput as DateInput } from '../../shared/ui/WheelDateInput.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
@@ -12,7 +13,8 @@ import { patientErrorMessage, patientsApi } from '../patients/api/patients.js'
 import { uas7Api, uas7Error } from './api.js'
 import { addDays, cyclePayload, cycleStatusLabel, formatScoreDate, localToday, scorePayload, uas7Route } from './model.js'
 import './uas7.css'
-import { Uas7Chart, demoRecords } from './Uas7Chart.jsx'
+import { Uas7Chart } from './Uas7Chart.jsx'
+import { demoRecords } from './demoRecords.js'
 
 function LoadingState({ message }) {
   return <Card pad="large" className="uas7-loading" role="status" aria-label={message}><span className="uas7-loading-icon" aria-hidden="true"><Icon name="department-allergy" /></span><span className="uas7-loading-copy">{message}</span><span className="uas7-loading-lines" aria-hidden="true"><i /><i /><i /></span></Card>
@@ -20,164 +22,6 @@ function LoadingState({ message }) {
 
 function ErrorState({ error, onRetry }) {
   return <div className="uas7-state" role="alert"><Icon name="info" /><h2>Không thể tải dữ liệu</h2><p>{uas7Error(error)}</p><button className="button button-secondary" type="button" onClick={onRetry}>Thử lại</button></div>
-}
-
-function dateDisplay(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return ''
-  const [year, month, day] = value.split('-')
-  return `${day}/${month}/${year}`
-}
-
-function dateValue(display) {
-  const match = String(display).trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-  if (!match) return ''
-  const [, day, month, year] = match
-  const value = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-  const parsed = new Date(value + 'T00:00:00Z')
-  return parsed.toISOString().slice(0, 10) === value ? value : ''
-}
-
-function invalidDateMessage(display, max = localToday()) {
-  const match = String(display).trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-  if (!match) return 'Nhập ngày theo dạng dd/mm/yyyy.'
-  const [, day, month, year] = match
-  const value = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-  if (value > max) return `Không thể chọn ngày sau hôm nay (${dateDisplay(max)}).`
-  if (Number(month) === 2) {
-    const leap = Number(year) % 4 === 0 && (Number(year) % 100 !== 0 || Number(year) % 400 === 0)
-    return `Ngày không tồn tại. Tháng 2 năm ${year} chỉ có ${leap ? 29 : 28} ngày.`
-  }
-  return 'Ngày không tồn tại. Kiểm tra lại ngày và tháng.'
-}
-
-const monthNames = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12']
-
-function WheelColumn({ label, values, selected, format, onSelect }) {
-  const listRef = useRef(null)
-  useEffect(() => {
-    const index = values.indexOf(selected)
-    if (index < 0 || !listRef.current) return
-    // Keep the selected value on the bottom visible row when opening, without jumping on subsequent clicks.
-    listRef.current.scrollTop = Math.max(0, (index - 2) * 36)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return <div className="uas7-wheel-column">
-    <small>{label}</small>
-    <div ref={listRef} className="uas7-wheel-list" role="listbox" aria-label={label}>
-      {values.map(value => <button key={value} type="button" role="option" aria-selected={value === selected} className={value === selected ? 'is-selected' : ''} onClick={() => onSelect(value)}>{format(value)}</button>)}
-    </div>
-  </div>
-}
-
-function DateInput({ value, onChange, required = false, disabled = false, min = '', max = localToday(), placeholder = 'dd/mm/yyyy' }) {
-  const [today, setToday] = useState(max)
-  const [display, setDisplay] = useState(() => dateDisplay(value))
-  const [error, setError] = useState('')
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-  useEffect(() => {
-    if (!open) return
-    function handleOutsidePointerDown(event) {
-      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false)
-    }
-    function handleEscape(event) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', handleOutsidePointerDown)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('pointerdown', handleOutsidePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [open])
-  useEffect(() => {
-    const refreshToday = () => setToday(localToday())
-    refreshToday()
-    const timer = window.setInterval(refreshToday, 60000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const effectiveMax = today || max
-  const initialDate = value ? new Date(value + 'T00:00:00Z') : min ? new Date(min + 'T00:00:00Z') : new Date(effectiveMax + 'T00:00:00Z')
-  const [cursor, setCursor] = useState({ year: initialDate.getUTCFullYear(), month: initialDate.getUTCMonth() })
-  useEffect(() => {
-    setDisplay(dateDisplay(value))
-    setError('')
-    if (value) {
-      const date = new Date(value + 'T00:00:00Z')
-      setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() })
-    }
-  }, [value])
-
-  function commit(nextDisplay) {
-    const trimmed = nextDisplay.trim()
-    const nextValue = dateValue(trimmed)
-    const outOfRange = nextValue && ((min && nextValue < min) || (effectiveMax && nextValue > effectiveMax))
-    if (nextValue && !outOfRange) {
-      setError('')
-      setDisplay(dateDisplay(nextValue))
-      onChange({ target: { value: nextValue } })
-    } else if (!trimmed) {
-      setError('')
-      onChange({ target: { value: '' } })
-    } else {
-      setError(outOfRange
-        ? min && nextValue < min
-          ? `Không thể chọn ngày trước ngày bắt đầu (${dateDisplay(min)}).`
-          : `Không thể chọn ngày sau hôm nay (${dateDisplay(effectiveMax)}).`
-        : invalidDateMessage(trimmed, effectiveMax))
-      onChange({ target: { value: '' } })
-    }
-  }
-
-  function selectDate(nextValue) {
-    setError('')
-    setDisplay(dateDisplay(nextValue))
-    onChange({ target: { value: nextValue } })
-  }
-
-  const selectedDate = value ? new Date(value + 'T00:00:00Z') : new Date(localToday() + 'T00:00:00Z')
-  const wheelDay = selectedDate.getUTCDate()
-  const wheelMonth = cursor.month
-  const wheelYear = cursor.year
-  const maxDate = new Date(effectiveMax + 'T00:00:00Z')
-  const maxYear = maxDate.getUTCFullYear()
-  const maxMonth = maxDate.getUTCMonth()
-  const maxDay = maxDate.getUTCDate()
-  const daysInCursorMonth = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate()
-  const wheelDays = Array.from({ length: daysInCursorMonth }, (_, index) => index + 1).filter(day => {
-    const candidate = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-    return (!min || candidate >= min) && candidate <= effectiveMax
-  })
-  const wheelMonths = Array.from({ length: 12 }, (_, index) => index).filter(month => cursor.year < maxYear || month <= maxMonth)
-  const wheelYears = Array.from({ length: maxYear - 1900 + 1 }, (_, index) => 1900 + index)
-  function selectWheel(part, next) {
-    const nextYear = part === 'year' ? next : wheelYear
-    const nextMonth = part === 'month' ? next : wheelMonth
-    const maxDayInMonth = new Date(Date.UTC(nextYear, nextMonth + 1, 0)).getUTCDate()
-    const latestDay = nextYear === maxYear && nextMonth === maxMonth ? maxDay : maxDayInMonth
-    const nextDay = Math.min(wheelDay, latestDay)
-    const nextValue = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`
-    if ((min && nextValue < min) || nextValue > effectiveMax) return
-    setCursor({ year: nextYear, month: nextMonth })
-    selectDate(nextValue)
-  }
-  return <span ref={rootRef} className={'uas7-date-input' + (error ? ' has-error' : '')}>
-    <span className="uas7-date-control">
-      <input className="uas7-date-text" type="text" inputMode="numeric" placeholder={placeholder}
-        aria-label="Ngày, định dạng ngày tháng năm" aria-invalid={Boolean(error)} aria-describedby={error ? 'uas7-date-error' : undefined}
-        required={required} disabled={disabled} value={display}
-        onChange={event => { setDisplay(event.target.value); if (error) setError('') }}
-        onBlur={() => commit(display)}
-        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
-      <button className="uas7-calendar-button" type="button" aria-label="Mở lịch chọn ngày" disabled={disabled} onClick={() => setOpen(current => !current)}>▣</button>
-    </span>
-    {open && <span className="uas7-calendar-popup" role="dialog" aria-label="Lịch chọn ngày">
-      <span className="uas7-calendar-toolbar"><strong>Chọn ngày</strong></span>
-      <span className="uas7-wheel-picker" aria-label="Chọn ngày tháng năm"><WheelColumn label="Ngày" values={wheelDays} selected={wheelDay} format={day => String(day).padStart(2, '0')} onSelect={day => selectDate(`${wheelYear}-${String(wheelMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`)} /><WheelColumn label="Tháng" values={wheelMonths} selected={wheelMonth} format={month => monthNames[month].replace('Tháng ', '')} onSelect={month => selectWheel('month', month)} /><WheelColumn label="Năm" values={wheelYears} selected={wheelYear} format={String} onSelect={year => selectWheel('year', year)} /></span>
-    </span>}
-    {error && <small id="uas7-date-error" className="uas7-date-error" role="alert">{error}</small>}
-  </span>
 }
 
 const PAGE_SIZE = 10
@@ -515,14 +359,14 @@ function ClinicianCycles({ request, onRetry, onSelectRange, recordId }) {
     </div>}
     {request.status === 'success' && (cycles.length ? <>
       <div className="uas7-table-wrap">
-        <table>
-          <thead><tr><th>Thời gian</th><th>Ngày hợp lệ</th><th>Tổng UAS7</th><th>Nhật ký</th></tr></thead>
+        <table className="uas7-cycles-table">
+          <thead><tr><th scope="col">Khoảng theo dõi</th><th scope="col">Ngày hợp lệ</th><th scope="col">Điểm UAS7 (7 ngày)</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{cycles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE).map(cycle => <tr key={cycle.cycle_id}>
             <td>{formatScoreDate(cycle.start_date)} – {formatScoreDate(cycle.end_date)}</td>
             <td>{cycle.valid_days}/7 ngày</td>
             <td>{cycle.total_score != null ? <b className="uas7-score-pill">{cycle.total_score} / 42</b> : 'Chưa đủ dữ liệu'}</td>
             <td><button className="button button-secondary" type="button"
-              onClick={() => onSelectRange({ from: cycle.start_date, to: cycle.end_date })}>Xem các ngày</button></td>
+              onClick={() => onSelectRange({ from: cycle.start_date, to: cycle.end_date })}>Xem nhật ký</button></td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -590,7 +434,7 @@ function History({ patientId, recordId, patientName, session, onExpired, api }) 
         </label>
         <button type="button" onClick={() => updateRange({ from: '', to: '' })}>Xóa bộ lọc</button>
       </div>
-      <Uas7Chart key={range.from + range.to + preview} records={filtered} preview={preview} />
+      <Uas7Chart key={range.from + range.to + preview} records={filtered} preview={preview} showDataTable={false} />
       <div className="uas7-table-wrap">
         <table>
           <thead><tr><th>Ngày chấm</th><th>ISS7 · Ngứa</th><th>HSS7 · Sẩn phù</th><th>Tổng ngày</th><th>Bệnh án</th></tr></thead>

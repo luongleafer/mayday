@@ -1,3 +1,5 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
+import { NumberInput } from '../../shared/ui/NumberInput.jsx'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
@@ -5,8 +7,8 @@ import { templateErrorMessage, templatesApi } from './api/templates.js'
 import {
   FILLED_BY_LABELS,
   formatDisplayCondition,
-  isTemplateActive,
   isTemplateDraft,
+  templateStatus,
   QUESTION_TYPE_LABELS,
   shouldShowQuestion,
   templateStatusLabel,
@@ -14,6 +16,7 @@ import {
   validateQuestionForm,
   validateSectionForm,
   validateTemplateForm,
+  templateEditChanges,
 } from './model/templates.js'
 
 export function TemplateDetailView({ session, templateId, onExpired }) {
@@ -109,7 +112,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       name: template.name || '',
       description: template.description || '',
       version: String(template.version || '1'),
-      isActive: template.is_active || 'NHAP',
+      isActive: templateStatus(template) || 'NHAP',
     }
     setTmplForm(initial)
     setTmplInitialForm(initial)
@@ -130,12 +133,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     try {
       await templatesApi.update(
         template.id ?? templateId,
-        {
-          name: tmplForm.name,
-          description: tmplForm.description,
-          version: tmplForm.version,
-          isActive: tmplForm.isActive,
-        },
+        templateEditChanges(tmplForm, tmplInitialForm),
         { accessToken: session.accessToken },
       )
       setEditTmplOpen(false)
@@ -165,7 +163,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
       title: section?.title || '',
       order: String(section?.order ?? sections.length + 1),
       isRequired: isReq ? '1' : '0',
-      filledBy: section?.filled_by || 'patient',
+      filledBy: section?.filled_by === 'patdoc' ? 'docpat' : section?.filled_by || 'patient',
     }
     setSectionForm(initial)
     setSectionErrors({})
@@ -548,11 +546,12 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <form className="tmpl-modal-form" onSubmit={handleSaveTemplate} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
-              <span>Tên mẫu phiếu *</span>
+              <span>Tên mẫu phiếu <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
                 value={tmplForm.name}
+                disabled={!canEditSections || busy}
                 onChange={(e) => setTmplForm((v) => ({ ...v, name: e.target.value }))}
               />
               {tmplErrors.name && <small className="tmpl-field-err">{tmplErrors.name}</small>}
@@ -563,17 +562,19 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 className="tmpl-textarea"
                 rows={2}
                 value={tmplForm.description}
+                disabled={!canEditSections || busy}
                 onChange={(e) => setTmplForm((v) => ({ ...v, description: e.target.value }))}
               />
             </label>
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
                 <span>Phiên bản</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
                   value={tmplForm.version}
+                  disabled
                   onChange={(e) => setTmplForm((v) => ({ ...v, version: e.target.value }))}
                 />
               </label>
@@ -584,8 +585,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   value={tmplForm.isActive}
                   onChange={(e) => setTmplForm((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="NHAP">Bản nháp</option>
-                  <option value="DANG_DUNG">Đang dùng</option>
+                  <option value="NHAP" disabled={!canEditSections}>Bản nháp</option>
+                  {tmplInitialForm?.isActive === 'DANG_DUNG' && <option value="DANG_DUNG">Đang dùng (giữ nguyên)</option>}
                   <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
               </label>
@@ -615,7 +616,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
           <form className="tmpl-modal-form" onSubmit={handleSaveSection} noValidate>
             {modalError && <div className="tmpl-banner tmpl-banner-error">{modalError}</div>}
             <label className="tmpl-field">
-              <span>Tiêu đề nội dung *</span>
+              <span>Tiêu đề nội dung <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -628,7 +629,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
                 <span>Thứ tự</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
@@ -684,7 +685,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
 
             <div className="tmpl-two-cols">
               <label className="tmpl-field">
-                <span>Mã câu hỏi *</span>
+                <span>Mã câu hỏi <RequiredMark /></span>
                 <input
                   className="tmpl-input"
                   type="text"
@@ -714,7 +715,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
             </div>
 
             <label className="tmpl-field">
-              <span>Nội dung câu hỏi *</span>
+              <span>Nội dung câu hỏi <RequiredMark /></span>
               <input
                 className="tmpl-input"
                 type="text"
@@ -737,7 +738,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
               </label>
               <label className="tmpl-field">
                 <span>Thứ tự</span>
-                <input
+                <NumberInput
                   className="tmpl-input"
                   type="number"
                   min="1"
@@ -945,7 +946,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                           ))}
                         </div>
                       ) : (
-                        <input
+                        <NumberInput
                           className="tmpl-input"
                           type={q.type_question === 'number' ? 'number' : q.type_question === 'date' ? 'date' : 'text'}
                           placeholder={q.placeholder || 'Nhập câu trả lời...'}

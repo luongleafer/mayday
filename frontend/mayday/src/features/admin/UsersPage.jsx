@@ -1,8 +1,10 @@
+import { RequiredMark } from '../../shared/ui/RequiredMark.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
 import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { loadBranches, loadDepartments, loadRooms } from '../facilities/api/catalog.js'
 import { paginationBounds } from '../patients/model/patients.js'
@@ -18,34 +20,6 @@ import {
 import './admin.css'
 
 const PAGE_LIMIT = 10
-
-function EyeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  )
-}
-
-function EditIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  )
-}
-
-function TrashIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 6h18" />
-      <path d="M8 6V4h8v2" />
-      <path d="M19 6l-1 14H6L5 6" />
-    </svg>
-  )
-}
 
 function RoleSelect({ id, value, options, onChange, placeholder = 'Chọn vai trò', openUp = false }) {
   const [open, setOpen] = useState(false)
@@ -124,7 +98,7 @@ function StaffAssignmentFields({ idPrefix, catalog, loading, values, onChange })
   return (
     <div className="admin-form-grid">
       <div className="admin-field">
-        <label htmlFor={`${idPrefix}-branch`}>Chi nhánh làm việc *</label>
+        <label htmlFor={`${idPrefix}-branch`}>Chi nhánh làm việc <RequiredMark /></label>
         <select
           id={`${idPrefix}-branch`}
           className="admin-select"
@@ -147,7 +121,7 @@ function StaffAssignmentFields({ idPrefix, catalog, loading, values, onChange })
         </select>
       </div>
       <div className="admin-field">
-        <label htmlFor={`${idPrefix}-department`}>Khoa phòng *</label>
+        <label htmlFor={`${idPrefix}-department`}>Khoa phòng <RequiredMark /></label>
         <select
           id={`${idPrefix}-department`}
           className="admin-select"
@@ -298,7 +272,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
     room_id: '',
   })
   const [createCatalog, setCreateCatalog] = useState({ branches: [], departments: [], rooms: [] })
-  const [createCatalogLoading, setCreateCatalogLoading] = useState(false)
+  const [createCatalogLoadedFor, setCreateCatalogLoadedFor] = useState(null)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [detailTarget, setDetailTarget] = useState(null)
@@ -542,12 +516,11 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
 
   const effectiveCreateRoleId = createForm.role_id || (roles[0]?.id ? String(roles[0].id) : '')
   const createIsStaff = isStaffRole(effectiveCreateRoleId, roles)
+  const createCatalogLoading = createOpen && createIsStaff && createCatalogLoadedFor !== session.accessToken
 
   useEffect(() => {
-    if (!createOpen || !createIsStaff || createCatalog.branches.length > 0) return
-    let active = true
-    setCreateCatalogLoading(true)
-    Promise.all([
+    if (!createOpen || !createIsStaff || createCatalogLoadedFor === session.accessToken) return
+    let active = true    Promise.all([
       loadBranches(undefined, { accessToken: session.accessToken }),
       loadDepartments(undefined, { accessToken: session.accessToken }),
       loadRooms(undefined, { accessToken: session.accessToken }),
@@ -573,10 +546,10 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
         else setCreateError(adminErrorMessage(err, 'Không thể tải danh mục chi nhánh, khoa phòng.'))
       })
       .finally(() => {
-        if (active) setCreateCatalogLoading(false)
+        if (active) setCreateCatalogLoadedFor(session.accessToken)
       })
     return () => { active = false }
-  }, [createOpen, createIsStaff, createCatalog.branches.length, session.accessToken, onExpired])
+  }, [createOpen, createIsStaff, createCatalogLoadedFor, session.accessToken, onExpired])
 
   function openCreateModal() {
     const firstBranch = createCatalog.branches[0]?.id ? String(createCatalog.branches[0].id) : ''
@@ -593,6 +566,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
       room_id: '',
     })
     setCreateError('')
+    if (!createCatalog.branches.length) setCreateCatalogLoadedFor(null)
     setCreateOpen(true)
   }
 
@@ -703,7 +677,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                   <th scope="col">Số điện thoại</th>
                   <th scope="col">Vai trò</th>
                   <th scope="col">Trạng thái</th>
-                  <th scope="col" aria-hidden="true" />
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -721,35 +695,11 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                         </span>
                       </td>
                       <td className="admin-table-actions">
-                        <div className="admin-row-actions">
-                          <button
-                            type="button"
-                            className="admin-icon-btn"
-                            aria-label={`Xem ${user.full_name || user.user_id}`}
-                            title="Xem chi tiết"
-                            onClick={() => openDetailModal(user)}
-                          >
-                            <EyeIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className="admin-icon-btn"
-                            aria-label={`Sửa ${user.full_name || user.user_id}`}
-                            title="Sửa người dùng"
-                            onClick={() => openEditModal(user)}
-                          >
-                            <EditIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className="admin-icon-btn admin-icon-btn-danger"
-                            aria-label={`Xóa ${user.full_name || user.user_id}`}
-                            title="Xóa"
-                            onClick={() => setDeleteTarget(user)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </div>
+                        <ActionsMenu label={user.full_name || user.user_id} actions={[
+                          { label: 'Xem chi tiết', onSelect: () => openDetailModal(user) },
+                          { label: 'Sửa người dùng', onSelect: () => openEditModal(user) },
+                          { label: 'Xóa', danger: true, onSelect: () => setDeleteTarget(user) },
+                        ]} />
                       </td>
                     </tr>
                   )
@@ -803,7 +753,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
             )}
 
             <div className="admin-field">
-              <label htmlFor="modal-user-name">Họ và tên *</label>
+              <label htmlFor="modal-user-name">Họ và tên <RequiredMark /></label>
               <input
                 id="modal-user-name"
                 className="admin-input"
@@ -815,7 +765,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
             </div>
 
             <div className="admin-field">
-              <label htmlFor="modal-user-phone">Số điện thoại *</label>
+              <label htmlFor="modal-user-phone">Số điện thoại <RequiredMark /></label>
               <input
                 id="modal-user-phone"
                 className="admin-input"
@@ -827,7 +777,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
             </div>
 
             <div className="admin-field">
-              <label htmlFor="modal-user-password">Mật khẩu khởi tạo *</label>
+              <label htmlFor="modal-user-password">Mật khẩu khởi tạo <RequiredMark /></label>
               <input
                 id="modal-user-password"
                 className="admin-input"
@@ -853,7 +803,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 />
               </div>
               <div className="admin-field">
-                <label htmlFor="modal-user-role">Vai trò *</label>
+                <label htmlFor="modal-user-role">Vai trò <RequiredMark /></label>
                 <RoleSelect
                   id="modal-user-role"
                   value={effectiveCreateRoleId}
@@ -1012,7 +962,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 )}
 
                 <div className="admin-field">
-                  <label htmlFor="modal-edit-user-name">Họ và tên *</label>
+                  <label htmlFor="modal-edit-user-name">Họ và tên <RequiredMark /></label>
                   <input
                     id="modal-edit-user-name"
                     className="admin-input"
@@ -1037,7 +987,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                     />
                   </div>
                   <div className="admin-field">
-                    <label htmlFor="modal-edit-user-role">Vai trò *</label>
+                    <label htmlFor="modal-edit-user-role">Vai trò <RequiredMark /></label>
                     <RoleSelect
                       id="modal-edit-user-role"
                       value={editForm.role_id}
@@ -1096,7 +1046,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 )}
 
                 <div className="admin-field">
-                  <label htmlFor="modal-assign-branch">Chi nhánh *</label>
+                  <label htmlFor="modal-assign-branch">Chi nhánh <RequiredMark /></label>
                   <select
                     id="modal-assign-branch"
                     className="admin-select"
@@ -1119,7 +1069,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
                 </div>
 
                 <div className="admin-field">
-                  <label htmlFor="modal-assign-dept">Khoa *</label>
+                  <label htmlFor="modal-assign-dept">Khoa <RequiredMark /></label>
                   <select
                     id="modal-assign-dept"
                     className="admin-select"
@@ -1216,18 +1166,17 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
     room_id: '',
   })
   const [catalog, setCatalog] = useState({ branches: [], departments: [], rooms: [] })
-  const [catalogLoading, setCatalogLoading] = useState(false)
+  const [catalogLoadedFor, setCatalogLoadedFor] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   const effectiveRoleId = form.role_id || (roles[0]?.id ? String(roles[0].id) : '')
   const staffRole = isStaffRole(effectiveRoleId, roles)
+  const catalogLoading = staffRole && catalogLoadedFor !== session.accessToken
 
   useEffect(() => {
-    if (!staffRole || catalog.branches.length > 0) return
-    let active = true
-    setCatalogLoading(true)
-    Promise.all([
+    if (!staffRole || catalogLoadedFor === session.accessToken) return
+    let active = true    Promise.all([
       loadBranches(undefined, { accessToken: session.accessToken }),
       loadDepartments(undefined, { accessToken: session.accessToken }),
       loadRooms(undefined, { accessToken: session.accessToken }),
@@ -1253,10 +1202,10 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
         else setError(adminErrorMessage(err, 'Không thể tải danh mục chi nhánh, khoa phòng.'))
       })
       .finally(() => {
-        if (active) setCatalogLoading(false)
+        if (active) setCatalogLoadedFor(session.accessToken)
       })
     return () => { active = false }
-  }, [staffRole, catalog.branches.length, session.accessToken, onExpired])
+  }, [staffRole, catalogLoadedFor, session.accessToken, onExpired])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -1320,7 +1269,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
 
         <div className="admin-form-grid">
           <div className="admin-field">
-            <label htmlFor="user-create-name">Họ và tên *</label>
+            <label htmlFor="user-create-name">Họ và tên <RequiredMark /></label>
             <input
               id="user-create-name"
               className="admin-input"
@@ -1331,7 +1280,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
           <div className="admin-field">
-            <label htmlFor="user-create-phone">Số điện thoại *</label>
+            <label htmlFor="user-create-phone">Số điện thoại <RequiredMark /></label>
             <input
               id="user-create-phone"
               className="admin-input"
@@ -1342,7 +1291,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
           <div className="admin-field admin-field-full">
-            <label htmlFor="user-create-password">Mật khẩu khởi tạo *</label>
+            <label htmlFor="user-create-password">Mật khẩu khởi tạo <RequiredMark /></label>
             <input
               id="user-create-password"
               className="admin-input"
@@ -1370,7 +1319,7 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
             />
           </div>
           <div className="admin-field">
-            <label htmlFor="user-create-role">Vai trò *</label>
+            <label htmlFor="user-create-role">Vai trò <RequiredMark /></label>
             <RoleSelect
               id="user-create-role"
               value={effectiveRoleId}
@@ -1685,7 +1634,7 @@ function UserEditView({ userId, session, roles, onSuccess, onExpired }) {
 
             <div className="admin-form-grid">
               <div className="admin-field">
-                <label htmlFor="user-edit-name">Họ và tên *</label>
+                <label htmlFor="user-edit-name">Họ và tên <RequiredMark /></label>
                 <input
                   id="user-edit-name"
                   className="admin-input"
@@ -1708,7 +1657,7 @@ function UserEditView({ userId, session, roles, onSuccess, onExpired }) {
                 />
               </div>
               <div className="admin-field">
-                <label htmlFor="user-edit-role">Vai trò *</label>
+                <label htmlFor="user-edit-role">Vai trò <RequiredMark /></label>
                 <RoleSelect
                   id="user-edit-role"
                   value={form.role_id}
@@ -1897,7 +1846,7 @@ function UserAssignView({ userId, session, roles, onSuccess, onExpired }) {
 
             <div className="admin-form-grid">
               <div className="admin-field">
-                <label htmlFor="assign-branch">Chi nhánh *</label>
+                <label htmlFor="assign-branch">Chi nhánh <RequiredMark /></label>
                 <select
                   id="assign-branch"
                   className="admin-select"
@@ -1918,7 +1867,7 @@ function UserAssignView({ userId, session, roles, onSuccess, onExpired }) {
                 </select>
               </div>
               <div className="admin-field">
-                <label htmlFor="assign-department">Khoa *</label>
+                <label htmlFor="assign-department">Khoa <RequiredMark /></label>
                 <select
                   id="assign-department"
                   className="admin-select"

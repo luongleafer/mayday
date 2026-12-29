@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon.jsx'
 import { PaginationNumbers } from '../../../shared/ui/PaginationNumbers.jsx'
+import { SortControl } from '../../../shared/ui/SortControl.jsx'
+import { sortRows } from '../../../shared/sort.js'
 import { getRows } from '../model/rows.js'
 import { searchRows } from '../model/searchRows.js'
 import { FacilityTable } from './FacilityTable.jsx'
@@ -9,7 +11,7 @@ import { RequestPanel } from './RequestPanel.jsx'
 
 const pageSize = 10
 
-function ListSearch({ section, query, onSearch, count, total, enabled }) {
+function ListSearch({ section, query, onSearch, count, enabled, sort, onSort }) {
   const id = useId()
   return (
     <div className="list-toolbar">
@@ -19,10 +21,15 @@ function ListSearch({ section, query, onSearch, count, total, enabled }) {
         <input id={id} type="search" placeholder={section.searchPlaceholder + '…'}
           value={query} onChange={(event) => onSearch(event.target.value)} disabled={!enabled} />
       </div>
-      {enabled && (section.id === 'rooms'
-        ? <span className="list-count">Hiển thị <strong>{count} / {total} phòng</strong></span>
-        : <span className="tag summary-tag"><span className="status-dot" />{count} {section.label.toLowerCase()}</span>
-      )}
+      <div className="list-toolbar-meta">
+        {enabled && <span className="list-count" role="status">{count} {section.label.toLowerCase()}</span>}
+        <SortControl label={'Sắp xếp danh sách ' + section.label.toLowerCase()} value={sort} onChange={onSort}
+          disabled={!enabled} searching={Boolean(query.trim())}
+          options={section.columns.flatMap(column => [
+            { value: column.key + ':asc', label: column.label + ': A → Z' },
+            { value: column.key + ':desc', label: column.label + ': Z → A' },
+          ])} />
+      </div>
     </div>
   )
 }
@@ -76,19 +83,22 @@ function ListFooter({ section, page, pageCount, filteredCount, onPage }) {
 export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit, onRemove }) {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState('')
   const ready = request.status === 'success'
   const rows = ready ? getRows(section.id, catalog) : []
   const searchColumns = [...section.columns, { key: 'branchAddress' }, { key: 'branch' }, { key: 'description' }]
-  const matches = searchRows(rows, searchColumns, query)
+  const matches = sortRows(searchRows(rows, searchColumns, query), sort, section.columns.map(column => column.key))
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize))
   const currentPage = Math.min(page, pageCount)
   const visibleRows = matches.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   const onSearch = (value) => {
     setQuery(value)
     setPage(1)
+    setSort('')
   }
-  const toolbar = section.id === 'branches' ? null : (
-    <ListSearch section={section} query={query} onSearch={onSearch} count={matches.length} total={rows.length} enabled={ready} />
+  const toolbar = (
+    <ListSearch section={section} query={query} onSearch={onSearch} count={matches.length} enabled={ready}
+      sort={sort} onSort={value => { setSort(value); setPage(1) }} />
   )
 
   const fallback = ready
@@ -104,9 +114,8 @@ export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit
         </div>
         <AddButton section={section} onAdd={onAdd} />
       </div>
-      {section.id === 'departments' && <div className="toolbar-panel">{toolbar}</div>}
       <div className="facility-panel">
-        {section.id === 'rooms' && toolbar}
+        {toolbar}
         <FacilityTable query={query} section={section} rows={visibleRows} fallback={fallback} onEdit={onEdit} onRemove={onRemove} />
         {ready && <ListFooter section={section} page={currentPage} pageCount={pageCount} filteredCount={matches.length} onPage={setPage} />}
       </div>

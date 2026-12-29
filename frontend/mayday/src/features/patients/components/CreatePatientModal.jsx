@@ -68,14 +68,14 @@ export function CreatePatientModal({
     try {
       const payload = buildCreatePatientPayload(values)
       const data = await api.create(payload, { accessToken })
-      const patient = {
+      const createdPatient = {
         user_id: data?.user_id,
         full_name: data?.full_name || payload.full_name,
         phone: data?.phone || payload.phone,
         gender: data?.gender,
       }
-      setCreatedPatient(patient)
-      onCreated?.(patient)
+      setCreatedPatient(createdPatient)
+      onCreated?.(createdPatient)
     } catch (error) {
       if (error.status === 401) {
         onExpired?.(accessToken)

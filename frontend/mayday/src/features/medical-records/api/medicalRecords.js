@@ -14,17 +14,30 @@ function buildQuery(paramsObj) {
 }
 
 export const medicalRecordsApi = {
+  createSession(recordId, payload, options = {}) {
+    return apiRequest(`/medical-records/${encodeURIComponent(recordId)}/session`, { ...options, method: 'POST', body: payload })
+  },
+  async visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
+    const data = await apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
+    if (!Array.isArray(data)) throw new ApiError('Dữ liệu lịch sử khám chưa đúng định dạng. Vui lòng thử lại.')
+    return data
+  },
+  async visitDetail(sessionId, options = {}) {
+    const data = await apiRequest(`${basePath}/visits/${encodeURIComponent(sessionId)}`, options)
+    if (!data?.medical_session_id) throw new ApiError('Không đọc được thông tin phiên khám. Vui lòng thử lại.')
+    return data
+  },
   // medrec01
   getClassifyQuestions(options = {}) {
-    return apiRequest(`${basePath}/classify-questions`, options)
+    return apiRequest(`${basePath}/classify-questions`, { ...options, returnEnvelope: true })
   },
 
   // medrec02
-  classify(answers, options = {}) {
+  classify(payload, options = {}) {
     return apiRequest(`${basePath}/classify`, {
       ...options,
       method: 'POST',
-      body: { answers },
+      body: payload,
     })
   },
 
@@ -34,7 +47,7 @@ export const medicalRecordsApi = {
       ...options,
       method: 'POST',
       body: payload,
-      successCodes: ['1000', '1001'],
+      successCodes: ['1000'],
     })
   },
 
@@ -77,7 +90,7 @@ export const medicalRecordsApi = {
     return apiRequest(`${basePath}/${encodeURIComponent(id)}/answers`, {
       ...options,
       method: 'PUT',
-      body: { answers },
+      body: Array.isArray(answers) ? { answers } : answers,
     })
   },
 
@@ -89,7 +102,7 @@ export const medicalRecordsApi = {
     return apiRequest(`/v1/sessions/${encodeURIComponent(sessionId)}/answers`, {
       ...options,
       method: 'PUT',
-      body: { answers },
+      body: Array.isArray(answers) ? { answers } : answers,
     })
   },
 
