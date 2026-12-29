@@ -11,6 +11,7 @@ import mayday.entities.ChuKyTheoDoiUAS7;
 import mayday.entities.NhatKyUASHangNgay;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidParameterValueException;
+import mayday.exceptions.api.NotFoundException;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.ChuKyTheoDoiUAS7Repository;
@@ -19,6 +20,8 @@ import mayday.repositories.NhatKyUASHangNgayRepository;
 import mayday.utils.PersistenceUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -156,16 +159,28 @@ public class UAS7Service {
 
     // UAS704: Truy xuất toàn bộ lịch sử điểm
     @Transactional(readOnly = true)
-    public ApiResponse<List<UAS7ScoreItemDto>> getUas7HistoryByPatient(String maBenhNhanStr) {
-        Long maBenhNhan;
+    public ApiResponse<List<UAS7ScoreItemDto>> getUas7HistoryByPatient(String maBenhNhanStr, Authentication viewer) {
+        long maBenhNhan;
         try {
             maBenhNhan = Long.parseLong(maBenhNhanStr);
         } catch (NumberFormatException e) {
-            return ApiResponseEnum.NOT_FOUND.withData(null);
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_TYPE,
+                    "patient_id must be an integer");
+        }
+        if (maBenhNhan <= 0) {
+            throw new InvalidParameterValueException("patient_id must be a positive integer");
         }
 
+        boolean canReadHistory = viewer.getAuthorities().stream().anyMatch(authority -> {
+            String role = authority.getAuthority();
+            return "ROLE_ADMIN".equalsIgnoreCase(role) || "ROLE_DOCTOR".equalsIgnoreCase(role)
+                    || ("ROLE_PATIENT".equalsIgnoreCase(role) && Long.toString(maBenhNhan).equals(viewer.getName()));
+        });
+        if (!canReadHistory) {
+            throw new AccessDeniedException("Cannot access this patient's UAS7 history");
+        }
         if (!benhNhanRepository.existsById(maBenhNhan)) {
-            return ApiResponseEnum.NOT_FOUND.withData(null);
+            throw new NotFoundException("Patient", maBenhNhan);
         }
 
         List<NhatKyUASHangNgay> records = nhatKyUASHangNgayRepository

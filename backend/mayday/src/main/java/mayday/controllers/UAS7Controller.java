@@ -46,8 +46,8 @@ public class UAS7Controller {
     // uas704
     @GetMapping("/patient/{patient_id}")
     public ResponseEntity<ApiResponse<List<UAS7ScoreItemDto>>> getPatientHistory(
-            @PathVariable("patient_id") String patientId) {
-        return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId));
+            @PathVariable("patient_id") String patientId, Authentication authentication) {
+        return ResponseEntity.ok(uas7Service.getUas7HistoryByPatient(patientId, authentication));
     }
 
     // uas705
