@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
 import { templateStatus, templateStatusLabel, templateStatusTone, validateTemplateForm, templateEditChanges } from './model/templates.js'
@@ -18,6 +18,7 @@ export function TemplatesListView({ session, onExpired }) {
   const [error, setError] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [version, setVersion] = useState(0)
   const [banner, setBanner] = useState(null)
 
@@ -41,7 +42,7 @@ export function TemplatesListView({ session, onExpired }) {
       setError('')
       try {
         const envelope = await templatesApi.listAll(
-          { page, limit: PAGE_LIMIT, isActive: statusFilter || undefined },
+          { page, limit: pageSize, isActive: statusFilter || undefined },
           { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
         )
         if (!active) return
@@ -49,7 +50,7 @@ export function TemplatesListView({ session, onExpired }) {
         const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
         const total = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
         setItems(list)
-        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * PAGE_LIMIT + list.length)
+        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * pageSize + list.length)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (err?.status === 401) {
@@ -67,7 +68,7 @@ export function TemplatesListView({ session, onExpired }) {
       active = false
       controller.abort()
     }
-  }, [page, statusFilter, version, session.accessToken, onExpired])
+  }, [page, pageSize, statusFilter, version, session.accessToken, onExpired])
 
   function openCreateModal() {
     setFormValues({ codeTemplate: '', name: '', description: '', version: '1', isActive: 'NHAP' })
@@ -179,7 +180,7 @@ export function TemplatesListView({ session, onExpired }) {
   const visibleItems = statusFilter
     ? items.filter((it) => String(it?.is_active ?? '') === statusFilter)
     : items
-  const bounds = paginationBounds(page, PAGE_LIMIT, totalRecords, visibleItems.length)
+  const bounds = paginationBounds(page, pageSize, totalRecords, visibleItems.length)
 
   return (
     <div className="tmpl-page page-motion">
@@ -296,6 +297,15 @@ export function TemplatesListView({ session, onExpired }) {
         )}
 
         <footer className="tmpl-list-footer">
+          <PageSizeSelect
+            label="Số mẫu mỗi trang"
+            value={pageSize}
+            disabled={loading}
+            onChange={(nextSize) => {
+              setPage(1)
+              setPageSize(nextSize)
+            }}
+          />
           <span className="tmpl-pagination-summary">
             Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} mẫu phiếu
           </span>

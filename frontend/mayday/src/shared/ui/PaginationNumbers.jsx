@@ -2,6 +2,34 @@ import { NumberInput } from './NumberInput.jsx'
 import { useState } from 'react'
 import { getPageItems } from '../pagination.js'
 
+export const PAGE_SIZES = [5, 10, 20, 30]
+
+export function PageSizeSelect({
+  label = 'Số mục mỗi trang',
+  value = 10,
+  onChange,
+  disabled = false,
+  sizes = PAGE_SIZES,
+}) {
+  return (
+    <label className="table-page-size">
+      <span>{label}</span>
+      <select
+        className="text-input"
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {sizes.map((size) => (
+          <option key={size} value={size}>
+            {size}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function clampPage(value, totalPages) {
   const page = Number.parseInt(String(value).trim(), 10)
   if (!Number.isFinite(page)) return null

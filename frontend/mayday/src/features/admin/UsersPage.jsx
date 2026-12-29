@@ -5,7 +5,7 @@ import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { loadBranches, loadDepartments, loadRooms } from '../facilities/api/catalog.js'
 import { paginationBounds } from '../patients/model/patients.js'
 import { adminErrorMessage, adminUsersApi, rolesApi } from './api/admin.js'
@@ -167,7 +167,7 @@ export function UsersPage({ route, session, sections, onSignOut, onExpired }) {
       .then((data) => {
         setRoles(Array.isArray(data) ? data : [])
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => controller.abort()
   }, [allowed, session?.accessToken])
 
@@ -254,6 +254,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
   const [users, setUsers] = useState([])
   const [roleFilter, setRoleFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [totalRecords, setTotalRecords] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -298,7 +299,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
     let active = true
     adminUsersApi
       .list(
-        { page, limit: PAGE_LIMIT, roleId: roleFilter },
+        { page, limit: pageSize, roleId: roleFilter },
         { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
       )
       .then((envelope) => {
@@ -328,7 +329,7 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
       active = false
       controller.abort()
     }
-  }, [page, roleFilter, refreshTick, session.accessToken, onExpired])
+  }, [page, pageSize, roleFilter, refreshTick, session.accessToken, onExpired])
 
   const loadList = useCallback(() => {
     setLoading(true)
@@ -336,12 +337,12 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
   }, [])
 
   const displayedUsers = useMemo(() => {
-    if (users.length <= PAGE_LIMIT) return users
-    const start = (page - 1) * PAGE_LIMIT
-    return users.slice(start, start + PAGE_LIMIT)
-  }, [users, page])
+    if (users.length <= pageSize) return users
+    const start = (page - 1) * pageSize
+    return users.slice(start, start + pageSize)
+  }, [users, page, pageSize])
 
-  const bounds = paginationBounds(page, PAGE_LIMIT, totalRecords, displayedUsers.length)
+  const bounds = paginationBounds(page, pageSize, totalRecords, displayedUsers.length)
 
   function openDetailModal(user) {
     setDetailTarget(user)
@@ -520,7 +521,8 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
 
   useEffect(() => {
     if (!createOpen || !createIsStaff || createCatalogLoadedFor === session.accessToken) return
-    let active = true    Promise.all([
+    let active = true
+    Promise.all([
       loadBranches(undefined, { accessToken: session.accessToken }),
       loadDepartments(undefined, { accessToken: session.accessToken }),
       loadRooms(undefined, { accessToken: session.accessToken }),
@@ -710,6 +712,15 @@ function UsersListView({ session, roles, banner, onClearBanner, onBanner, onExpi
         )}
 
         <footer className="admin-footer">
+          <PageSizeSelect
+            label="Số người dùng mỗi trang"
+            value={pageSize}
+            disabled={loading}
+            onChange={(nextSize) => {
+              setPage(1)
+              setPageSize(nextSize)
+            }}
+          />
           <span className="admin-pagination-summary">
             Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} người dùng
           </span>
@@ -1176,7 +1187,8 @@ function UserCreateView({ session, roles, onSuccess, onExpired }) {
 
   useEffect(() => {
     if (!staffRole || catalogLoadedFor === session.accessToken) return
-    let active = true    Promise.all([
+    let active = true
+    Promise.all([
       loadBranches(undefined, { accessToken: session.accessToken }),
       loadDepartments(undefined, { accessToken: session.accessToken }),
       loadRooms(undefined, { accessToken: session.accessToken }),

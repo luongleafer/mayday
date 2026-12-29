@@ -4,7 +4,7 @@ import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { formatDateTime } from '../medical-records/model/medicalRecords.js'
 import { paginationBounds } from '../patients/model/patients.js'
 import { notificationErrorMessage, notificationsApi } from './api/notifications.js'
@@ -52,6 +52,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [banner, setBanner] = useState(null)
   const [selectedNotif, setSelectedNotif] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -82,7 +83,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setError('')
       try {
         const envelope = await notificationsApi.list(
-          { page, limit: PAGE_LIMIT },
+          { page, limit: pageSize },
           { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
         )
         if (!active) return
@@ -93,7 +94,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         setTotalRecords(
           Number.isFinite(total) && total > 0
             ? total
-            : (page - 1) * PAGE_LIMIT + list.length + (list.length === PAGE_LIMIT ? 1 : 0),
+            : (page - 1) * pageSize + list.length + (list.length === pageSize ? 1 : 0),
         )
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
@@ -112,7 +113,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       active = false
       controller.abort()
     }
-  }, [allowed, page, session.accessToken, onExpired])
+  }, [allowed, page, pageSize, session.accessToken, onExpired])
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
@@ -237,7 +238,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   }
 
   const unreadCount = items.filter((item) => !isNotificationRead(item)).length
-  const bounds = paginationBounds(page, PAGE_LIMIT, totalRecords, items.length)
+  const bounds = paginationBounds(page, pageSize, totalRecords, items.length)
 
   return (
     <AppShell sections={sections} activeSectionId="notifications" session={session} onSignOut={onSignOut}>
@@ -327,6 +328,15 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
               )}
 
               <footer className="notif-inbox-footer">
+                <PageSizeSelect
+                  label="Số thông báo mỗi trang"
+                  value={pageSize}
+                  disabled={loading}
+                  onChange={(nextSize) => {
+                    setPage(1)
+                    setPageSize(nextSize)
+                  }}
+                />
                 <span className="notif-pagination-summary">
                   Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} thông báo
                 </span>

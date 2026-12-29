@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { StatusBadge } from './components/StatusBadge.jsx'
 import { MedicalRecordSearch } from './components/MedicalRecordSearch.jsx'
@@ -12,13 +13,14 @@ import {
   getStatusMeta,
 } from './model/medicalRecords.js'
 
-const PAGE_LIMIT = 20
+const PAGE_LIMIT = 10
 
 export function MedicalRecordListView({ session, onExpired, api = medicalRecordsApi }) {
   const initialFlash = getRouteState()?.flash || null
   const [flash, setFlash] = useState(initialFlash)
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [patientFilter, setPatientFilter] = useState(null)
   const [version, setVersion] = useState(0)
   const [state, setState] = useState({ status: 'loading', items: [], error: null })
@@ -29,7 +31,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
     let active = true
 
     api.listAll(
-      { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: PAGE_LIMIT },
+      { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: pageSize },
       { accessToken: session.accessToken, signal: controller.signal },
     )
       .then((data) => {
@@ -75,10 +77,11 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
       active = false
       controller.abort()
     }
-  }, [statusFilter, patientFilter, page, version, session.accessToken, onExpired, api])
+  }, [statusFilter, patientFilter, page, pageSize, version, session.accessToken, onExpired, api])
 
   const activeFilterMeta = statusFilter ? getStatusMeta(statusFilter) : null
-  const canNextPage = state.items.length >= PAGE_LIMIT
+  const canNextPage = state.items.length >= pageSize
+  const estimatedTotalPages = canNextPage ? page + 1 : page
 
   return (
     <div className="mr-page page-motion">
@@ -240,39 +243,56 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
           </section>
 
           <footer className="mr-list-footer">
+            <PageSizeSelect
+              label="Số bệnh án mỗi trang"
+              value={pageSize}
+              onChange={(nextSize) => {
+                setState((current) => ({ ...current, status: 'loading', error: null }))
+                setPage(1)
+                setPageSize(nextSize)
+              }}
+            />
             <span className="mr-muted">
-              {state.items.length} bệnh án •{' '}
-              {statusFilter
-                ? `Trạng thái: ${activeFilterMeta?.listLabel}`
-                : 'Chọn mã bệnh án để xem chi tiết'}
+              {state.items.length
+                ? `Hiển thị ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + state.items.length} bệnh án`
+                : '0 bệnh án'}
+              {statusFilter ? ` • Trạng thái: ${activeFilterMeta?.listLabel}` : ''}
             </span>
-            {(page > 1 || canNextPage) && (
-              <div className="patients-pagination-controls">
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => {
+            <div className="patients-pagination-controls">
+              <button
+                className="button button-secondary patients-page-btn"
+                type="button"
+                disabled={page <= 1}
+                onClick={() => {
+                  setState((current) => ({ ...current, status: 'loading', error: null }))
+                  setPage((p) => Math.max(1, p - 1))
+                }}
+              >
+                Trang trước
+              </button>
+              <div className="patients-page-numbers">
+                <PaginationNumbers
+                  currentPage={page}
+                  totalPages={estimatedTotalPages}
+                  buttonClass="patients-page-num"
+                  onPageChange={(nextPage) => {
                     setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((p) => Math.max(1, p - 1))
+                    setPage(nextPage)
                   }}
-                >
-                  Trang trước
-                </button>
-                <span className="patients-page-indicator">Trang {page}</span>
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={!canNextPage}
-                  onClick={() => {
-                    setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((p) => p + 1)
-                  }}
-                >
-                  Trang sau
-                </button>
+                />
               </div>
-            )}
+              <button
+                className="button button-secondary patients-page-btn"
+                type="button"
+                disabled={!canNextPage}
+                onClick={() => {
+                  setState((current) => ({ ...current, status: 'loading', error: null }))
+                  setPage((p) => p + 1)
+                }}
+              >
+                Trang sau
+              </button>
+            </div>
           </footer>
         </>
       )}
