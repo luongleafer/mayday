@@ -93,9 +93,9 @@ public class MedicalRecordClassificationService {
         Long formId = jdbcTemplate.queryForObject(
                 "select public.fn_tao_phieu_phan_loai(?, ?)", Long.class, patientId, actorId);
         jdbcTemplate.queryForObject("select public.fn_luu_cau_tra_loi(?, cast(? as jsonb))",
-                Integer.class, formId, objectMapper.writeValueAsString(answers));
+                                    Integer.class, formId, objectMapper.writeValueAsString(answers));
         jdbcTemplate.queryForList("select public.fn_nop_phieu_phan_loai(?, ?, ?)",
-                formId, suggestedType, CLASSIFICATION_RULE_VERSION);
+                                  formId, suggestedType, CLASSIFICATION_RULE_VERSION);
 
         boolean chronic = "MAN".equals(suggestedType);
         String recordTemplate = chronic ? TMPL_URT_CHRONIC : TMPL_URT_ACUTE;
@@ -103,29 +103,29 @@ public class MedicalRecordClassificationService {
                 .code(ApiResponseEnum.OK.getCodeAsString())
                 .message(ApiResponseEnum.OK.getMessage())
                 .data(ClassifyRecordResponseDto.TemplateData.builder()
-                        .classificationFormId(formId)
-                        .suggestedType(suggestedType)
-                        .ruleVersion(CLASSIFICATION_RULE_VERSION)
-                        .templateId(recordTemplate)
-                        .templateName(chronic ? "Mẫu bệnh án Mề đay Mạn tính" : "Mẫu bệnh án Mề đay Cấp tính")
-                        .structure(buildTemplateStructure(recordTemplate))
-                        .build())
+                              .classificationFormId(formId)
+                              .suggestedType(suggestedType)
+                              .ruleVersion(CLASSIFICATION_RULE_VERSION)
+                              .templateId(recordTemplate)
+                              .templateName(chronic ? "Mẫu bệnh án Mề đay Mạn tính" : "Mẫu bệnh án Mề đay Cấp tính")
+                              .structure(buildTemplateStructure(recordTemplate))
+                              .build())
                 .build();
     }
 
     private Long lockPublishedClassificationTemplate(Long requestedTemplateId) {
         var activeTemplates = jdbcTemplate.queryForList("""
-                select ma_mau from public.maubieu
-                where loai_mau = 'PHAN_LOAI' and trang_thai = 'DANG_DUNG'
-                for share
-                """, Long.class);
+                                                                select ma_mau from public.maubieu
+                                                                where loai_mau = 'PHAN_LOAI' and trang_thai = 'DANG_DUNG'
+                                                                for share
+                                                                """, Long.class);
         if (activeTemplates.isEmpty()) {
             throw new NotFoundException("Published classification template", "PHAN_LOAI");
         }
         Long activeTemplateId = activeTemplates.getFirst();
         if (!activeTemplateId.equals(requestedTemplateId)) {
             throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
-                    "Bộ câu hỏi phân loại đã thay đổi. Vui lòng tải lại.");
+                                   "Bộ câu hỏi phân loại đã thay đổi. Vui lòng tải lại.");
         }
         return activeTemplateId;
     }
@@ -148,7 +148,7 @@ public class MedicalRecordClassificationService {
                 .toList();
         if (roles.stream().anyMatch(STAFF_ROLES::contains)) {
             if (requestedPatientId == null) {
-            throw new MissingParameterException("patient_id is required for staff submissions");
+                throw new MissingParameterException("patient_id is required for staff submissions");
             }
             if (requestedPatientId <= 0) {
                 throw new InvalidRequestException("Invalid patient_id");
@@ -178,7 +178,7 @@ public class MedicalRecordClassificationService {
         JsonNode priorEpisodes = answers.get("HAS_PRIOR_EPISODES");
         boolean hadPriorEpisodes = priorEpisodes != null
                 && (priorEpisodes.isBoolean() ? priorEpisodes.asBoolean()
-                                              : "TRUE".equalsIgnoreCase(priorEpisodes.asString()));
+                : "TRUE".equalsIgnoreCase(priorEpisodes.asString()));
         return (weeks.compareTo(CHRONIC_DURATION_WEEKS) >= 0 || hadPriorEpisodes) ? "MAN" : "CAP";
     }
 
@@ -245,24 +245,25 @@ public class MedicalRecordClassificationService {
         var form = lockClassificationForm(formId);
         if (!Long.valueOf(patientId).equals(form.patientId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
-                    "Classification form does not belong to this patient");
+                                   "Classification form does not belong to this patient");
         }
         if (!"DA_NOP".equals(form.status()) || form.suggestedType() == null) {
             throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
-                    "Classification form has not been submitted");
+                                   "Classification form has not been submitted");
         }
 
         Long recordId = form.recordId();
         if (recordId == null) {
             recordId = jdbcTemplate.queryForObject("""
-                    insert into public.hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai)
-                    values (?, ?, 'pending')
-                    returning ma_ho_so
-                    """, Long.class, patientId, form.suggestedType());
+                                                           insert into public.hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai)
+                                                           values (?, ?, 'pending')
+                                                           returning ma_ho_so
+                                                           """, Long.class, patientId, form.suggestedType());
             switch (form.suggestedType()) {
                 case "CAP" -> jdbcTemplate.update("insert into public.benhanmaydaycap (ma_ho_so) values (?)", recordId);
                 case "MAN" -> jdbcTemplate.update("insert into public.benhanmaydayman (ma_ho_so) values (?)", recordId);
-                default -> throw new IllegalStateException("Unsupported classification result: " + form.suggestedType());
+                default ->
+                        throw new IllegalStateException("Unsupported classification result: " + form.suggestedType());
             }
             jdbcTemplate.update("update public.phieutraloi set ma_ho_so = ? where ma_phieu = ?", recordId, formId);
         }
