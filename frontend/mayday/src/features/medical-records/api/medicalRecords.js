@@ -16,15 +16,15 @@ function buildQuery(paramsObj) {
 export const medicalRecordsApi = {
   // medrec01
   getClassifyQuestions(options = {}) {
-    return apiRequest(`${basePath}/classify-questions`, options)
+    return apiRequest(`${basePath}/classify-questions`, { ...options, returnEnvelope: true })
   },
 
   // medrec02
-  classify(answers, options = {}) {
+  classify(payload, options = {}) {
     return apiRequest(`${basePath}/classify`, {
       ...options,
       method: 'POST',
-      body: { answers },
+      body: payload,
     })
   },
 
@@ -34,7 +34,7 @@ export const medicalRecordsApi = {
       ...options,
       method: 'POST',
       body: payload,
-      successCodes: ['1000', '1001'],
+      successCodes: ['1000'],
     })
   },
 
