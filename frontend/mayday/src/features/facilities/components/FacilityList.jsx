@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon.jsx'
-import { PaginationNumbers } from '../../../shared/ui/PaginationNumbers.jsx'
+import { ListPagination } from '../../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../../shared/hooks/usePagination.js'
 import { SortControl } from '../../../shared/ui/SortControl.jsx'
 import { sortRows } from '../../../shared/sort.js'
 import { getRows } from '../model/rows.js'
@@ -9,7 +10,6 @@ import { FacilityTable } from './FacilityTable.jsx'
 import { AddButton, Breadcrumb } from './FacilityHeading.jsx'
 import { RequestPanel } from './RequestPanel.jsx'
 
-const pageSize = 10
 
 function ListSearch({ section, query, onSearch, count, enabled, sort, onSort }) {
   const id = useId()
@@ -52,37 +52,9 @@ function EmptyList({ section, query, onAdd, onClear }) {
   )
 }
 
-function ListFooter({ section, page, pageCount, filteredCount, onPage }) {
-  if (!filteredCount) return null
-  const first = (page - 1) * pageSize + 1
-  const last = Math.min(page * pageSize, filteredCount)
-
-  return (
-    <div className="list-footer">
-      <p>Hiển thị {first}–{last} trong {filteredCount} {section.label.toLowerCase()}</p>
-      <nav className="pagination" aria-label="Phân trang">
-        <button className="button button-secondary facility-page-btn" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          Trang trước
-        </button>
-        <div className="facility-page-numbers">
-          <PaginationNumbers
-            currentPage={page}
-            totalPages={pageCount}
-            buttonClass="facility-page-num"
-            onPageChange={onPage}
-          />
-        </div>
-        <button className="button button-secondary facility-page-btn" type="button" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
-          Trang sau
-        </button>
-      </nav>
-    </div>
-  )
-}
-
 export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit, onRemove }) {
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [sort, setSort] = useState('')
   const ready = request.status === 'success'
   const rows = ready ? getRows(section.id, catalog) : []
@@ -117,7 +89,8 @@ export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit
       <div className="facility-panel">
         {toolbar}
         <FacilityTable query={query} section={section} rows={visibleRows} fallback={fallback} onEdit={onEdit} onRemove={onRemove} />
-        {ready && <ListFooter section={section} page={currentPage} pageCount={pageCount} filteredCount={matches.length} onPage={setPage} />}
+        {ready && <ListPagination page={currentPage} pageSize={pageSize} totalItems={matches.length} rowCount={visibleRows.length}
+          itemLabel={section.label.toLowerCase()} onPageChange={setPage} onPageSizeChange={changePageSize} />}
       </div>
     </section>
   )

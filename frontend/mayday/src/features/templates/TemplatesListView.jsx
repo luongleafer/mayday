@@ -4,12 +4,11 @@ import { useEffect, useState } from 'react'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
-import { paginationBounds } from '../patients/model/patients.js'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
 import { templateStatus, templateStatusLabel, templateStatusTone, validateTemplateForm, templateEditChanges } from './model/templates.js'
 
-const PAGE_LIMIT = 10
 
 export function TemplatesListView({ session, onExpired }) {
   const [items, setItems] = useState([])
@@ -17,7 +16,7 @@ export function TemplatesListView({ session, onExpired }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [version, setVersion] = useState(0)
   const [banner, setBanner] = useState(null)
 
@@ -41,15 +40,15 @@ export function TemplatesListView({ session, onExpired }) {
       setError('')
       try {
         const envelope = await templatesApi.listAll(
-          { page, limit: PAGE_LIMIT, isActive: statusFilter || undefined },
+          { page, limit: pageSize, isActive: statusFilter || undefined },
           { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
         )
         if (!active) return
         const raw = envelope?.data
         const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
-        const total = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
+        const total = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.totalRecords ?? raw?.total ?? 0)
         setItems(list)
-        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * PAGE_LIMIT + list.length)
+        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * pageSize + list.length)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (err?.status === 401) {
@@ -67,7 +66,7 @@ export function TemplatesListView({ session, onExpired }) {
       active = false
       controller.abort()
     }
-  }, [page, statusFilter, version, session.accessToken, onExpired])
+  }, [page, statusFilter, version, session.accessToken, onExpired, pageSize])
 
   function openCreateModal() {
     setFormValues({ codeTemplate: '', name: '', description: '', version: '1', isActive: 'NHAP' })
@@ -179,7 +178,6 @@ export function TemplatesListView({ session, onExpired }) {
   const visibleItems = statusFilter
     ? items.filter((it) => String(it?.is_active ?? '') === statusFilter)
     : items
-  const bounds = paginationBounds(page, PAGE_LIMIT, totalRecords, visibleItems.length)
 
   return (
     <div className="tmpl-page page-motion">
@@ -295,38 +293,8 @@ export function TemplatesListView({ session, onExpired }) {
           </div>
         )}
 
-        <footer className="tmpl-list-footer">
-          <span className="tmpl-pagination-summary">
-            Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} mẫu phiếu
-          </span>
-          <div className="tmpl-pagination-controls">
-            <button
-              type="button"
-              className="button button-secondary tmpl-page-btn"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Trang trước
-            </button>
-            <div className="tmpl-page-numbers">
-              <PaginationNumbers
-                currentPage={page}
-                totalPages={bounds.totalPages}
-                buttonClass="tmpl-page-num"
-                disabled={loading}
-                onPageChange={setPage}
-              />
-            </div>
-            <button
-              type="button"
-              className="button button-secondary tmpl-page-btn"
-              disabled={page >= bounds.totalPages || loading}
-              onClick={() => setPage((p) => Math.min(bounds.totalPages, p + 1))}
-            >
-              Trang sau
-            </button>
-          </div>
-        </footer>
+        <ListPagination page={page} pageSize={pageSize} totalItems={totalRecords} rowCount={visibleItems.length}
+          itemLabel="mẫu phiếu" disabled={loading} onPageChange={setPage} onPageSizeChange={changePageSize} />
       </section>
 
       {lifecycle && <Modal className="tmpl-modal" title={lifecycle.kind === 'publish' ? 'Phát hành mẫu phiếu' : 'Ngừng dùng mẫu phiếu'} onDismiss={() => !changingStatus && setLifecycle(null)}>

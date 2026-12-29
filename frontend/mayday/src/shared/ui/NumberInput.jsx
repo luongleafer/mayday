@@ -1,6 +1,6 @@
 import { useImperativeHandle, useRef } from 'react'
 
-export function NumberInput({ type = 'number', className = '', onChange, onBlur, disabled, readOnly, ref, ...props }) {
+export function NumberInput({ type = 'number', className = '', onChange, onStep, onBlur, disabled, readOnly, ref, ...props }) {
   const inputRef = useRef(null)
   useImperativeHandle(ref, () => inputRef.current)
   if (type !== 'number') return <input ref={inputRef} type={type} className={className} onChange={onChange} onBlur={onBlur} disabled={disabled} readOnly={readOnly} {...props} />
@@ -16,10 +16,11 @@ export function NumberInput({ type = 'number', className = '', onChange, onBlur,
     } else if (direction > 0) input.stepUp()
     else input.stepDown()
     onChange?.({ target: input, currentTarget: input, type: 'change' })
+    onStep?.({ target: input, currentTarget: input, type: 'change' })
   }
 
   return <span className={'number-input' + (disabled ? ' is-disabled' : '')}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.(event) }}>
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.({ target: inputRef.current, currentTarget: inputRef.current, relatedTarget: event.relatedTarget, type: 'blur' }) }}>
     <input ref={inputRef} type="number" className={className} onChange={onChange} disabled={disabled} readOnly={readOnly} {...props} />
     <span className="number-input-controls">
       <button type="button" aria-label="Tăng giá trị" title="Tăng giá trị" disabled={disabled || readOnly}

@@ -15,7 +15,7 @@ export function PaginationNumbers({
   disabled = false,
   onPageChange,
 }) {
-  const [jumpOpen, setJumpOpen] = useState(false)
+  const [jumpOpen, setJumpOpen] = useState(null)
   const [jumpValue, setJumpValue] = useState('')
   const total = Math.max(1, Number(totalPages) || 1)
   const safeCurrent = Math.min(Math.max(1, Number(currentPage) || 1), total)
@@ -26,15 +26,15 @@ export function PaginationNumbers({
     if (nextPage && nextPage !== safeCurrent) onPageChange(nextPage)
   }
 
-  function openJump() {
+  function openJump(item) {
     if (disabled) return
     setJumpValue('')
-    setJumpOpen(true)
+    setJumpOpen(item)
   }
 
   function closeJump(submit = false) {
     if (submit) goTo(jumpValue)
-    setJumpOpen(false)
+    setJumpOpen(null)
     setJumpValue('')
   }
 
@@ -67,7 +67,7 @@ export function PaginationNumbers({
       </button>
       {getPageItems(safeCurrent, total).map((item) => {
         if (typeof item !== 'number') {
-          if (jumpOpen) {
+          if (jumpOpen === item) {
             return (
               <NumberInput
                 key={item}
@@ -96,7 +96,7 @@ export function PaginationNumbers({
               aria-label="Nhập số trang muốn đến"
               title="Nhập số trang"
               disabled={disabled}
-              onClick={openJump}
+              onClick={() => openJump(item)}
             >
               …
             </button>

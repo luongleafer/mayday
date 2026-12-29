@@ -50,6 +50,20 @@ public class MedicalRecordExtractionService {
                 .toList();
     }
 
+    public long countRecords(MedicalRecordQuery query, Authentication user, boolean allRecords) {
+        if (allRecords) {
+            if (!isStaff(user)) throw MedicalRecordException.forbidden();
+        } else {
+            requirePatientAccess(query.patientId(), user);
+        }
+        return repository.countRecords(query.status(), query.patientId());
+    }
+
+    public long countPatientVisits(long patientId, Authentication user) {
+        requireVisitAccess(patientId, user);
+        return phienKhamRepository.countPatientVisits(patientId);
+    }
+
     public MedicalRecordDetail findById(long id, Authentication user) {
         RecordDetailRow row = requireRecordDetail(id, user);
         // The schema has no record-level completion or last-update timestamps.

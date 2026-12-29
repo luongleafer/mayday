@@ -4,9 +4,9 @@ import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { formatDateTime } from '../medical-records/model/medicalRecords.js'
-import { paginationBounds } from '../patients/model/patients.js'
 import { notificationErrorMessage, notificationsApi } from './api/notifications.js'
 import {
   buildDeviceFcmToken,
@@ -17,7 +17,6 @@ import {
 import './notifications.css'
 
 const FCM_STORAGE_KEY = 'mayday_web_fcm_token'
-const PAGE_LIMIT = 10
 
 function NotifTypeIcon({ type }) {
   const meta = getNotificationTypeMeta(type)
@@ -50,7 +49,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   const [totalRecords, setTotalRecords] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [banner, setBanner] = useState(null)
   const [selectedNotif, setSelectedNotif] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -76,7 +75,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setError('')
       try {
         const envelope = await notificationsApi.list(
-          { page, limit: PAGE_LIMIT },
+          { page, limit: pageSize },
           { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
         )
         if (!active) return
@@ -84,7 +83,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
         const total = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
         setItems(list)
-        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * PAGE_LIMIT + list.length)
+        setTotalRecords(Number.isFinite(total) && total > 0 ? total : (page - 1) * pageSize + list.length)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (err?.status === 401) {
@@ -102,7 +101,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       active = false
       controller.abort()
     }
-  }, [allowed, page, session.accessToken, onExpired])
+  }, [allowed, page, session.accessToken, onExpired, pageSize])
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
@@ -227,7 +226,6 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   }
 
   const unreadCount = items.filter((item) => !isNotificationRead(item)).length
-  const bounds = paginationBounds(page, PAGE_LIMIT, totalRecords, items.length)
 
   return (
     <AppShell sections={sections} activeSectionId="notifications" session={session} onSignOut={onSignOut}>
@@ -316,38 +314,8 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                 </div>
               )}
 
-              <footer className="notif-inbox-footer">
-                <span className="notif-pagination-summary">
-                  Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} thông báo
-                </span>
-                <div className="notif-pagination-controls">
-                  <button
-                    type="button"
-                    className="button button-secondary notif-page-btn"
-                    disabled={page <= 1 || loading}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Trang trước
-                  </button>
-                  <div className="notif-page-numbers">
-                    <PaginationNumbers
-                      currentPage={page}
-                      totalPages={bounds.totalPages}
-                      buttonClass="notif-page-num"
-                      disabled={loading}
-                      onPageChange={setPage}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="button button-secondary notif-page-btn"
-                    disabled={page >= bounds.totalPages || loading}
-                    onClick={() => setPage((p) => Math.min(bounds.totalPages, p + 1))}
-                  >
-                    Trang sau
-                  </button>
-                </div>
-              </footer>
+              <ListPagination page={page} pageSize={pageSize} totalItems={totalRecords} rowCount={items.length}
+          itemLabel="thông báo" disabled={loading} onPageChange={setPage} onPageSizeChange={changePageSize} />
             </section>
 
             <aside className="notif-card notif-push-card" aria-labelledby="notif-push-title">

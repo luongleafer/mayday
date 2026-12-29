@@ -1,3 +1,5 @@
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagedRows } from '../../shared/hooks/usePagedRows.js'
 import { useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
@@ -46,12 +48,13 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
   const request = useFacilityRequest(lesionsApi.photos, { id: locationId, version, accessToken: session.accessToken, onExpired })
   const [preview, setPreview] = useState(null)
   const rows = Array.isArray(request.data) ? request.data : []
+  const { visibleRows, pagination } = usePagedRows(rows)
   return <section className="lesion-panel">
     <div className="lesion-section-heading"><div><h2>Ảnh tiến triển</h2><p>Ghi nhận thay đổi tại từng mốc tổn thương.</p></div>
       <button className="button button-primary" onClick={() => onAction({ kind: 'Photo' })}>Thêm ảnh</button></div>
     <RequestState request={request} retry={retry}>
       {!rows.length ? <div className="lesion-empty"><Icon name="card-photo" /><h3>Chưa có ảnh tiến triển</h3><p>Thêm ảnh tại mốc khởi phát, cao điểm hoặc trở lại bình thường.</p></div>
-        : <div className="lesion-photo-grid">{rows.map((row) => {
+        : <div className="lesion-photo-grid">{visibleRows.map((row) => {
           const url = safeImage(row.attachment?.file_url ?? row.file_url)
           return <article className="lesion-photo" key={entityId(row, 'photo_id')}>
             <button className="lesion-photo-image" disabled={!url} onClick={() => setPreview(row)} aria-label="Xem ảnh tiến triển">
@@ -68,6 +71,7 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
             </div>
           </article>
         })}</div>}
+      <ListPagination {...pagination} itemLabel="ảnh" />
     </RequestState>
     {preview && <Modal title="Ảnh tiến triển" onDismiss={() => setPreview(null)}>
       <StatusImage className="media-preview" src={safeImage(preview.attachment?.file_url ?? preview.file_url)} alt="Ảnh tổn thương" loading="eager" />
@@ -84,6 +88,7 @@ function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onA
   const locations = useFacilityRequest(lesionsApi.locations, options)
   const record = detail.data
   const rows = Array.isArray(locations.data) ? locations.data : []
+  const { visibleRows, pagination } = usePagedRows(rows)
   const selected = rows.find((row) => entityId(row, 'lesion_location_id') === locationId)
   return <RequestState request={detail} retry={retry}>{record && <>
     <section className="lesion-panel lesion-episode-header">
@@ -97,11 +102,12 @@ function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onA
         <div className="lesion-section-heading"><h2>Vị trí tổn thương</h2><button className="row-action" onClick={() => onAction({ kind: 'Location' })}>+ Thêm vị trí</button></div>
         <RequestState request={locations} retry={retry}>
           {!rows.length && <div className="lesion-empty"><Icon name="room-name-input" /><p>Chưa có vị trí tổn thương.</p></div>}
-          <div className="lesion-location-list">{rows.map((row) => <RouteLink key={entityId(row, 'lesion_location_id')}
+          <div className="lesion-location-list">{visibleRows.map((row) => <RouteLink key={entityId(row, 'lesion_location_id')}
             to={path(episodeId, entityId(row, 'lesion_location_id'))} aria-current={selected === row ? 'page' : undefined}>
             <span className="lesion-location-mark"><Icon name="room-name-input" /></span><span><strong>{row.body_part}</strong>
               <small>{row.occurred_at ? displayDate(row.occurred_at) : 'Chưa ghi thời điểm'}</small></span><Icon name="next" />
           </RouteLink>)}</div>
+          <ListPagination {...pagination} itemLabel="vị trí" />
         </RequestState>
       </section>
       <div className="lesion-location-content">{selected ? <>
@@ -124,6 +130,7 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
   const request = useFacilityRequest(!episodeId && patient ? lesionsApi.list : null, { id: filter, version, accessToken: session.accessToken, onExpired })
   const retry = () => setVersion((value) => value + 1)
   const rows = Array.isArray(request.data) ? request.data : []
+  const { visibleRows, pagination } = usePagedRows(rows)
   function saved(message) {
     setNotice(message)
     setAction(null)
@@ -151,11 +158,12 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
         </div>
         <RequestState request={request} retry={retry}>
           {!rows.length ? <div className="lesion-panel lesion-empty"><span className="lesion-empty-orb"><Icon name="department-allergy" /></span><h2>Chưa có đợt tổn thương phù hợp</h2><p>Kiểm tra hồ sơ mề đay mạn tính đang hoạt động trước khi tạo đợt tổn thương.</p></div>
-            : <div className="lesion-episode-grid">{rows.map((row) => <article className="lesion-panel lesion-episode-card" key={entityId(row, 'episode_id')}>
+            : <div className="lesion-episode-grid">{visibleRows.map((row) => <article className="lesion-panel lesion-episode-card" key={entityId(row, 'episode_id')}>
               <span className="lesion-card-mark"><Icon name="department-allergy" /></span><small>Hồ sơ {row.medical_record_id}</small>
               <h2><RouteLink to={path(entityId(row, 'episode_id'))}>{row.name}</RouteLink></h2><p>{row.description || 'Chưa có mô tả.'}</p>
               <footer><span>{displayDate(row.occurred_at ?? row.created_at)}</span><RouteLink to={path(entityId(row, 'episode_id'))}>Xem tiến triển →</RouteLink></footer>
             </article>)}</div>}
+          <ListPagination {...pagination} itemLabel="đợt tổn thương" />
         </RequestState>
       </>}
     </section>

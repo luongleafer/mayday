@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { EntityStatus } from '../../shared/ui/EntityStatus.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { navigate } from '../../app/navigation.js'
@@ -15,7 +16,6 @@ import { PatientActionsMenu } from './components/PatientActionsMenu.jsx'
 import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
-const PAGE_SIZES = [10, 20, 50, 100]
 
 export function PatientsPage({ session, sections, onSignOut, onExpired = () => {}, api = patientsApi }) {
   const allowed = canAccess(session, 'patients:view')
@@ -29,8 +29,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
   const [maxYearFilter, setMaxYearFilter] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [sort, setSort] = useState(null)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [version, setVersion] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedPatient, setSelectedPatient] = useState(null)
@@ -46,7 +45,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
       setAppliedKeyword(keyword)
     }, 300)
     return () => window.clearTimeout(timeout)
-  }, [allowed, keywordInput, appliedKeyword, composing])
+  }, [allowed, keywordInput, appliedKeyword, composing, setPage])
 
   useEffect(() => {
     if (!allowed) return
@@ -379,56 +378,9 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
               </table>
             </div>
 
-            <footer className="patients-table-footer">
-              <label className="patients-page-size">
-                <span>Số bệnh nhân mỗi trang</span>
-                <select className="text-input" value={pageSize} onChange={event => {
-                  setState(current => ({ ...current, status: 'loading', error: null }))
-                  setPage(1)
-                  setPageSize(Number(event.target.value))
-                }}>
-                  {PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
-                </select>
-              </label>
-              <span className="patients-pagination-summary">
-                Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} bệnh nhân
-              </span>
-              <div className="patients-pagination-controls">
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => {
-                    setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((current) => Math.max(1, current - 1))
-                  }}
-                >
-                  Trang trước
-                </button>
-                <div className="patients-page-numbers">
-                  <PaginationNumbers
-                    currentPage={page}
-                    totalPages={bounds.totalPages}
-                    buttonClass="patients-page-num"
-                    onPageChange={(pageNum) => {
-                      setState((current) => ({ ...current, status: 'loading', error: null }))
-                      setPage(pageNum)
-                    }}
-                  />
-                </div>
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={page >= bounds.totalPages}
-                  onClick={() => {
-                    setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((current) => Math.min(bounds.totalPages, current + 1))
-                  }}
-                >
-                  Trang sau
-                </button>
-              </div>
-            </footer>
+            <ListPagination page={page} pageSize={pageSize} totalItems={state.totalRecords} rowCount={state.items.length}
+              itemLabel="bệnh nhân" onPageChange={value => { setState(current => ({ ...current, status: 'loading' })); setPage(value) }}
+              onPageSizeChange={value => { setState(current => ({ ...current, status: 'loading' })); changePageSize(value) }} />
           </section>
         )}
 

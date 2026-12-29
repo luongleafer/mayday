@@ -39,6 +39,9 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
             """)
     List<PatientVisitResponse> findPatientVisits(@Param("patientId") long patientId, Pageable pageable);
 
+    @Query("select count(p) from PhienKham p join p.hoSoBenhAn h where h.maBenhNhan = :patientId")
+    long countPatientVisits(@Param("patientId") long patientId);
+
     @Query(VISIT_PROJECTION + "where p.maPhienKham = :sessionId")
     Optional<PatientVisitResponse> findVisitDetail(@Param("sessionId") long sessionId);
 

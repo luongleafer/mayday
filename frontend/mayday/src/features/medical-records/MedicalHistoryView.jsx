@@ -1,3 +1,6 @@
+import { readListPage } from '../../shared/pagination.js'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
@@ -39,6 +42,7 @@ export function MedicalHistoryView({
   const [lookupStatus, setLookupStatus] = useState('idle')
   const [lookupError, setLookupError] = useState('')
 
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [version, setVersion] = useState(0)
   const [state, setState] = useState({ status: effectivePatientId ? 'loading' : 'idle', items: [], error: null })
   const [summaries, setSummaries] = useState({})
@@ -48,11 +52,11 @@ export function MedicalHistoryView({
     const controller = new AbortController()
     let active = true
 
-    api.history(effectivePatientId, { page: 1, limit: 50 }, { accessToken: session.accessToken, signal: controller.signal })
+    api.history(effectivePatientId, { page, limit: pageSize }, { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true })
       .then((data) => {
         if (!active) return
-        const items = Array.isArray(data) ? data : []
-        setState({ status: 'success', items, error: null })
+        const { items, totalRecords } = readListPage(data)
+        setState({ status: 'success', items, totalRecords, error: null })
 
         // Enrich patient_name / created_at from summary if missing
         const idsToFetch = items
@@ -92,7 +96,7 @@ export function MedicalHistoryView({
       active = false
       controller.abort()
     }
-  }, [effectivePatientId, version, session.accessToken, onExpired, api])
+  }, [effectivePatientId, page, pageSize, version, session.accessToken, onExpired, api])
 
   const [resultQuery, setResultQuery] = useState('')
 
@@ -369,6 +373,10 @@ export function MedicalHistoryView({
           </div>
         </>
       )}
+      {state.status === 'success' && <ListPagination page={page} pageSize={pageSize}
+        totalItems={state.totalRecords} rowCount={state.items.length} hasNext={state.items.length === pageSize} itemLabel="bệnh án"
+        onPageChange={value => { setState(current => ({ ...current, status: 'loading' })); setPage(value) }}
+        onPageSizeChange={value => { setState(current => ({ ...current, status: 'loading' })); changePageSize(value) }} />}
     </div>
   )
 }

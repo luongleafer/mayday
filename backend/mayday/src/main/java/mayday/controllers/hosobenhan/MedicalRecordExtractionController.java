@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.PaginatedResponse;
 
 import java.util.List;
 
@@ -33,7 +34,9 @@ public class MedicalRecordExtractionController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit,
             Authentication user) {
-        return ApiResponse.ok(service.findAll(new MedicalRecordQuery(status, patientId, page, limit), user));
+        var query = new MedicalRecordQuery(status, patientId, page, limit);
+        var items = service.findAll(query, user);
+        return new PaginatedResponse<>(items, service.countRecords(query, user, true));
     }
 
     @GetMapping("/{id}")
@@ -53,7 +56,9 @@ public class MedicalRecordExtractionController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit,
             Authentication user) {
-        return ApiResponse.ok(service.history(new MedicalRecordQuery(status, id, page, limit), user));
+        var query = new MedicalRecordQuery(status, id, page, limit);
+        var items = service.history(query, user);
+        return new PaginatedResponse<>(items, service.countRecords(query, user, false));
     }
 
     @GetMapping("/patients/{id}/visits")
@@ -62,7 +67,8 @@ public class MedicalRecordExtractionController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit,
             Authentication user) {
-        return ApiResponse.ok(service.patientVisits(id, page, limit, user));
+        var items = service.patientVisits(id, page, limit, user);
+        return new PaginatedResponse<>(items, service.countPatientVisits(id, user));
     }
 
     @GetMapping("/visits/{sessionId}")

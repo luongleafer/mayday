@@ -1,13 +1,15 @@
+import { readListPage } from '../../shared/pagination.js'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState } from '../../app/navigation.js'
 import { formatDateOnly, formatRecordCode } from './model/medicalRecords.js'
 import { medicalRecordErrorMessage } from './api/medicalRecords.js'
 
-const PAGE_LIMIT = 20
 
 export function VisitHistoryView({ session, patientId, patientSelf, sessionId, api, onExpired }) {
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [version, setVersion] = useState(0)
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
 
@@ -18,7 +20,7 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
     const options = { accessToken: session.accessToken, signal: controller.signal }
     const request = sessionId
       ? api.visitDetail(sessionId, options)
-      : api.visits(patientId, { page, limit: PAGE_LIMIT }, options)
+      : api.visits(patientId, { page, limit: pageSize }, { ...options, returnEnvelope: true })
 
     request
       .then((data) => {
@@ -34,10 +36,10 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
       active = false
       controller.abort()
     }
-  }, [session.accessToken, patientId, sessionId, page, version, api, onExpired])
+  }, [session.accessToken, patientId, sessionId, page, version, api, onExpired, pageSize])
 
   const detail = sessionId ? state.data : null
-  const items = !sessionId && Array.isArray(state.data) ? state.data : []
+  const { items, totalRecords } = readListPage(sessionId ? [] : state.data)
   const routePatient = getRouteState()?.patient
   const detailPatientId = detail?.patient_id || patientId
   const historyPath = patientSelf ? '/my-history' : detailPatientId ? `/medical-history/${detailPatientId}` : '/medical-history'
@@ -127,13 +129,9 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
               </div>
             </>
           )}
-          {(page > 1 || items.length === PAGE_LIMIT) && (
-            <nav className="patients-pagination-controls" aria-label="Phân trang lịch sử khám">
-              <button className="button button-secondary" type="button" disabled={page === 1} onClick={() => { setState({ status: 'loading', data: null, error: null }); setPage((current) => current - 1) }}>Trang trước</button>
-              <span>Trang {page}</span>
-              <button className="button button-secondary" type="button" disabled={items.length < PAGE_LIMIT} onClick={() => { setState({ status: 'loading', data: null, error: null }); setPage((current) => current + 1) }}>Trang sau</button>
-            </nav>
-          )}
+          <ListPagination page={page} pageSize={pageSize} totalItems={totalRecords} rowCount={items.length} hasNext={items.length === pageSize}
+            itemLabel="phiên khám" onPageChange={value => { setState({ status: 'loading', data: null, error: null }); setPage(value) }}
+            onPageSizeChange={value => { setState({ status: 'loading', data: null, error: null }); changePageSize(value) }} />
         </>
       )}
 

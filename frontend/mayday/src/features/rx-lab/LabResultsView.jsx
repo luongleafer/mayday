@@ -1,3 +1,5 @@
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagedRows } from '../../shared/hooks/usePagedRows.js'
 import { useEffect, useState } from 'react'
 import { navigate } from '../../app/navigation.js'
 import {
@@ -17,6 +19,7 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
   const [error, setError] = useState(null)
   const [loadedRecordId, setLoadedRecordId] = useState('')
 
+  const { visibleRows, pagination } = usePagedRows(requests)
   const cleanId = parseRecordIdInput(selectedRecordId)
 
   useEffect(() => {
@@ -146,7 +149,7 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
               </div>
             ) : (
               <div className="rxlab-request-groups">
-                {requests.map((req) => {
+                {visibleRows.map((req) => {
                   const statusMeta = formatLabStatusLabel(req.status)
                   const reqItems = Array.isArray(req.items) ? req.items : []
                   return (
@@ -211,6 +214,7 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
               </div>
             )}
 
+            <ListPagination {...pagination} itemLabel="phiếu xét nghiệm" />
             <p className="rxlab-footer-note">
               Kết quả hiển thị theo dữ liệu trả về của bệnh án {formatRecordCode(loadedRecordId)}.
             </p>

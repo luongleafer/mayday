@@ -19,7 +19,7 @@ export const medicalRecordsApi = {
   },
   async visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
     const data = await apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
-    if (!Array.isArray(data)) throw new ApiError('Dữ liệu lịch sử khám chưa đúng định dạng. Vui lòng thử lại.')
+    if (!Array.isArray(options.returnEnvelope ? data?.data : data)) throw new ApiError('Dữ liệu lịch sử khám chưa đúng định dạng. Vui lòng thử lại.')
     return data
   },
   async visitDetail(sessionId, options = {}) {

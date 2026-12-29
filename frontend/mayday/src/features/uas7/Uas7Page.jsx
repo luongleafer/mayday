@@ -6,7 +6,8 @@ import { getRouteState, navigate, usePathname } from '../../app/navigation.js'
 import { canAccess } from '../../app/permissions.js'
 import { Icon } from '../../shared/ui/Icon.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { Card } from '../../shared/stageshow/parts/Card'
 import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
 import { patientErrorMessage, patientsApi } from '../patients/api/patients.js'
@@ -22,29 +23,6 @@ function LoadingState({ message }) {
 
 function ErrorState({ error, onRetry }) {
   return <div className="uas7-state" role="alert"><Icon name="info" /><h2>Không thể tải dữ liệu</h2><p>{uas7Error(error)}</p><button className="button button-secondary" type="button" onClick={onRetry}>Thử lại</button></div>
-}
-
-const PAGE_SIZE = 10
-
-function Pagination({ page, totalItems, onPageChange }) {
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE))
-  if (totalItems <= PAGE_SIZE) return null
-  const safePage = Math.min(page, totalPages)
-  const start = (safePage - 1) * PAGE_SIZE + 1
-  const end = Math.min(totalItems, safePage * PAGE_SIZE)
-  return <div className="uas7-pagination">
-    <span className="uas7-muted">Hiển thị {start}–{end} trên {totalItems} mục</span>
-    <div className="uas7-pagination-controls">
-      <button className="button button-secondary" type="button" disabled={safePage <= 1} onClick={() => onPageChange(safePage - 1)}>Trang trước</button>
-      <PaginationNumbers
-        currentPage={safePage}
-        totalPages={totalPages}
-        buttonClass="uas7-page-num"
-        onPageChange={onPageChange}
-      />
-      <button className="button button-secondary" type="button" disabled={safePage >= totalPages} onClick={() => onPageChange(safePage + 1)}>Trang sau</button>
-    </div>
-  </div>
 }
 
 function CycleDailyStats({ cycle, session, onExpired, api }) {
@@ -98,13 +76,13 @@ function CycleDailyStats({ cycle, session, onExpired, api }) {
 
 function PatientCyclesList({ session, onExpired, api, canCreateCycle }) {
   const [version, setVersion] = useState(0)
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [expandedId, setExpandedId] = useState(null)
   const request = useFacilityRequest(api.cycles, { version, accessToken: session.accessToken, onExpired })
   const cycles = Array.isArray(request.data) ? request.data : []
-  const totalPages = Math.max(1, Math.ceil(cycles.length / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(cycles.length / pageSize))
   const safePage = Math.min(page, totalPages)
-  const pagedCycles = cycles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const pagedCycles = cycles.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return <Card pad="large" className="uas7-cycles-card" gap={18}>
     <div className="uas7-cycles-heading">
@@ -146,7 +124,7 @@ function PatientCyclesList({ session, onExpired, api, canCreateCycle }) {
               {isExpanded && <CycleDailyStats cycle={cycle} session={session} onExpired={onExpired} api={api} />}
             </div>
           })}
-        </div><Pagination page={safePage} totalItems={cycles.length} onPageChange={setPage} /></>}
+        </div><ListPagination page={safePage} totalItems={cycles.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize} /></>}
   </Card>
 }
 
@@ -347,9 +325,9 @@ function PatientLookup({ session, onExpired }) {
 }
 
 function ClinicianCycles({ request, onRetry, onSelectRange, recordId }) {
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const cycles = Array.isArray(request.data) ? request.data : []
-  const safePage = Math.min(page, Math.max(1, Math.ceil(cycles.length / PAGE_SIZE)))
+  const safePage = Math.min(page, Math.max(1, Math.ceil(cycles.length / pageSize)))
   return <Card pad="large" gap={16}>
     <h2>Đợt theo dõi 7 ngày</h2>
     {request.status === 'loading' && <p role="status">Đang tải các đợt theo dõi…</p>}
@@ -361,7 +339,7 @@ function ClinicianCycles({ request, onRetry, onSelectRange, recordId }) {
       <div className="uas7-table-wrap">
         <table className="uas7-cycles-table">
           <thead><tr><th scope="col">Khoảng theo dõi</th><th scope="col">Ngày hợp lệ</th><th scope="col">Điểm UAS7 (7 ngày)</th><th scope="col">Thao tác</th></tr></thead>
-          <tbody>{cycles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE).map(cycle => <tr key={cycle.cycle_id}>
+          <tbody>{cycles.slice((safePage - 1) * pageSize, safePage * pageSize).map(cycle => <tr key={cycle.cycle_id}>
             <td>{formatScoreDate(cycle.start_date)} – {formatScoreDate(cycle.end_date)}</td>
             <td>{cycle.valid_days}/7 ngày</td>
             <td>{cycle.total_score != null ? <b className="uas7-score-pill">{cycle.total_score} / 42</b> : 'Chưa đủ dữ liệu'}</td>
@@ -370,7 +348,7 @@ function ClinicianCycles({ request, onRetry, onSelectRange, recordId }) {
           </tr>)}</tbody>
         </table>
       </div>
-      <Pagination page={safePage} totalItems={cycles.length} onPageChange={setPage} />
+      <ListPagination page={safePage} totalItems={cycles.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize} />
     </> : <p>{recordId ? 'Chưa có đợt nào ghi điểm cho bệnh án này.' : 'Bệnh nhân chưa có đợt theo dõi.'}</p>)}
   </Card>
 }
@@ -379,7 +357,7 @@ function History({ patientId, recordId, patientName, session, onExpired, api }) 
   const [version, setVersion] = useState(0)
   const [range, setRange] = useState({ from: '', to: '' })
   const [preview, setPreview] = useState(false)
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const loadHistory = useCallback((id, options) => api.history(id, options, recordId), [api, recordId])
   const loadCycles = useCallback((id, options) => api.patientCycles(id, options, recordId), [api, recordId])
   const options = { id: patientId, version, accessToken: session.accessToken, onExpired }
@@ -401,8 +379,8 @@ function History({ patientId, recordId, patientName, session, onExpired, api }) 
     .sort((a, b) => b.score_date.localeCompare(a.score_date))
   const latest = [...rows].sort((a, b) => b.score_date.localeCompare(a.score_date))[0]
   const displayRows = preview ? demoRecords.map(row => ({ ...row, medical_record_id: 'demo' })).reverse() : filtered
-  const safePage = Math.min(page, Math.max(1, Math.ceil(displayRows.length / PAGE_SIZE)))
-  const pagedRows = displayRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(displayRows.length / pageSize)))
+  const pagedRows = displayRows.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return <div className="uas7-history">
     {recordId && <div className="uas7-cycles-actions">
@@ -445,7 +423,7 @@ function History({ patientId, recordId, patientName, session, onExpired, api }) 
           </tr>)}</tbody>
         </table>
       </div>
-      <Pagination page={safePage} totalItems={displayRows.length} onPageChange={setPage} />
+      <ListPagination page={safePage} totalItems={displayRows.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize} />
       {!filtered.length && !preview && <div className="uas7-state">
         <Icon name="department-detail" />
         <h3>{rows.length ? 'Không có nhật ký trong khoảng đã chọn' : 'Chưa có nhật ký UAS7'}</h3>

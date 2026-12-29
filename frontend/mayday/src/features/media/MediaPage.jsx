@@ -1,3 +1,5 @@
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagedRows } from '../../shared/hooks/usePagedRows.js'
 import { useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
@@ -64,6 +66,7 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
     if (!id) return
     setNotice('')
     setTarget(id)
+    resetPage()
     refresh()
   }
   function saved(message, userId) {
@@ -73,6 +76,7 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
     refresh()
   }
   const rows = request.data
+  const { visibleRows, pagination, resetPage } = usePagedRows(Array.isArray(rows) ? rows : [])
   return <AppShell sections={sections} activeSectionId="media" session={session} onSignOut={onSignOut}>
     <section className="media-page">
       <nav className="breadcrumb" aria-label="Đường dẫn">
@@ -106,11 +110,12 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
         {request.status === 'loading' && <p role="status">Đang tải ảnh…</p>}
         {request.status === 'error' && <div role="alert"><p>{mediaError(request.error)}</p><button className="button button-secondary" onClick={refresh}>Thử lại</button></div>}
         {request.status === 'success' && (Array.isArray(rows) ? rows.length
-          ? <div className="media-grid">{rows.map((row) => <ImageCard key={row.id} row={row} answers={answers}
+          ? <div className="media-grid">{visibleRows.map((row) => <ImageCard key={row.id} row={row} answers={answers}
             canDelete={target === ownId || !ownId} onAction={setAction} />)}</div>
           : <div className="media-empty"><span className="media-empty-icon"><Icon name="card-photo" /></span><h2>{answers ? 'Câu trả lời chưa có ảnh đính kèm.' : 'Kho ảnh đang trống.'}</h2><p>{answers ? 'Gắn ảnh từ kho để bổ sung thông tin cho phiếu khám.' : 'Tải ảnh đầu tiên để lưu trữ và sử dụng trong phiếu khám.'}</p>
             <button className="button button-primary" onClick={() => setAction({ mode: answers ? 'link' : 'upload' })}>{answers ? 'Gắn ảnh' : 'Tải ảnh lên'}</button></div>
           : <p role="alert">Danh sách ảnh trả về không hợp lệ.</p>)}
+        {request.status === 'success' && Array.isArray(rows) && <ListPagination {...pagination} itemLabel="ảnh" />}
       </div>
     </section>
     {action?.mode === 'preview' ? <Modal title={action.name} onDismiss={() => setAction(null)}>

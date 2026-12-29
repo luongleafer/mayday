@@ -16,3 +16,12 @@ export function getPageItems(currentPage, totalPages) {
   }
   return [1, 'ellipsis-start', safe - 1, safe, safe + 1, 'ellipsis-end', total]
 }
+
+export function readListPage(value) {
+  const raw = value?.data ?? value
+  const items = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
+  const count = value?.total_records ?? value?.totalRecords ?? value?.total
+    ?? raw?.total_records ?? raw?.totalRecords ?? raw?.total
+  const total = count == null ? undefined : Number(count)
+  return { items, totalRecords: Number.isFinite(total) && total >= 0 ? total : undefined }
+}

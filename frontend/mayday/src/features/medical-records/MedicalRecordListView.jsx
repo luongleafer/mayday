@@ -1,3 +1,6 @@
+import { readListPage } from '../../shared/pagination.js'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
@@ -12,13 +15,12 @@ import {
   getStatusMeta,
 } from './model/medicalRecords.js'
 
-const PAGE_LIMIT = 20
 
 export function MedicalRecordListView({ session, onExpired, api = medicalRecordsApi }) {
   const initialFlash = getRouteState()?.flash || null
   const [flash, setFlash] = useState(initialFlash)
   const [statusFilter, setStatusFilter] = useState('')
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [patientFilter, setPatientFilter] = useState(null)
   const [version, setVersion] = useState(0)
   const [state, setState] = useState({ status: 'loading', items: [], error: null })
@@ -29,13 +31,13 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
     let active = true
 
     api.listAll(
-      { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: PAGE_LIMIT },
-      { accessToken: session.accessToken, signal: controller.signal },
+      { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: pageSize },
+      { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
     )
       .then((data) => {
         if (!active) return
-        const items = Array.isArray(data) ? data : []
-        setState({ status: 'success', items, error: null })
+        const { items, totalRecords } = readListPage(data)
+        setState({ status: 'success', items, totalRecords, error: null })
 
         // Enrich patient_name and created_at via medrec06 when missing from list items
         const missingNameIds = items
@@ -75,10 +77,10 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
       active = false
       controller.abort()
     }
-  }, [statusFilter, patientFilter, page, version, session.accessToken, onExpired, api])
+  }, [statusFilter, patientFilter, page, version, session.accessToken, onExpired, api, pageSize])
 
   const activeFilterMeta = statusFilter ? getStatusMeta(statusFilter) : null
-  const canNextPage = state.items.length >= PAGE_LIMIT
+  const canNextPage = state.items.length >= pageSize
 
   return (
     <div className="mr-page page-motion">
@@ -239,41 +241,9 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
             </div>
           </section>
 
-          <footer className="mr-list-footer">
-            <span className="mr-muted">
-              {state.items.length} bệnh án •{' '}
-              {statusFilter
-                ? `Trạng thái: ${activeFilterMeta?.listLabel}`
-                : 'Chọn mã bệnh án để xem chi tiết'}
-            </span>
-            {(page > 1 || canNextPage) && (
-              <div className="patients-pagination-controls">
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => {
-                    setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((p) => Math.max(1, p - 1))
-                  }}
-                >
-                  Trang trước
-                </button>
-                <span className="patients-page-indicator">Trang {page}</span>
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={!canNextPage}
-                  onClick={() => {
-                    setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((p) => p + 1)
-                  }}
-                >
-                  Trang sau
-                </button>
-              </div>
-            )}
-          </footer>
+          <ListPagination page={page} pageSize={pageSize} totalItems={state.totalRecords} rowCount={state.items.length} hasNext={canNextPage}
+            itemLabel="bệnh án" onPageChange={value => { setState(current => ({ ...current, status: 'loading' })); setPage(value) }}
+            onPageSizeChange={value => { setState(current => ({ ...current, status: 'loading' })); changePageSize(value) }} />
         </>
       )}
     </div>

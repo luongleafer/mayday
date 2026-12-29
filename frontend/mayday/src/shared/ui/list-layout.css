@@ -1,0 +1,84 @@
+.app-main nav.breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 20px;
+  margin: 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+.app-main nav.breadcrumb :is(a, strong, b, span) { font: inherit; }
+.app-main nav.breadcrumb :is(strong, b) { color: var(--ink); font-weight: 600; }
+.app-main nav.breadcrumb a { color: var(--muted); text-decoration: none; }
+.app-main nav.breadcrumb a:hover { color: var(--brand); text-decoration: underline; }
+.app-main nav.breadcrumb > [aria-hidden="true"] { flex: none; color: var(--text-tertiary); }
+
+.app-main .list-pagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "summary size" "pages pages";
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  min-width: 0;
+}
+.list-pagination-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+.list-pagination-size { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px; white-space: nowrap; }
+.app-main .list-pagination-size input { width: 55px; min-width: 0; padding: 2px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: center; }
+.app-main .list-pagination-size .number-input { width: 66px; }
+.app-main .list-pagination-size .number-input > input { width: 100%; min-height: 28px; padding: 2px 26px 2px 2px; outline: none; border-radius: 0; box-shadow: none; }
+.app-main .list-pagination-size:focus-within { border-color: var(--primary); outline: 2px solid var(--icon-blue); outline-offset: 1px; }
+.app-main .list-pagination-size .number-input > input:focus-visible { outline: none; box-shadow: none; }
+.app-main .list-pagination-size .number-input-controls { width: 23px; right: 0; top: 0; bottom: 0; }
+.app-main .list-pagination-size .number-input-controls svg { display: block; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.app-main .list-pagination-size select { width: 190px; max-width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.list-pagination-summary { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.list-pagination > .list-pagination-summary { grid-area: summary; min-width: 0; overflow-wrap: anywhere; }
+.list-pagination > .list-pagination-size { grid-area: size; justify-self: end; max-width: 100%; }
+.app-main .list-pagination > .pagination-number-group { grid-area: pages; justify-self: center; max-width: 100%; min-width: 0; }
+.list-pagination-current { padding-inline: 8px; white-space: nowrap; font-size: 13px; }
+.app-main .list-pagination .pagination-number-group { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; }
+.app-main .list-pagination .pagination-number-group > .button { min-width: 36px; min-height: 36px; padding: 6px 10px; border: 1px solid transparent; border-radius: 50%; background: transparent; box-shadow: none; font-size: 13px; }
+.app-main .list-pagination .pagination-number-group > .button[aria-current="page"] { opacity: 1; background: var(--primary); color: white; }
+.app-main .list-pagination .pagination-edge-button { color: var(--brand); }
+.app-main .list-pagination .pagination-edge-button:is(:first-child, :last-child) { border: 1px solid var(--line); }
+.app-main .list-pagination .pagination-number-group > .button:hover:not(:disabled) { background: var(--soft-blue); color: var(--brand); }
+.app-main .list-pagination .pagination-edge-button:disabled { opacity: .4; }
+
+/* Wide clinical tables scroll as a unit; row actions remain within reach. */
+.app-main :is(.mr-table-wrap, .tmpl-table-wrap, .admin-table-wrap, .facility-table-wrap, .uas7-table-wrap) { max-width: 100%; overflow-x: auto; isolation: isolate; }
+.app-main :is(.mr-table, .tmpl-table, .admin-table, .facility-table, .uas7-table-wrap table) { table-layout: auto; }
+.app-main :is(.mr-table, .tmpl-table, .admin-table, .facility-table, .uas7-table-wrap table) :is(th, td) { overflow-wrap: normal; word-break: normal; vertical-align: middle; }
+.app-main :is(.mr-table, .tmpl-table, .admin-table, .facility-table, .uas7-table-wrap table) th { white-space: nowrap; }
+.app-main :is(.mr-table, .tmpl-table, .admin-table, .facility-table, .uas7-table-wrap table) th:last-child { position: sticky; right: 0; z-index: 2; background: var(--soft-blue); }
+.app-main :is(.mr-table, .tmpl-table, .admin-table, .facility-table, .uas7-table-wrap table) td:last-child { position: sticky; right: 0; z-index: 1; background: var(--surface); box-shadow: -1px 0 var(--line); white-space: nowrap; }
+.app-main .mr-table:has(.actions-menu-trigger) { min-width: 960px; }
+.app-main .mr-table td:nth-child(2) { min-width: 220px; }
+.app-main .mr-table td:nth-child(4) { min-width: 170px; }
+.app-main .mr-table :is(th, td):nth-child(5) { min-width: 110px; white-space: nowrap; }
+.app-main .tmpl-table { min-width: 720px; }
+.app-main .tmpl-table :is(th, td):first-child { width: auto; min-width: 190px; }
+.app-main .tmpl-table :is(th, td):nth-child(2) { width: auto; min-width: 220px; }
+.app-main .tmpl-table td:first-child button { overflow-wrap: anywhere; text-align: left; }
+.app-main .uas7-cycles-table { min-width: 600px; }
+.app-main .uas7-history-metrics { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); }
+.app-main .uas7-history-metrics > :first-child strong { font-size: 18px; line-height: 1.6; overflow-wrap: anywhere; }
+.app-main .uas7-history-metrics > * { min-height: 110px; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.app-main .uas7-history-metrics strong { margin: 0; font-size: 28px; line-height: 1.3; }
+.app-main .uas7-table-wrap table :is(th, td):last-child { text-align: center; padding: 10px 12px; }
+.app-main .uas7-table-wrap table td:last-child .button { min-height: 34px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .app-main .list-pagination { padding: 12px; gap: 12px 8px; }
+  .list-pagination-size { gap: 3px; padding: 6px; font-size: 12px; }
+}
+@media (min-width: 1400px) {
+  .app-main .list-pagination { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "summary pages size"; }
+}

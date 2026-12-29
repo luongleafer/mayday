@@ -57,12 +57,13 @@ class NotificationServiceTest {
 
         when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
         when(thongBaoRepository.findVisibleNotifications(42L, "DRMAYDAY_WEB", PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(notification)));
+                .thenReturn(new PageImpl<>(List.of(notification), PageRequest.of(0, 20), 23));
 
         var response = notificationService.getNotifications(101L, 1, 20);
 
         assertEquals("1000", response.getCode());
         assertEquals(1, response.getData().size());
+        assertEquals(23, ((mayday.dto.responses.PaginatedResponse<?>) response).getTotalRecords());
         assertEquals(17L, response.getData().getFirst().maThongBao());
         assertEquals("DON_THUOC", response.getData().getFirst().maLoaiThongBao());
         verify(taiKhoanRepository).findActiveAccountIdByPersonId(101L);

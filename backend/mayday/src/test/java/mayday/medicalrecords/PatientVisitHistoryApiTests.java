@@ -82,8 +82,27 @@ class PatientVisitHistoryApiTests {
         mvc.perform(get(ENDPOINT, 1).param("page", "2").param("limit", "1")
                         .with(user("8").roles("doctor")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_records").value(3))
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].medical_session_id").value(101));
+    }
+
+    @Test
+    void recordTotalsRespectStatusAndPatientFiltersWithoutChangingDataArrays() throws Exception {
+        mvc.perform(get("/api/v1/medical_records/all").param("status", "completed").param("limit", "1")
+                        .with(user("8").roles("doctor")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_records").value(2))
+                .andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(get("/api/v1/medical_records/all").param("status", "completed").param("patient_id", "1")
+                        .with(user("8").roles("doctor")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_records").value(1));
+        mvc.perform(get("/api/v1/medical_records/patients/1/history").param("limit", "1")
+                        .with(user("1").roles("patient")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_records").value(2))
+                .andExpect(jsonPath("$.data.length()").value(1));
     }
 
     @Test

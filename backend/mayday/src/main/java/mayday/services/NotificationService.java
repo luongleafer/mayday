@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.NotificationItemResponse;
+import mayday.dto.responses.PaginatedResponse;
 import mayday.entities.thongbao.ThongBao;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.TaiKhoanRepository;
@@ -53,12 +54,11 @@ public class NotificationService {
                         "Không tìm thấy tài khoản đang hoạt động."
                 ));
 
-        List<NotificationItemResponse> data = thongBaoRepository
+        var notifications = thongBaoRepository
                 .findVisibleNotifications(maTaiKhoan, appCode, PageRequest.of(page - 1, limit))
-                .map(this::toResponse)
-                .getContent();
+                .map(this::toResponse);
 
-        return ApiResponse.ok(data);
+        return new PaginatedResponse<>(notifications.getContent(), notifications.getTotalElements());
     }
 
     @Transactional

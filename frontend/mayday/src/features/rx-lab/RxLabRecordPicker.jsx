@@ -1,3 +1,6 @@
+import { readListPage } from '../../shared/pagination.js'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { useEffect, useState } from 'react'
 import { medicalRecordsApi, medicalRecordErrorMessage } from '../medical-records/api/medicalRecords.js'
 import {
@@ -21,7 +24,9 @@ export function RxLabRecordPicker({
   onExpired,
   allowManualLookup = true,
 }) {
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [records, setRecords] = useState([])
+  const [totalRecords, setTotalRecords] = useState(undefined)
   const [loadingList, setLoadingList] = useState(true)
   const [listError, setListError] = useState('')
   const [manualInput, setManualInput] = useState(routeRecordId ? formatRecordCode(routeRecordId) : '')
@@ -43,22 +48,24 @@ export function RxLabRecordPicker({
       setListError('')
       try {
         let items = []
+        let total
         if (isClinician(session)) {
           const data = await medicalRecordsApi.listAll(
-            { page: 1, limit: 50 },
-            { accessToken: session.accessToken, signal: controller.signal },
+            { page, limit: pageSize },
+            { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
           )
-          items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []
+          ;({ items, totalRecords: total } = readListPage(data))
         } else if (isPatientOnly(session) && session?.userId) {
           const data = await medicalRecordsApi.history(
             session.userId,
-            { page: 1, limit: 50 },
-            { accessToken: session.accessToken, signal: controller.signal },
+            { page, limit: pageSize },
+            { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
           )
-          items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []
+          ;({ items, totalRecords: total } = readListPage(data))
         }
         if (!active) return
         setRecords(items)
+        setTotalRecords(total)
         if (!routeRecordId && !selectedRecordId && items.length > 0) {
           const firstId = String(items[0].medical_record_id ?? items[0].record_id ?? items[0].id ?? '')
           if (firstId) {
@@ -84,7 +91,7 @@ export function RxLabRecordPicker({
       controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.accessToken, session?.userId, routeRecordId])
+  }, [session?.accessToken, session?.userId, routeRecordId, page, pageSize])
 
   const cleanId = parseRecordIdInput(selectedRecordId)
 
@@ -211,6 +218,8 @@ export function RxLabRecordPicker({
           )}
         </div>
 
+        {!listError && <ListPagination page={page} pageSize={pageSize} totalItems={totalRecords} rowCount={records.length} hasNext={records.length === pageSize}
+          disabled={loadingList} itemLabel="bệnh án" onPageChange={setPage} onPageSizeChange={changePageSize} />}
         {listError && <div className="rxlab-inline-warn">{listError}</div>}
         {detailError && !recordDetail && <div className="rxlab-inline-error">{detailError}</div>}
       </div>

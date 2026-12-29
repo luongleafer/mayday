@@ -8,13 +8,12 @@ import { SortControl } from '../../shared/ui/SortControl.jsx'
 import { sortRows } from '../../shared/sort.js'
 import { rankedResults } from '../../shared/search.js'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
-import { paginationBounds } from '../patients/model/patients.js'
+import { ListPagination } from '../../shared/ui/ListPagination.jsx'
+import { usePagination } from '../../shared/hooks/usePagination.js'
 import { adminErrorMessage, permissionsApi, rolePermissionsApi, rolesApi } from './api/admin.js'
 import { buildRoleTree, formatRoleLabel } from './model/admin.js'
 import './admin.css'
 
-const PAGE_LIMIT = 10
 
 function ShieldIcon() {
   return (
@@ -203,12 +202,11 @@ function RolesTreeView({
   onExpired,
 }) {
   const orderedRoles = useMemo(() => buildRoleTree(roles), [roles])
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const pagedRoles = useMemo(() => {
-    const start = (page - 1) * PAGE_LIMIT
-    return orderedRoles.slice(start, start + PAGE_LIMIT)
-  }, [orderedRoles, page])
-  const bounds = paginationBounds(page, PAGE_LIMIT, orderedRoles.length, pagedRoles.length)
+    const start = (page - 1) * pageSize
+    return orderedRoles.slice(start, start + pageSize)
+  }, [orderedRoles, page, pageSize])
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -461,38 +459,8 @@ function RolesTreeView({
           </div>
         )}
 
-        <footer className="admin-footer">
-          <span className="admin-pagination-summary">
-            Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} vai trò
-          </span>
-          <div className="admin-pagination-controls">
-            <button
-              type="button"
-              className="button button-secondary admin-page-btn"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Trang trước
-            </button>
-            <div className="admin-page-numbers">
-              <PaginationNumbers
-                currentPage={page}
-                totalPages={bounds.totalPages}
-                buttonClass="admin-page-num"
-                disabled={loading}
-                onPageChange={setPage}
-              />
-            </div>
-            <button
-              type="button"
-              className="button button-secondary admin-page-btn"
-              disabled={page >= bounds.totalPages || loading}
-              onClick={() => setPage((p) => Math.min(bounds.totalPages, p + 1))}
-            >
-              Trang sau
-            </button>
-          </div>
-        </footer>
+        <ListPagination page={page} pageSize={pageSize} totalItems={orderedRoles.length} rowCount={pagedRoles.length}
+          itemLabel="vai trò" disabled={loading} onPageChange={setPage} onPageSizeChange={changePageSize} />
       </section>
 
       {createOpen && (
@@ -742,7 +710,7 @@ function PermissionsListView({
 }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('')
-  const [page, setPage] = useState(1)
+  const { page, setPage, pageSize, changePageSize } = usePagination()
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [formModal, setFormModal] = useState(null) // { mode: 'create' | 'edit', permission?: obj }
@@ -752,13 +720,12 @@ function PermissionsListView({
   const [formError, setFormError] = useState('')
 
   const filtered = useMemo(() => sortRows(rankedResults(permissions, query, item => [item.name, item.description]), sort, ['name']), [permissions, query, sort])
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_LIMIT))
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const paged = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_LIMIT
-    return filtered.slice(start, start + PAGE_LIMIT)
-  }, [filtered, currentPage])
-  const bounds = paginationBounds(currentPage, PAGE_LIMIT, filtered.length, paged.length)
+    const start = (currentPage - 1) * pageSize
+    return filtered.slice(start, start + pageSize)
+  }, [filtered, currentPage, pageSize])
 
   function openCreateModal() {
     setFormName('')
@@ -945,38 +912,8 @@ function PermissionsListView({
           </div>
         )}
 
-        <footer className="admin-footer">
-          <span className="admin-pagination-summary">
-            Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} quyền hạn
-          </span>
-          <div className="admin-pagination-controls">
-            <button
-              type="button"
-              className="button button-secondary admin-page-btn"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Trang trước
-            </button>
-            <div className="admin-page-numbers">
-              <PaginationNumbers
-                currentPage={page}
-                totalPages={bounds.totalPages}
-                buttonClass="admin-page-num"
-                disabled={loading}
-                onPageChange={setPage}
-              />
-            </div>
-            <button
-              type="button"
-              className="button button-secondary admin-page-btn"
-              disabled={page >= bounds.totalPages || loading}
-              onClick={() => setPage((p) => Math.min(bounds.totalPages, p + 1))}
-            >
-              Trang sau
-            </button>
-          </div>
-        </footer>
+        <ListPagination page={currentPage} pageSize={pageSize} totalItems={filtered.length} rowCount={paged.length}
+          itemLabel="quyền hạn" disabled={loading} onPageChange={setPage} onPageSizeChange={changePageSize} />
       </section>
 
       {formModal && (

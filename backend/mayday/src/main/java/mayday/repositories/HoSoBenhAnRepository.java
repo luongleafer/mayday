@@ -48,6 +48,13 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
             """)
     List<RecordListRow> findRecordList(String trangThai, Long maBenhNhan, Integer limit, Long offset);
 
+    @Query("""
+            select count(h) from HoSoBenhAn h
+            where (:status is null or h.trangThai = :status)
+              and (:patientId is null or h.maBenhNhan = :patientId)
+            """)
+    long countRecords(@Param("status") String status, @Param("patientId") Long patientId);
+
     interface RecordListRow {
         Long getMedicalRecordId();
         Long getPatientId();
