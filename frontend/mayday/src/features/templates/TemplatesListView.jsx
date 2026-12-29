@@ -4,7 +4,7 @@ import { Modal } from '../../shared/ui/Modal.jsx'
 import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { templateErrorMessage, templatesApi } from './api/templates.js'
-import { isTemplateActive, templateStatusLabel, templateStatusTone, validateTemplateForm } from './model/templates.js'
+import { templateStatusLabel, templateStatusTone, validateTemplateForm, templateEditChanges } from './model/templates.js'
 
 const PAGE_LIMIT = 10
 
@@ -88,6 +88,7 @@ export function TemplatesListView({ session, onExpired }) {
   const isUnchangedEdit =
     formModal?.mode === 'edit' &&
     JSON.stringify(formValues) === JSON.stringify(formModal.initialValues)
+  const editingPublished = formModal?.mode === 'edit' && formModal.initialValues.isActive !== 'NHAP'
 
   async function handleSaveTemplate(event) {
     event.preventDefault()
@@ -106,12 +107,7 @@ export function TemplatesListView({ session, onExpired }) {
       } else {
         await templatesApi.update(
           formModal.template.id ?? formModal.template.code_template,
-          {
-            name: formValues.name,
-            description: formValues.description,
-            version: formValues.version,
-            isActive: formValues.isActive,
-          },
+          templateEditChanges(formValues, formModal.initialValues),
           { accessToken: session.accessToken },
         )
         setBanner({ tone: 'success', text: `Đã cập nhật mẫu phiếu ${formModal.template.code_template}.` })
@@ -230,7 +226,6 @@ export function TemplatesListView({ session, onExpired }) {
               </thead>
               <tbody>
                 {visibleItems.map((tmpl) => {
-                  const active = isTemplateActive(tmpl)
                   const rowKey = tmpl.id ?? tmpl.code_template
                   return (
                     <tr key={rowKey}>
@@ -367,6 +362,7 @@ export function TemplatesListView({ session, onExpired }) {
                 className="tmpl-input"
                 type="text"
                 value={formValues.name}
+                disabled={editingPublished || saving}
                 onChange={(e) => setFormValues((v) => ({ ...v, name: e.target.value }))}
                 placeholder="VD: Mẫu khám mề đay"
               />
@@ -379,6 +375,7 @@ export function TemplatesListView({ session, onExpired }) {
                 className="tmpl-textarea"
                 rows={2}
                 value={formValues.description}
+                disabled={editingPublished || saving}
                 onChange={(e) => setFormValues((v) => ({ ...v, description: e.target.value }))}
                 placeholder="Mô tả mục đích sử dụng mẫu phiếu"
               />
@@ -392,6 +389,7 @@ export function TemplatesListView({ session, onExpired }) {
                   type="number"
                   min="1"
                   value={formValues.version}
+                  disabled={editingPublished || saving}
                   onChange={(e) => setFormValues((v) => ({ ...v, version: e.target.value }))}
                   placeholder="1"
                 />
@@ -404,14 +402,15 @@ export function TemplatesListView({ session, onExpired }) {
                   value={formValues.isActive}
                   onChange={(e) => setFormValues((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="NHAP">Bản nháp</option>
-                  <option value="DANG_DUNG">Đang dùng</option>
+                  <option value="NHAP" disabled={editingPublished}>Bản nháp</option>
+                  {formModal.mode === 'edit' && formModal.initialValues.isActive === 'DANG_DUNG' && <option value="DANG_DUNG">Đang dùng (giữ nguyên)</option>}
                   <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
               </label>
             </div>
 
             <div className="tmpl-modal-actions">
+              <small>{editingPublished ? 'Mẫu đã phát hành không sửa nội dung; có thể ngừng dùng.' : 'Chưa hỗ trợ phát hành mẫu nháp sang Đang dùng.'}</small>
               <button
                 type="button"
                 className="button button-secondary"

@@ -27,6 +27,12 @@ export const TEMPLATE_STATUS_LABELS = {
   NGUNG_DUNG: 'Ngừng dùng',
 }
 
+export function templateEditChanges(values, initial) {
+  return Object.fromEntries(['name', 'description', 'version', 'isActive']
+    .filter(key => String(values[key] ?? '') !== String(initial[key] ?? ''))
+    .map(key => [key, values[key]]))
+}
+
 export function isTemplateActive(tmpl) {
   const raw = tmpl?.is_active
   return raw === 'DANG_DUNG' || raw === '1' || raw === 1 || raw === true || raw === 'true'

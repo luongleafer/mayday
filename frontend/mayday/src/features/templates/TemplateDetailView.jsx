@@ -5,7 +5,6 @@ import { templateErrorMessage, templatesApi } from './api/templates.js'
 import {
   FILLED_BY_LABELS,
   formatDisplayCondition,
-  isTemplateActive,
   isTemplateDraft,
   QUESTION_TYPE_LABELS,
   shouldShowQuestion,
@@ -14,6 +13,7 @@ import {
   validateQuestionForm,
   validateSectionForm,
   validateTemplateForm,
+  templateEditChanges,
 } from './model/templates.js'
 
 export function TemplateDetailView({ session, templateId, onExpired }) {
@@ -130,12 +130,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
     try {
       await templatesApi.update(
         template.id ?? templateId,
-        {
-          name: tmplForm.name,
-          description: tmplForm.description,
-          version: tmplForm.version,
-          isActive: tmplForm.isActive,
-        },
+        templateEditChanges(tmplForm, tmplInitialForm),
         { accessToken: session.accessToken },
       )
       setEditTmplOpen(false)
@@ -553,6 +548,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 className="tmpl-input"
                 type="text"
                 value={tmplForm.name}
+                disabled={!canEditSections || busy}
                 onChange={(e) => setTmplForm((v) => ({ ...v, name: e.target.value }))}
               />
               {tmplErrors.name && <small className="tmpl-field-err">{tmplErrors.name}</small>}
@@ -563,6 +559,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                 className="tmpl-textarea"
                 rows={2}
                 value={tmplForm.description}
+                disabled={!canEditSections || busy}
                 onChange={(e) => setTmplForm((v) => ({ ...v, description: e.target.value }))}
               />
             </label>
@@ -574,6 +571,7 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   type="number"
                   min="1"
                   value={tmplForm.version}
+                  disabled={!canEditSections || busy}
                   onChange={(e) => setTmplForm((v) => ({ ...v, version: e.target.value }))}
                 />
               </label>
@@ -584,8 +582,8 @@ export function TemplateDetailView({ session, templateId, onExpired }) {
                   value={tmplForm.isActive}
                   onChange={(e) => setTmplForm((v) => ({ ...v, isActive: e.target.value }))}
                 >
-                  <option value="NHAP">Bản nháp</option>
-                  <option value="DANG_DUNG">Đang dùng</option>
+                  <option value="NHAP" disabled={!canEditSections}>Bản nháp</option>
+                  {tmplInitialForm?.isActive === 'DANG_DUNG' && <option value="DANG_DUNG">Đang dùng (giữ nguyên)</option>}
                   <option value="NGUNG_DUNG">Ngừng dùng</option>
                 </select>
               </label>

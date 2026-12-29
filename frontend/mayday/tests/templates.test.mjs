@@ -11,6 +11,7 @@ import {
   validateQuestionForm,
   validateSectionForm,
   validateTemplateForm,
+  templateEditChanges,
 } from '../src/features/templates/model/templates.js'
 
 // Client contract checks aligned with backend (keeping /api/v1 prefix); no live API writes.
@@ -27,7 +28,7 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send backend
     await templatesApi.listAll({ page: 1, limit: 20 }, opts)
     await templatesApi.create({ codeTemplate: 'TMPL_URT', name: 'Mẫu mề đay', version: '1', isActive: 'NHAP' }, opts)
     await templatesApi.detail('1', opts)
-    await templatesApi.update('1', { isActive: 'DANG_DUNG', version: 2 }, opts)
+    await templatesApi.update('1', { isActive: 'NGUNG_DUNG', version: 2 }, opts)
     await templatesApi.remove('1', opts)
     await templatesApi.createSection('1', { title: 'Triệu chứng', order: '1', isRequired: '1', filledBy: 'docpat' }, opts)
     await templatesApi.updateSection('10', { title: 'Triệu chứng chính', order: '2', isRequired: true, filledBy: 'doctor' }, opts)
@@ -63,8 +64,9 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send backend
       name: 'Mẫu mề đay',
       description: '',
       version: '1',
-      is_active: 'NHAP',
+      is_active: '1',
     })
+    assert.equal(captured[3].body.is_active, '0')
     assert.deepEqual(captured[5].body, {
       title: 'Triệu chứng',
       order: 1,
@@ -78,6 +80,29 @@ test('tmpl01..05, sec01..03, and ques01..03 hit exact endpoints and send backend
     assert.equal(captured[8].body.options[0].option_value, 'YES')
     assert.equal(captured[8].body.options[0].order, 1)
     assert.equal(captured[8].body.options[0].trigger_image_upload, false)
+  } finally { globalThis.fetch = original }
+})
+
+test('template writes map draft/stopped to string flags while list filtering keeps enum names', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => { calls.push({ url, body: options.body && JSON.parse(options.body) }); return Response.json({ code: '1000', data: {} }) }
+  try {
+    await templatesApi.create({ codeTemplate: 'A', name: 'A' })
+    await templatesApi.create({ codeTemplate: 'B', name: 'B', isActive: 'NGUNG_DUNG' })
+    await templatesApi.create({ codeTemplate: 'C', name: 'C', isActive: '0' })
+    await templatesApi.update(1, { isActive: 'NHAP' })
+    await templatesApi.update(1, { name: 'Tên mới' })
+    await templatesApi.listAll({ isActive: 'DANG_DUNG' })
+    assert.deepEqual(calls.slice(0, 4).map(call => call.body.is_active), ['1', '0', '0', '1'])
+    assert.equal(Object.hasOwn(calls[4].body, 'is_active'), false)
+    assert.ok(calls[5].url.includes('is_active=DANG_DUNG'))
+    const count = calls.length
+    assert.throws(() => templatesApi.create({ isActive: 'DANG_DUNG' }), /phát hành/)
+    assert.throws(() => templatesApi.update(1, { isActive: 'DANG_DUNG' }), /phát hành/)
+    assert.equal(calls.length, count)
+    const initial = { name: 'A', description: '', version: '1', isActive: 'DANG_DUNG' }
+    assert.deepEqual(templateEditChanges({ ...initial, isActive: 'NGUNG_DUNG' }, initial), { isActive: 'NGUNG_DUNG' })
   } finally { globalThis.fetch = original }
 })
 

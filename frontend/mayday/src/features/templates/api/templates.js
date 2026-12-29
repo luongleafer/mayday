@@ -1,4 +1,4 @@
-import { apiRequest } from '../../../shared/api/http.js'
+import { ApiError, apiRequest } from '../../../shared/api/http.js'
 import { parseDisplayCondition } from '../model/templates.js'
 
 function buildQuery(paramsObj) {
@@ -29,6 +29,13 @@ function toIntOrUndefined(value) {
   return Number.isInteger(num) && num > 0 ? num : undefined
 }
 
+function templateWriteStatus(value) {
+  const status = value == null ? '' : String(value).trim()
+  if (!status || status === 'NHAP' || status === '1') return '1'
+  if (status === 'NGUNG_DUNG' || status === '0') return '0'
+  throw new ApiError('Chưa hỗ trợ phát hành mẫu sang trạng thái Đang dùng.')
+}
+
 export const templatesApi = {
   // tmpl02: GET /api/v1/templates/all (backend uses 0-indexed page)
   listAll({ page = 1, limit = 20, isActive } = {}, options = {}) {
@@ -47,13 +54,13 @@ export const templatesApi = {
     return apiRequest('/v1/templates', {
       ...options,
       method: 'POST',
-      successCodes: ['1000', '1001'],
+      successCodes: ['1000'],
       body: {
         code_template: clean(codeTemplate),
         name: clean(name),
         description: clean(description),
         version: String(Number.isFinite(parsedVersion) && parsedVersion > 0 ? parsedVersion : 1),
-        is_active: clean(isActive) || 'NHAP',
+        is_active: templateWriteStatus(isActive),
       },
     })
   },
@@ -74,7 +81,7 @@ export const templatesApi = {
     if (description !== undefined) body.description = clean(description)
     const parsedVersion = toIntOrUndefined(version)
     if (parsedVersion !== undefined) body.version = parsedVersion
-    if (isActive !== undefined && clean(isActive) !== '') body.is_active = clean(isActive)
+    if (isActive != null && String(isActive).trim() !== '') body.is_active = templateWriteStatus(isActive)
     return apiRequest(`/v1/templates/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
