@@ -39,7 +39,7 @@ export function DashboardHome({ sections, session, onSignOut, onExpired = noop, 
   const counts = request.data ?? {}
   return <AppShell sections={sections} session={session} onSignOut={onSignOut}>
     <div className="dashboard-page" aria-labelledby="dashboard-title">
-      <div className="overview-breadcrumb">Không gian làm việc <span>/</span> <b>Tổng quan</b></div>
+      <nav className="breadcrumb" aria-label="Đường dẫn"><span>Không gian làm việc</span><span aria-hidden="true">›</span><strong>Tổng quan</strong></nav>
       <header className="overview-intro"><div><h1 id="dashboard-title">Tổng quan khám bệnh</h1><p>{admin ? 'Bệnh nhân, hồ sơ và cơ sở y tế trong hệ thống' : 'Hồ sơ khám bệnh và các chức năng theo dõi điều trị'}</p></div></header>
       <section className="overview-shortcuts" aria-labelledby="overview-modules-title"><h2 id="overview-modules-title">Truy cập nhanh</h2><div className="overview-shortcut-list">{shortcuts.map(item => <RouteLink key={item.id} to={item.path} title={item.title || item.label}><Icon name={item.icon} /><span>{item.label}</span><span aria-hidden="true">→</span></RouteLink>)}</div></section>
       {admin && <section aria-labelledby="overview-stats-title"><div className="overview-section-title"><div><h2 id="overview-stats-title">Thống kê hệ thống</h2><p>{preview ? 'Dữ liệu minh họa cho bản thiết kế' : 'Số lượng hiện có trong hệ thống'}</p></div><button className="overview-refresh" type="button" disabled={loading} onClick={() => setVersion(v => v + 1)}>{loading ? 'Đang tải…' : 'Làm mới số liệu'}</button></div>
