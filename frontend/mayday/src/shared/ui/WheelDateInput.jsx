@@ -1,3 +1,4 @@
+import { displayDate, parseDate } from '../dateInput.js'
 import { useEffect, useRef, useState } from 'react'
 import './wheel-date-input.css'
 
@@ -13,21 +14,6 @@ function todayVietnam() {
   }).formatToParts(new Date())
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
   return `${values.year}-${values.month}-${values.day}`
-}
-
-function displayDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return ''
-  const [year, month, day] = value.split('-')
-  return `${day}/${month}/${year}`
-}
-
-function parseDate(value) {
-  const match = String(value).trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-  if (!match) return ''
-  const [, day, month, year] = match
-  const result = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-  const date = new Date(result + 'T00:00:00Z')
-  return date.toISOString().slice(0, 10) === result ? result : ''
 }
 
 function monthKey(year, month) {
@@ -54,13 +40,14 @@ export function WheelDateInput({ id, value, onChange, disabled = false, min = ''
     return () => clearInterval(timer)
   }, [])
 
-  useEffect(() => {
+  const [syncedValue, setSyncedValue] = useState(value)
+  if (value !== syncedValue) {
+    setSyncedValue(value)
     setDisplay(displayDate(value))
-    if (value) {
-      const date = new Date(value + 'T00:00:00Z')
-      setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() })
-    }
-  }, [value])
+    setError('')
+    const date = new Date((value || min || effectiveMax || today) + 'T00:00:00Z')
+    setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() })
+  }
 
   useEffect(() => {
     if (!open) return undefined
@@ -78,7 +65,14 @@ export function WheelDateInput({ id, value, onChange, disabled = false, min = ''
     }
   }, [open])
 
-  function emit(next) { onChange({ target: { id, name: id, value: next } }) }
+  function emit(next) {
+    setSyncedValue(next)
+    if (next) {
+      const date = new Date(next + 'T00:00:00Z')
+      setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() })
+    }
+    onChange({ target: { id, name: id, value: next } })
+  }
 
   function commit(text) {
     const next = parseDate(text)
@@ -132,7 +126,9 @@ export function WheelDateInput({ id, value, onChange, disabled = false, min = ''
   return <span className={'wheel-date-input' + (error ? ' has-error' : '')} ref={wrapperRef}>
     <span className="wheel-date-control">
       <input id={id} className="wheel-date-text" type="text" inputMode="numeric" placeholder={placeholder} required={required} disabled={disabled} value={display} aria-invalid={Boolean(error)} onFocus={() => setOpen(false)} onChange={event => { setOpen(false); setDisplay(event.target.value); if (error) setError('') }} onBlur={() => commit(display)} />
-      <button className="wheel-date-button" type="button" aria-label="Mở lịch chọn ngày" disabled={disabled} onClick={() => setOpen(current => !current)}>▣</button>
+      <button className="wheel-date-button" type="button" aria-label="Mở lịch chọn ngày" aria-expanded={open} aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(current => !current)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2" /></svg>
+      </button>
     </span>
     {open && <span className="wheel-date-popup" role="dialog" aria-label="Lịch chọn ngày">
       <span className="calendar-header">

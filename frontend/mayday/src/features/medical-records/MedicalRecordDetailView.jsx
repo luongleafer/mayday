@@ -320,7 +320,7 @@ export function MedicalRecordDetailView({
         </RouteLink>
 
         {canAccess(session, 'uas7:view') && record?.patient_id && (
-          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}`}>
+          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}/record/${recordId}`}>
             Theo dõi UAS7
           </RouteLink>
         )}

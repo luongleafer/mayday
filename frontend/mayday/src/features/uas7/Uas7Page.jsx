@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { WheelDateInput as DateInput } from '../../shared/ui/WheelDateInput.jsx'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { RouteLink } from '../../app/RouteLink.jsx'
-import { navigate, usePathname } from '../../app/navigation.js'
+import { getRouteState, navigate, usePathname } from '../../app/navigation.js'
 import { canAccess } from '../../app/permissions.js'
 import { Icon } from '../../shared/ui/Icon.jsx'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { Card } from '../../shared/stageshow/parts/Card'
 import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
+import { patientErrorMessage, patientsApi } from '../patients/api/patients.js'
 import { uas7Api, uas7Error } from './api.js'
 import { addDays, cyclePayload, cycleStatusLabel, formatScoreDate, localToday, scorePayload, uas7Route } from './model.js'
 import './uas7.css'
-import { Uas7Chart, demoRecords } from './Uas7Chart.jsx'
+import { Uas7Chart } from './Uas7Chart.jsx'
+import { demoRecords } from './demoRecords.js'
 
 function LoadingState({ message }) {
   return <Card pad="large" className="uas7-loading" role="status" aria-label={message}><span className="uas7-loading-icon" aria-hidden="true"><Icon name="department-allergy" /></span><span className="uas7-loading-copy">{message}</span><span className="uas7-loading-lines" aria-hidden="true"><i /><i /><i /></span></Card>
@@ -19,164 +22,6 @@ function LoadingState({ message }) {
 
 function ErrorState({ error, onRetry }) {
   return <div className="uas7-state" role="alert"><Icon name="info" /><h2>Không thể tải dữ liệu</h2><p>{uas7Error(error)}</p><button className="button button-secondary" type="button" onClick={onRetry}>Thử lại</button></div>
-}
-
-function dateDisplay(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return ''
-  const [year, month, day] = value.split('-')
-  return `${day}/${month}/${year}`
-}
-
-function dateValue(display) {
-  const match = String(display).trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-  if (!match) return ''
-  const [, day, month, year] = match
-  const value = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-  const parsed = new Date(value + 'T00:00:00Z')
-  return parsed.toISOString().slice(0, 10) === value ? value : ''
-}
-
-function invalidDateMessage(display, max = localToday()) {
-  const match = String(display).trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-  if (!match) return 'Nhập ngày theo dạng dd/mm/yyyy.'
-  const [, day, month, year] = match
-  const value = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-  if (value > max) return `Không thể chọn ngày sau hôm nay (${dateDisplay(max)}).`
-  if (Number(month) === 2) {
-    const leap = Number(year) % 4 === 0 && (Number(year) % 100 !== 0 || Number(year) % 400 === 0)
-    return `Ngày không tồn tại. Tháng 2 năm ${year} chỉ có ${leap ? 29 : 28} ngày.`
-  }
-  return 'Ngày không tồn tại. Kiểm tra lại ngày và tháng.'
-}
-
-const monthNames = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12']
-
-function WheelColumn({ label, values, selected, format, onSelect }) {
-  const listRef = useRef(null)
-  useEffect(() => {
-    const index = values.indexOf(selected)
-    if (index < 0 || !listRef.current) return
-    // Keep the selected value on the bottom visible row when opening, without jumping on subsequent clicks.
-    listRef.current.scrollTop = Math.max(0, (index - 2) * 36)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return <div className="uas7-wheel-column">
-    <small>{label}</small>
-    <div ref={listRef} className="uas7-wheel-list" role="listbox" aria-label={label}>
-      {values.map(value => <button key={value} type="button" role="option" aria-selected={value === selected} className={value === selected ? 'is-selected' : ''} onClick={() => onSelect(value)}>{format(value)}</button>)}
-    </div>
-  </div>
-}
-
-function DateInput({ value, onChange, required = false, disabled = false, min = '', max = localToday(), placeholder = 'dd/mm/yyyy' }) {
-  const [today, setToday] = useState(max)
-  const [display, setDisplay] = useState(() => dateDisplay(value))
-  const [error, setError] = useState('')
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-  useEffect(() => {
-    if (!open) return
-    function handleOutsidePointerDown(event) {
-      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false)
-    }
-    function handleEscape(event) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', handleOutsidePointerDown)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('pointerdown', handleOutsidePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [open])
-  useEffect(() => {
-    const refreshToday = () => setToday(localToday())
-    refreshToday()
-    const timer = window.setInterval(refreshToday, 60000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const effectiveMax = today || max
-  const initialDate = value ? new Date(value + 'T00:00:00Z') : min ? new Date(min + 'T00:00:00Z') : new Date(effectiveMax + 'T00:00:00Z')
-  const [cursor, setCursor] = useState({ year: initialDate.getUTCFullYear(), month: initialDate.getUTCMonth() })
-  useEffect(() => {
-    setDisplay(dateDisplay(value))
-    setError('')
-    if (value) {
-      const date = new Date(value + 'T00:00:00Z')
-      setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() })
-    }
-  }, [value])
-
-  function commit(nextDisplay) {
-    const trimmed = nextDisplay.trim()
-    const nextValue = dateValue(trimmed)
-    const outOfRange = nextValue && ((min && nextValue < min) || (effectiveMax && nextValue > effectiveMax))
-    if (nextValue && !outOfRange) {
-      setError('')
-      setDisplay(dateDisplay(nextValue))
-      onChange({ target: { value: nextValue } })
-    } else if (!trimmed) {
-      setError('')
-      onChange({ target: { value: '' } })
-    } else {
-      setError(outOfRange
-        ? min && nextValue < min
-          ? `Không thể chọn ngày trước ngày bắt đầu (${dateDisplay(min)}).`
-          : `Không thể chọn ngày sau hôm nay (${dateDisplay(effectiveMax)}).`
-        : invalidDateMessage(trimmed, effectiveMax))
-      onChange({ target: { value: '' } })
-    }
-  }
-
-  function selectDate(nextValue) {
-    setError('')
-    setDisplay(dateDisplay(nextValue))
-    onChange({ target: { value: nextValue } })
-  }
-
-  const selectedDate = value ? new Date(value + 'T00:00:00Z') : new Date(localToday() + 'T00:00:00Z')
-  const wheelDay = selectedDate.getUTCDate()
-  const wheelMonth = cursor.month
-  const wheelYear = cursor.year
-  const maxDate = new Date(effectiveMax + 'T00:00:00Z')
-  const maxYear = maxDate.getUTCFullYear()
-  const maxMonth = maxDate.getUTCMonth()
-  const maxDay = maxDate.getUTCDate()
-  const daysInCursorMonth = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate()
-  const wheelDays = Array.from({ length: daysInCursorMonth }, (_, index) => index + 1).filter(day => {
-    const candidate = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-    return (!min || candidate >= min) && candidate <= effectiveMax
-  })
-  const wheelMonths = Array.from({ length: 12 }, (_, index) => index).filter(month => cursor.year < maxYear || month <= maxMonth)
-  const wheelYears = Array.from({ length: maxYear - 1900 + 1 }, (_, index) => 1900 + index)
-  function selectWheel(part, next) {
-    const nextYear = part === 'year' ? next : wheelYear
-    const nextMonth = part === 'month' ? next : wheelMonth
-    const maxDayInMonth = new Date(Date.UTC(nextYear, nextMonth + 1, 0)).getUTCDate()
-    const latestDay = nextYear === maxYear && nextMonth === maxMonth ? maxDay : maxDayInMonth
-    const nextDay = Math.min(wheelDay, latestDay)
-    const nextValue = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`
-    if ((min && nextValue < min) || nextValue > effectiveMax) return
-    setCursor({ year: nextYear, month: nextMonth })
-    selectDate(nextValue)
-  }
-  return <span ref={rootRef} className={'uas7-date-input' + (error ? ' has-error' : '')}>
-    <span className="uas7-date-control">
-      <input className="uas7-date-text" type="text" inputMode="numeric" placeholder={placeholder}
-        aria-label="Ngày, định dạng ngày tháng năm" aria-invalid={Boolean(error)} aria-describedby={error ? 'uas7-date-error' : undefined}
-        required={required} disabled={disabled} value={display}
-        onChange={event => { setDisplay(event.target.value); if (error) setError('') }}
-        onBlur={() => commit(display)}
-        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
-      <button className="uas7-calendar-button" type="button" aria-label="Mở lịch chọn ngày" disabled={disabled} onClick={() => setOpen(current => !current)}>▣</button>
-    </span>
-    {open && <span className="uas7-calendar-popup" role="dialog" aria-label="Lịch chọn ngày">
-      <span className="uas7-calendar-toolbar"><strong>Chọn ngày</strong></span>
-      <span className="uas7-wheel-picker" aria-label="Chọn ngày tháng năm"><WheelColumn label="Ngày" values={wheelDays} selected={wheelDay} format={day => String(day).padStart(2, '0')} onSelect={day => selectDate(`${wheelYear}-${String(wheelMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`)} /><WheelColumn label="Tháng" values={wheelMonths} selected={wheelMonth} format={month => monthNames[month].replace('Tháng ', '')} onSelect={month => selectWheel('month', month)} /><WheelColumn label="Năm" values={wheelYears} selected={wheelYear} format={String} onSelect={year => selectWheel('year', year)} /></span>
-    </span>}
-    {error && <small id="uas7-date-error" className="uas7-date-error" role="alert">{error}</small>}
-  </span>
 }
 
 const PAGE_SIZE = 10
@@ -251,7 +96,7 @@ function CycleDailyStats({ cycle, session, onExpired, api }) {
   </div>
 }
 
-function PatientCyclesList({ session, onExpired, api }) {
+function PatientCyclesList({ session, onExpired, api, canCreateCycle }) {
   const [version, setVersion] = useState(0)
   const [page, setPage] = useState(1)
   const [expandedId, setExpandedId] = useState(null)
@@ -269,14 +114,14 @@ function PatientCyclesList({ session, onExpired, api }) {
       </div>
       <div className="uas7-cycles-actions">
         <button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Tải lại</button>
-        <RouteLink className="button button-primary" to="/uas7/cycles/new">Thêm đợt mới</RouteLink>
+        {canCreateCycle && <RouteLink className="button button-primary" to="/uas7/cycles/new">Thêm đợt mới</RouteLink>}
       </div>
     </div>
     {request.status === 'loading' ? <p className="uas7-muted">Đang tải danh sách đợt chấm điểm…</p>
       : request.status === 'error' ? <div className="uas7-error" role="alert">{uas7Error(request.error)}</div>
       : cycles.length === 0 ? <div className="uas7-cycles-empty">
-          <p>Bạn chưa có đợt chấm điểm UAS7 nào. Hãy tạo đợt mới (7 ngày liên tiếp) để bắt đầu theo dõi.</p>
-          <RouteLink className="button button-secondary" to="/uas7/cycles/new">Thêm đợt chấm điểm mới</RouteLink>
+          <p>Bạn chưa có đợt chấm điểm UAS7 nào.</p>
+          {canCreateCycle && <RouteLink className="button button-secondary" to="/uas7/cycles/new">Thêm đợt chấm điểm mới</RouteLink>}
         </div>
       : <><div className="uas7-cycle-list">
           {pagedCycles.map(cycle => {
@@ -383,15 +228,39 @@ function CreateCycleForm({ session, onExpired, api }) {
 function PatientJournal({ session, onExpired, page, api }) {
   const [version, setVersion] = useState(0)
   const request = useFacilityRequest(api.eligibility, { version, accessToken: session.accessToken, onExpired })
-  if (request.status === 'loading') return <LoadingState message="Đang kiểm tra điều kiện chấm điểm…" />
-  if (request.status === 'error') return <ErrorState error={request.error} onRetry={() => setVersion(v => v + 1)} />
+  const isHome = page === 'home'
   const eligible = request.data?.eligible === 'true' || request.data?.eligible === true
-  if (!eligible) return <Card pad="large" className="uas7-state"><Icon name="lock" /><h2>Chưa thể ghi nhật ký</h2><p>Bạn cần có hồ sơ bệnh án đang hoạt động để chấm điểm. Vui lòng liên hệ cơ sở khám để được hỗ trợ.</p><button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Kiểm tra lại</button></Card>
-  if (page === 'create') return <DailyScoreForm key={request.data.medical_record_id} medicalRecordId={request.data.medical_record_id} session={session} onExpired={onExpired} api={api} />
-  if (page === 'create-cycle') return <CreateCycleForm session={session} onExpired={onExpired} api={api} />
+  let eligibilityNotice = null
+
+  function retryEligibility() {
+    setVersion(current => current + 1)
+  }
+
+  if (request.status === 'loading') {
+    eligibilityNotice = <LoadingState message="Đang kiểm tra điều kiện chấm điểm…" />
+  } else if (request.status === 'error') {
+    eligibilityNotice = <ErrorState error={request.error} onRetry={retryEligibility} />
+  } else if (!eligible) {
+    eligibilityNotice = (
+      <Card pad="large" className="uas7-state">
+        <Icon name="lock" />
+        <h2>Chưa thể chấm điểm mới</h2>
+        <p>Bạn cần có hồ sơ bệnh án mạn đang điều trị để chấm điểm hoặc tạo đợt mới.</p>
+        <button className="button button-secondary" type="button" onClick={retryEligibility}>Kiểm tra lại</button>
+        {!isHome && <RouteLink to="/uas7">Xem các đợt đã chấm</RouteLink>}
+      </Card>
+    )
+  }
+
+  if (!isHome) {
+    if (eligibilityNotice) return eligibilityNotice
+    if (page === 'create') return <DailyScoreForm key={request.data.medical_record_id} medicalRecordId={request.data.medical_record_id} session={session} onExpired={onExpired} api={api} />
+    return <CreateCycleForm session={session} onExpired={onExpired} api={api} />
+  }
+
   return <div className="uas7-patient-home">
-    <div className="uas7-patient-grid"><Card pad="large" className="uas7-start"><span className="uas7-ready">Đủ điều kiện chấm điểm</span><h2>Ghi lại tình trạng của bạn hôm nay</h2><p>Nhập hai điểm ngứa và sẩn phù theo hướng dẫn của bác sĩ. Điểm hằng ngày giúp bác sĩ theo dõi quá trình điều trị.</p><div className="uas7-record-ref">Hồ sơ bệnh án <b>#{request.data.medical_record_id}</b></div><RouteLink className="button button-primary" to="/uas7/new">Chấm điểm hằng ngày <span aria-hidden="true">→</span></RouteLink></Card><Card pad="large" className="uas7-help"><Icon name="department-allergy" /><h2>Hai chỉ số, một nhật ký</h2><p>ISS7 · Điểm ngứa, từ 0 đến 3.</p><p>HSS7 · Điểm sẩn phù, từ 0 đến 3.</p><small>Điểm trong ngày là tổng hai chỉ số, tối đa 6 điểm. Chọn điểm theo hướng dẫn của bác sĩ.</small></Card></div>
-    <PatientCyclesList session={session} onExpired={onExpired} api={api} />
+    {eligibilityNotice || <div className="uas7-patient-grid"><Card pad="large" className="uas7-start"><span className="uas7-ready">Đủ điều kiện chấm điểm</span><h2>Ghi lại tình trạng của bạn hôm nay</h2><p>Nhập hai điểm ngứa và sẩn phù theo hướng dẫn của bác sĩ. Điểm hằng ngày giúp bác sĩ theo dõi quá trình điều trị.</p><div className="uas7-record-ref">Hồ sơ bệnh án <b>#{request.data.medical_record_id}</b></div><RouteLink className="button button-primary" to="/uas7/new">Chấm điểm hằng ngày <span aria-hidden="true">→</span></RouteLink></Card><Card pad="large" className="uas7-help"><Icon name="department-allergy" /><h2>Hai chỉ số, một nhật ký</h2><p>ISS7 · Điểm ngứa, từ 0 đến 3.</p><p>HSS7 · Điểm sẩn phù, từ 0 đến 3.</p><small>Điểm trong ngày là tổng hai chỉ số, tối đa 6 điểm. Chọn điểm theo hướng dẫn của bác sĩ.</small></Card></div>}
+    <PatientCyclesList session={session} onExpired={onExpired} api={api} canCreateCycle={eligible} />
   </div>
 }
 
@@ -419,38 +288,211 @@ function DailyScoreForm({ medicalRecordId, session, onExpired, api }) {
     } catch (e) {
       if (!alive.current) return
       if (e.status === 401) onExpired(session.accessToken)
-      else setError(uas7Error(e))
+      else setError(uas7Error(e, 'daily-score'))
     } finally { locked.current = false; if (alive.current) setBusy(false) }
   }
   if (result) return <Card pad="large" className="uas7-state uas7-success" role="status"><span className="uas7-success-mark">✓</span><h2>Đã ghi nhận điểm hôm nay</h2><p>Ngày {formatScoreDate(result.score_date)} · Bệnh án #{result.medical_record_id}</p><strong className="uas7-total">{result.daily_score}<small> / 6 điểm trong ngày</small></strong><p>ISS7: {result.iss7} · HSS7: {result.hss7}</p><RouteLink className="button button-primary" to="/uas7">Về theo dõi UAS7</RouteLink></Card>
   return <form className="uas7-score-layout" onSubmit={submit}><Card pad="large" className="uas7-form" gap={24}><div><p className="uas7-eyebrow">NHẬT KÝ HẰNG NGÀY</p><h2>Chấm điểm triệu chứng</h2><p className="uas7-muted">Chọn điểm theo hướng dẫn của bác sĩ.</p></div><label className="uas7-date">Ngày chấm điểm<DateInput required value={values.date} disabled={busy} onChange={e => setValues({ ...values, date: e.target.value })} /></label>{[{ key: 'iss', title: 'Điểm ngứa', code: 'ISS7' }, { key: 'hss', title: 'Điểm sẩn phù', code: 'HSS7' }].map(field => <fieldset disabled={busy} key={field.key}><legend>{field.title} <span>{field.code}</span></legend><div className="uas7-score-options">{[0, 1, 2, 3].map(value => <label key={value}><input type="radio" name={field.key} value={value} required checked={values[field.key] === String(value)} onChange={e => setValues({ ...values, [field.key]: e.target.value })} /><span>{value}<small>điểm</small></span></label>)}</div></fieldset>)}{error && <p className="uas7-error" role="alert">{error}</p>}<div className="uas7-form-actions"><RouteLink to="/uas7">Quay lại</RouteLink><button className={"button button-primary" + (busy ? " uas7-submit-busy" : "")} type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Đang gửi…' : 'Gửi điểm hôm nay'}</button></div></Card><Card pad="large" className="uas7-summary"><p className="uas7-eyebrow">TỔNG ĐIỂM TRONG NGÀY</p><strong className="uas7-total">{values.iss !== '' && values.hss !== '' ? Number(values.iss) + Number(values.hss) : '—'}<small> / 6</small></strong><p>ISS7 + HSS7</p><div className="uas7-record-ref">Bệnh án <b>#{medicalRecordId}</b></div><small>Mỗi ngày chỉ gửi một lần. Kiểm tra ngày và hai chỉ số trước khi gửi.</small></Card></form>
 }
 
-function History({ patientId, session, onExpired, api }) {
+function searchPatients(keyword, options) {
+  return patientsApi.search({ keyword, limit: 10 }, options)
+}
+
+function PatientLookup({ session, onExpired }) {
+  const [keyword, setKeyword] = useState('')
+  const [query, setQuery] = useState('')
+  const [version, setVersion] = useState(0)
+  const request = useFacilityRequest(query ? searchPatients : null, {
+    id: query, version, accessToken: session.accessToken, onExpired,
+  })
+  const matches = request.data?.items ?? []
+
+  function submit(event) {
+    event.preventDefault()
+    const value = keyword.trim()
+    if (!value) return
+    if (/^[1-9][0-9]*$/.test(value)) {
+      navigate('/uas7/patient/' + value)
+      return
+    }
+    setQuery(value)
+    setVersion(current => current + 1)
+  }
+
+  return <Card pad="large" className="uas7-lookup" gap={16}>
+    <form onSubmit={submit}>
+      <label htmlFor="uas7-patient-query">Tìm bệnh nhân</label>
+      <div>
+        <input id="uas7-patient-query" required type="search" value={keyword} placeholder="Nhập tên hoặc mã bệnh nhân"
+          onChange={event => setKeyword(event.target.value)} />
+        <button className="button button-primary" type="submit">Tra cứu</button>
+      </div>
+    </form>
+    {request.status === 'loading' && <p role="status">Đang tìm bệnh nhân…</p>}
+    {request.status === 'error' && <p className="uas7-error" role="alert">{patientErrorMessage(request.error)}</p>}
+    {request.status === 'success' && (matches.length ? <div className="uas7-table-wrap">
+      <table>
+        <thead><tr><th>Bệnh nhân</th><th>Mã</th><th>Năm sinh</th><th>Nhật ký</th></tr></thead>
+        <tbody>{matches.map(patient => <tr key={patient.user_id}>
+          <td>{patient.full_name}</td><td>#{patient.user_id}</td><td>{patient.year_of_birth ?? '—'}</td>
+          <td><button className="button button-secondary" type="button"
+            onClick={() => navigate('/uas7/patient/' + patient.user_id, { patient })}>Xem nhật ký</button></td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p>Không tìm thấy bệnh nhân phù hợp.</p>)}
+    {request.status === 'success' && request.data.totalRecords > matches.length &&
+      <p className="uas7-muted">Hiển thị {matches.length} kết quả đầu tiên. Nhập thêm thông tin để thu hẹp tìm kiếm.</p>}
+  </Card>
+}
+
+function ClinicianCycles({ request, onRetry, onSelectRange, recordId }) {
+  const [page, setPage] = useState(1)
+  const cycles = Array.isArray(request.data) ? request.data : []
+  const safePage = Math.min(page, Math.max(1, Math.ceil(cycles.length / PAGE_SIZE)))
+  return <Card pad="large" gap={16}>
+    <h2>Đợt theo dõi 7 ngày</h2>
+    {request.status === 'loading' && <p role="status">Đang tải các đợt theo dõi…</p>}
+    {request.status === 'error' && <div>
+      <p className="uas7-error" role="alert">{uas7Error(request.error)}</p>
+      <button className="button button-secondary" type="button" onClick={onRetry}>Thử lại</button>
+    </div>}
+    {request.status === 'success' && (cycles.length ? <>
+      <div className="uas7-table-wrap">
+        <table className="uas7-cycles-table">
+          <thead><tr><th scope="col">Khoảng theo dõi</th><th scope="col">Ngày hợp lệ</th><th scope="col">Điểm UAS7 (7 ngày)</th><th scope="col">Thao tác</th></tr></thead>
+          <tbody>{cycles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE).map(cycle => <tr key={cycle.cycle_id}>
+            <td>{formatScoreDate(cycle.start_date)} – {formatScoreDate(cycle.end_date)}</td>
+            <td>{cycle.valid_days}/7 ngày</td>
+            <td>{cycle.total_score != null ? <b className="uas7-score-pill">{cycle.total_score} / 42</b> : 'Chưa đủ dữ liệu'}</td>
+            <td><button className="button button-secondary" type="button"
+              onClick={() => onSelectRange({ from: cycle.start_date, to: cycle.end_date })}>Xem nhật ký</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <Pagination page={safePage} totalItems={cycles.length} onPageChange={setPage} />
+    </> : <p>{recordId ? 'Chưa có đợt nào ghi điểm cho bệnh án này.' : 'Bệnh nhân chưa có đợt theo dõi.'}</p>)}
+  </Card>
+}
+
+function History({ patientId, recordId, patientName, session, onExpired, api }) {
   const [version, setVersion] = useState(0)
   const [range, setRange] = useState({ from: '', to: '' })
   const [preview, setPreview] = useState(false)
   const [page, setPage] = useState(1)
-  useEffect(() => { setPage(1) }, [range.from, range.to, preview, patientId])
-  const request = useFacilityRequest(api.history, { id: patientId, version, accessToken: session.accessToken, onExpired })
-  if (request.status === 'loading') return <LoadingState message={`Đang tải nhật ký của bệnh nhân #${patientId}…`} />
-  if (request.status === 'error') return <ErrorState error={request.error} onRetry={() => setVersion(v => v + 1)} />
+  const loadHistory = useCallback((id, options) => api.history(id, options, recordId), [api, recordId])
+  const loadCycles = useCallback((id, options) => api.patientCycles(id, options, recordId), [api, recordId])
+  const options = { id: patientId, version, accessToken: session.accessToken, onExpired }
+  const request = useFacilityRequest(loadHistory, options)
+  const cycleRequest = useFacilityRequest(loadCycles, options)
+  const retry = () => setVersion(value => value + 1)
+
+  function updateRange(next) {
+    setRange(next)
+    setPreview(false)
+    setPage(1)
+  }
+
+  if (request.status === 'loading') return <LoadingState message={'Đang tải nhật ký của bệnh nhân #' + patientId + '…'} />
+  if (request.status === 'error') return <ErrorState error={request.error} onRetry={retry} />
+
   const rows = Array.isArray(request.data) ? request.data : []
-  const filtered = rows.filter(row => (!range.from || row.score_date >= range.from) && (!range.to || row.score_date <= range.to)).sort((a, b) => b.score_date.localeCompare(a.score_date))
+  const filtered = rows.filter(row => (!range.from || row.score_date >= range.from) && (!range.to || row.score_date <= range.to))
+    .sort((a, b) => b.score_date.localeCompare(a.score_date))
   const latest = [...rows].sort((a, b) => b.score_date.localeCompare(a.score_date))[0]
-  const rangeError = range.from && range.to && range.from > range.to
   const displayRows = preview ? demoRecords.map(row => ({ ...row, medical_record_id: 'demo' })).reverse() : filtered
-  const totalPages = Math.max(1, Math.ceil(displayRows.length / PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(displayRows.length / PAGE_SIZE)))
   const pagedRows = displayRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-  return <div className="uas7-history"><div className="uas7-history-metrics">{[['Bệnh nhân', '#' + patientId], ['Ngày đã ghi nhận', rows.length], ['Điểm ngày gần nhất', latest ? `${latest.daily_score} / 6` : '—']].map(([label, value]) => <Card pad="large" key={label}><span>{label}</span><strong>{value}</strong></Card>)}</div><Card pad="large" gap={20}><div className="uas7-history-heading"><div><p className="uas7-eyebrow">NHẬT KÝ ĐIỂM</p><h2>Lịch sử chấm điểm</h2></div><button className="button button-secondary" type="button" onClick={() => setVersion(v => v + 1)}>Tải lại</button></div><div className="uas7-range"><label>Từ ngày<DateInput value={range.from} onChange={e => setRange({ from: e.target.value, to: range.to && range.to < e.target.value ? '' : range.to })} /></label><label className={!range.from ? 'is-disabled' : ''}>Đến ngày<DateInput value={range.to} min={range.from} disabled={!range.from} placeholder={range.from ? 'dd/mm/yyyy' : 'Chọn Từ ngày trước'} onChange={e => setRange({ ...range, to: e.target.value })} /></label><button type="button" onClick={() => setRange({ from: '', to: '' })}>Xóa bộ lọc</button></div>{rangeError ? <p className="uas7-error" role="alert">Ngày Đến phải bằng hoặc sau ngày Từ.</p> : <><Uas7Chart key={range.from + range.to + preview} records={filtered} preview={preview} /><div className="uas7-table-wrap"><table><thead><tr><th>Ngày chấm</th><th>ISS7 · Ngứa</th><th>HSS7 · Sẩn phù</th><th>Tổng ngày</th><th>Bệnh án</th></tr></thead><tbody>{pagedRows.map(row => <tr key={`${row.patient_id}-${row.score_date}`}><td>{formatScoreDate(row.score_date)}</td><td>{row.iss7}</td><td>{row.hss7}</td><td><b className="uas7-score-pill">{row.daily_score} / 6</b></td><td>{row.medical_record_id ? '#' + row.medical_record_id : '—'}</td></tr>)}</tbody></table></div><Pagination page={safePage} totalItems={displayRows.length} onPageChange={setPage} />{filtered.length === 0 && !preview && <div className="uas7-state"><Icon name="department-detail" /><h3>{rows.length ? 'Không có nhật ký trong khoảng đã chọn' : 'Bệnh nhân chưa có nhật ký UAS7'}</h3><p>Các điểm đã gửi sẽ xuất hiện tại đây.</p><button className="button button-secondary" type="button" onClick={() => setPreview(true)}>Xem dữ liệu minh họa</button></div>}{preview && <div className="uas7-demo-banner"><strong>Đang xem dữ liệu minh họa</strong><span>Đây là dữ liệu mẫu để xem giao diện, không lưu vào hệ thống.</span><button type="button" onClick={() => setPreview(false)}>Quay lại dữ liệu thật</button></div>}<small className="uas7-muted">{displayRows.length} ngày chấm điểm · Tổng ngày là ISS7 + HSS7, không phải tổng UAS7 trong tuần.</small></>}</Card></div>
+
+  return <div className="uas7-history">
+    {recordId && <div className="uas7-cycles-actions">
+      <RouteLink className="button button-secondary" to={'/medical-records/' + recordId}>Về bệnh án #{recordId}</RouteLink>
+      <RouteLink className="button button-secondary" to={'/uas7/patient/' + patientId}>Toàn bộ nhật ký bệnh nhân</RouteLink>
+    </div>}
+    <div className="uas7-history-metrics">
+      {[
+        ['Bệnh nhân', patientName || '#' + patientId],
+        ['Ngày đã ghi nhận', rows.length],
+        ['Điểm ngày gần nhất', latest ? latest.daily_score + ' / 6' : '—'],
+      ].map(([label, value]) => <Card pad="large" key={label}><span>{label}</span><strong>{value}</strong></Card>)}
+    </div>
+    <ClinicianCycles request={cycleRequest} recordId={recordId} onRetry={retry} onSelectRange={updateRange} />
+    <Card pad="large" gap={20}>
+      <div className="uas7-history-heading">
+        <h2>{recordId ? 'Nhật ký bệnh án #' + recordId : 'Lịch sử chấm điểm'}</h2>
+        <button className="button button-secondary" type="button" onClick={retry}>Tải lại</button>
+      </div>
+      <div className="uas7-range">
+        <label>Từ ngày<DateInput value={range.from} onChange={event => {
+          const from = event.target.value
+          updateRange({ from, to: from && range.to >= from ? range.to : '' })
+        }} /></label>
+        <label className={!range.from ? 'is-disabled' : ''}>Đến ngày
+          <DateInput value={range.to} min={range.from} disabled={!range.from}
+            placeholder={range.from ? 'dd/mm/yyyy' : 'Chọn Từ ngày trước'}
+            onChange={event => updateRange({ ...range, to: event.target.value })} />
+        </label>
+        <button type="button" onClick={() => updateRange({ from: '', to: '' })}>Xóa bộ lọc</button>
+      </div>
+      <Uas7Chart key={range.from + range.to + preview} records={filtered} preview={preview} showDataTable={false} />
+      <div className="uas7-table-wrap">
+        <table>
+          <thead><tr><th>Ngày chấm</th><th>ISS7 · Ngứa</th><th>HSS7 · Sẩn phù</th><th>Tổng ngày</th><th>Bệnh án</th></tr></thead>
+          <tbody>{pagedRows.map(row => <tr key={row.score_date}>
+            <td>{formatScoreDate(row.score_date)}</td><td>{row.iss7}</td><td>{row.hss7}</td>
+            <td><b className="uas7-score-pill">{row.daily_score} / 6</b></td>
+            <td>{row.medical_record_id ? '#' + row.medical_record_id : '—'}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <Pagination page={safePage} totalItems={displayRows.length} onPageChange={setPage} />
+      {!filtered.length && !preview && <div className="uas7-state">
+        <Icon name="department-detail" />
+        <h3>{rows.length ? 'Không có nhật ký trong khoảng đã chọn' : 'Chưa có nhật ký UAS7'}</h3>
+        {!recordId && <button className="button button-secondary" type="button" onClick={() => { setPreview(true); setPage(1) }}>
+          Xem dữ liệu minh họa</button>}
+      </div>}
+      {preview && <div className="uas7-demo-banner">
+        <strong>Đang xem dữ liệu minh họa</strong>
+        <button type="button" onClick={() => { setPreview(false); setPage(1) }}>Quay lại dữ liệu thật</button>
+      </div>}
+      <small className="uas7-muted">{displayRows.length} ngày chấm điểm</small>
+    </Card>
+  </div>
 }
 
 export function Uas7Page({ session, sections, onSignOut, onExpired = () => {}, api = uas7Api }) {
-  const pathname = usePathname()
-  const route = uas7Route(pathname)
-  const [patientId, setPatientId] = useState(() => route?.patientId ?? '')
+  const route = uas7Route(usePathname())
   const canCreate = canAccess(session, 'uas7:create')
   const clinician = session.roles?.some(role => ['admin', 'doctor'].includes(role))
-  return <AppShell sections={sections} activeSectionId="uas7" session={session} onSignOut={onSignOut}><div className="uas7-page"><nav className="breadcrumb" aria-label="Đường dẫn"><span>Theo dõi điều trị</span><span aria-hidden="true">›</span>{route?.page === 'home' ? <strong>Theo dõi UAS7</strong> : <><RouteLink to="/uas7">Theo dõi UAS7</RouteLink><span aria-hidden="true">›</span><strong>{route?.page === 'create' ? 'Chấm điểm' : route?.page === 'create-cycle' ? 'Thêm đợt mới' : 'Nhật ký bệnh nhân'}</strong></>}</nav><header className="uas7-heading"><div><h1>{clinician ? 'Nhật ký UAS7 của bệnh nhân' : 'Theo dõi UAS7 của tôi'}</h1><p>{clinician ? 'Tra cứu điểm triệu chứng hằng ngày để theo dõi quá trình điều trị.' : 'Ghi lại triệu chứng mỗi ngày, đồng hành cùng bác sĩ.'}</p></div><span className="uas7-heading-icon"><Icon name="department-allergy" /></span></header>{!route || ((route.page === 'create' || route.page === 'create-cycle') && !canCreate) || (route.page === 'history' && !clinician) ? <Card pad="large" className="uas7-state"><h2>Không có quyền truy cập trang này</h2><RouteLink to="/uas7">Về theo dõi UAS7</RouteLink></Card> : clinician ? <><Card pad="large" className="uas7-lookup"><form onSubmit={e => { e.preventDefault(); if (/^[1-9]\d*$/.test(patientId)) navigate('/uas7/patient/' + patientId) }}><label htmlFor="uas7-patient-id">Mã bệnh nhân</label><div><input id="uas7-patient-id" required inputMode="numeric" pattern="[1-9][0-9]*" value={patientId} placeholder="Nhập mã bệnh nhân, ví dụ 12" onChange={e => setPatientId(e.target.value)} /><button className="button button-primary" type="submit">Xem nhật ký</button></div></form></Card>{route.page === 'history' ? <History key={route.patientId} patientId={route.patientId} session={session} onExpired={onExpired} api={api} /> : <Card pad="large" className="uas7-state"><Icon name="search-blue" /><h2>Bắt đầu với một bệnh nhân</h2><p>Nhập mã bệnh nhân để xem nhật ký chấm điểm UAS7.</p></Card>}</> : <PatientJournal key={route.page} session={session} onExpired={onExpired} page={route.page} api={api} />}</div></AppShell>
+  const allowed = route && (
+    clinician ? ['home', 'history'].includes(route.page) : route.page === 'home' ||
+      (canCreate && ['create', 'create-cycle'].includes(route.page))
+  )
+  const patient = getRouteState()?.patient
+  const patientName = String(patient?.user_id) === route?.patientId ? patient?.full_name : null
+  const title = clinician ? 'Nhật ký UAS7 của bệnh nhân' : 'Theo dõi UAS7 của tôi'
+  const pageLabel = { create: 'Chấm điểm', 'create-cycle': 'Thêm đợt mới', history: 'Nhật ký bệnh nhân' }[route?.page]
+
+  return <AppShell sections={sections} activeSectionId="uas7" session={session} onSignOut={onSignOut}>
+    <div className="uas7-page">
+      <nav className="breadcrumb" aria-label="Đường dẫn">
+        <span>Theo dõi điều trị</span><span aria-hidden="true">›</span>
+        {pageLabel ? <><RouteLink to="/uas7">Theo dõi UAS7</RouteLink><span aria-hidden="true">›</span>
+          <strong>{pageLabel}</strong></> : <strong>Theo dõi UAS7</strong>}
+      </nav>
+      <header className="uas7-heading">
+        <div><h1>{title}</h1><p>{clinician ? 'Xem điểm hằng ngày và kết quả theo đợt 7 ngày.' :
+          'Ghi lại triệu chứng mỗi ngày, đồng hành cùng bác sĩ.'}</p></div>
+        <span className="uas7-heading-icon"><Icon name="department-allergy" /></span>
+      </header>
+      {!allowed ? <Card pad="large" className="uas7-state">
+        <h2>Không có quyền truy cập trang này</h2><RouteLink to="/uas7">Về theo dõi UAS7</RouteLink>
+      </Card> : clinician ? (
+        route.page === 'history' ? <History key={route.patientId + '/' + (route.recordId ?? '')}
+          {...{ patientId: route.patientId, recordId: route.recordId, patientName, session, onExpired, api }} />
+          : <PatientLookup session={session} onExpired={onExpired} />
+      ) : <PatientJournal key={route.page} session={session} onExpired={onExpired} page={route.page} api={api} />}
+    </div>
+  </AppShell>
 }
