@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from 'react'
+import { useFacilityRequest } from '../facilities/hooks/useFacilityRequest.js'
+import { formatDateOnly, formatRecordCode, getStatusMeta } from '../medical-records/model/medicalRecords.js'
 import { Modal } from '../../shared/ui/Modal.jsx'
 import { SymptomSlider } from './SymptomSlider.jsx'
 import { lesionError, lesionsApi, milestones, tags } from './api.js'
@@ -43,10 +45,21 @@ export function LesionEditor({ action, episodeId, locationId, session, onExpired
   const [error, setError] = useState('')
   const label = { Episode: 'đợt tổn thương', Location: 'vị trí tổn thương', Photo: 'ảnh tiến triển' }[kind]
   const edit = Boolean(record)
+  const needsRecord = kind === 'Episode' && !edit && !remove
+  const [selectedRecordId, setSelectedRecordId] = useState('')
+  const [recordsVersion, setRecordsVersion] = useState(0)
+  const recordsRequest = useFacilityRequest(needsRecord ? lesionsApi.eligibleRecords : null, {
+    version: recordsVersion, accessToken: session.accessToken, onExpired,
+  })
+  const eligibleRecords = Array.isArray(recordsRequest.data) ? recordsRequest.data : []
+  const medicalRecordId = eligibleRecords.length === 1
+    ? String(eligibleRecords[0].medical_record_id)
+    : eligibleRecords.some(item => String(item.medical_record_id) === selectedRecordId) ? selectedRecordId : ''
+  const canSubmit = !needsRecord || Boolean(medicalRecordId)
 
   async function submit(event) {
     event.preventDefault()
-    if (lock.current) return
+    if (lock.current || !canSubmit) return
     const data = new FormData(event.currentTarget)
     const options = { accessToken: session.accessToken }
     lock.current = true
@@ -73,7 +86,7 @@ export function LesionEditor({ action, episodeId, locationId, session, onExpired
     busy={busy} onDismiss={onDismiss} footer={(close, closing) => <>
       <button className="button button-quiet" onClick={close} disabled={busy || closing}>Hủy</button>
       <button className={'button ' + (remove ? 'button-danger' : 'button-primary')} type="submit" form={formId}
-        disabled={busy || closing}>{busy ? 'Đang lưu…' : remove ? 'Xác nhận xóa' : 'Lưu thông tin'}</button>
+        disabled={busy || closing || !canSubmit}>{busy ? 'Đang lưu…' : remove ? 'Xác nhận xóa' : 'Lưu thông tin'}</button>
     </>}>
     <form id={formId} onSubmit={submit}><fieldset className="lesion-fields" disabled={busy}>
       {remove ? <p>{kind === 'Episode' ? 'Xác nhận xóa đợt tổn thương này. Dữ liệu vị trí và ảnh liên quan có thể ngăn thao tác xóa.'
@@ -96,7 +109,26 @@ export function LesionEditor({ action, episodeId, locationId, session, onExpired
           </div>
           <Input label="URL ảnh chú thích (nếu có)" name="annotated_url" type="url" maxLength={500} record={record} />
         </> : <>
-          {kind === 'Episode' && !edit && <Input label="Mã bệnh án mề đay mạn tính" name="medical_record_id" required inputMode="numeric" pattern="[1-9][0-9]*" />}
+          {needsRecord && <>
+            {recordsRequest.status === 'loading' && <p role="status">Đang tải hồ sơ bệnh án…</p>}
+            {recordsRequest.status === 'error' && <div>
+              <p className="notice notice-error" role="alert">{lesionError(recordsRequest.error)}</p>
+              <button className="button button-secondary" type="button" onClick={() => setRecordsVersion(current => current + 1)}>Tải lại hồ sơ</button>
+            </div>}
+            {recordsRequest.status === 'success' && (eligibleRecords.length === 0
+              ? <p role="status">Bạn chưa có hồ sơ bệnh án mạn còn mở để tạo đợt tổn thương.</p>
+              : <label>Hồ sơ bệnh án *
+                <select className="text-input" name="medical_record_id" required value={medicalRecordId} onChange={event => setSelectedRecordId(event.target.value)}>
+                  <option value="" disabled>Chọn hồ sơ bệnh án</option>
+                  {eligibleRecords.map(item => (
+                    <option key={item.medical_record_id} value={item.medical_record_id}>
+                      {formatRecordCode(item.medical_record_id)} · {getStatusMeta(item.status).label}
+                      {item.first_visit_at && ` · Khám lần đầu ${formatDateOnly(item.first_visit_at)}`}
+                    </option>
+                  ))}
+                </select>
+              </label>)}
+          </>}
           <Input label={kind === 'Episode' ? 'Tên đợt tổn thương' : 'Vị trí cơ thể'} name={kind === 'Episode' ? 'name' : 'body_part'} record={record} maxLength={255} required />
           <Input label="Thời điểm xuất hiện" name="occurred_at" type="datetime-local" record={record} />
           {kind === 'Episode' && <label>Mô tả<textarea className="text-input" name="description" rows={3} defaultValue={record?.description} /></label>}

@@ -9,13 +9,20 @@ public final class PersistenceUtils {
     }
 
     public static boolean isUniqueConstraintViolation(Throwable throwable) {
-        // SQLState 23505 bieu thi vi pham unique; khong phu thuoc noi dung thong bao loi.
+        return hasSqlState(throwable, "23505");
+    }
+
+    public static boolean isForeignKeyViolation(Throwable throwable) {
+        return hasSqlState(throwable, "23503");
+    }
+
+    private static boolean hasSqlState(Throwable throwable, String sqlState) {
         Throwable current = throwable;
         while (current != null) {
             if (current instanceof ConstraintViolationException violation) {
-                return "23505".equals(violation.getSQLState());
+                return sqlState.equals(violation.getSQLState());
             }
-            if (current instanceof SQLException sqlException && "23505".equals(sqlException.getSQLState())) {
+            if (current instanceof SQLException sqlException && sqlState.equals(sqlException.getSQLState())) {
                 return true;
             }
             current = current.getCause();

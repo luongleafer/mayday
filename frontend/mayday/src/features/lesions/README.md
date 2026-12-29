@@ -1,10 +1,8 @@
 # Theo dõi tổn thương da
 
-Đối chiếu backend `origin/feature/lesion` tại commit `43d5eac`, ngày 26/12/2026. Chỉ cập nhật frontend trên `feat/frontend`; không merge hoặc sửa backend của nhánh lesion.
-
 ## Hợp đồng API
 
-Base `/api/v1`. Toàn bộ 13 thao tác dưới đây yêu cầu vai trò `patient` và kiểm tra quyền sở hữu tại backend:
+Base `/api/v1`. Bệnh nhân dùng các API dưới đây cho dữ liệu của mình. Backend kiểm tra quyền trên từng yêu cầu.
 
 | Nhóm | API |
 | --- | --- |
@@ -12,7 +10,13 @@ Base `/api/v1`. Toàn bộ 13 thao tác dưới đây yêu cầu vai trò `patie
 | Vị trí | POST `/lesion-locations`; GET `/lesion-locations/episode/:episodeId`; PATCH/DELETE `/lesion-locations/:id` |
 | Ảnh tiến triển | POST `/lesion-photos`; GET `/lesion-photos/location/:locationId`; PATCH `/lesion-photos/:id/milestone`; DELETE `/lesion-photos/:id` |
 
-Ghi thành công trả HTTP 200/201 với `code=1000`. Mã `1001` là lỗi database, không phải thành công tạo mới. GET danh sách đợt trả `9994` khi không có đợt phù hợp hoặc không có bệnh án mạn tính đang hoạt động; frontend hiển thị trạng thái rỗng. Các mã lỗi khác, kể cả `1010` trong HTTP 200, vẫn là lỗi nghiệp vụ.
+Form tạo đợt dùng thêm `GET /lesion-episodes/eligible-records` để lấy hồ sơ mạn còn mở của bệnh nhân đang đăng nhập. Mỗi mục trả `medical_record_id`, `status` và `first_visit_at` nếu đã ghi nhận. Form chọn sẵn khi chỉ có một hồ sơ phù hợp.
+
+Bác sĩ mở tab **Theo dõi tổn thương** trong chi tiết bệnh án ở chế độ chỉ đọc. `GET /lesion-episodes/records/:recordId` trả các đợt của hồ sơ, kể cả khi hồ sơ đã đóng. Backend dùng bác sĩ của phiên khám có số lần khám cao nhất làm bác sĩ phụ trách. Quyền này cũng được kiểm tra khi đọc chi tiết đợt, vị trí và ảnh. Bác sĩ thiếu quyền nhận HTTP 403 với `code=1009`. Các API tạo, sửa, xóa dành cho bệnh nhân.
+
+Ghi thành công trả HTTP 200/201 với `code=1000`. Mã `1001` là lỗi database. GET danh sách đợt gồm cả lịch sử của hồ sơ đã hoàn thành hoặc hủy. Danh sách hồ sơ lọc trên giao diện được tạo từ các đợt đã tải. API trả `9994` khi không có đợt phù hợp và frontend hiển thị trạng thái rỗng.
+
+DELETE đợt thuộc hồ sơ đã hoàn thành hoặc hủy trả HTTP 409 với `code=1010`. Nếu đợt còn vị trí hoặc ảnh, API trả HTTP 409 với `code=1004` và hướng dẫn xóa dữ liệu liên quan trước.
 
 ## Ràng buộc giao diện
 
@@ -27,4 +31,4 @@ Ghi thành công trả HTTP 200/201 với `code=1000`. Mã `1001` là lỗi data
 
 `node --test tests/lesions.test.mjs tests/routes.test.mjs` kiểm tra đủ endpoint, body DTO, `9994`, lỗi nghiệp vụ trong 2xx, phân quyền, ID, bối cảnh Khác, điểm 0/giá trị chưa ghi và timezone. Chạy thêm lint/build và toàn bộ test frontend trước khi push.
 
-Backend lesion chưa được merge vào `feat/frontend`; cần triển khai backend phù hợp trước khi thử với dữ liệu thật. Những test frontend dùng mock response để kiểm tra hợp đồng, không xác nhận CRUD thực với PostgreSQL.
+Test frontend dùng mock response để kiểm tra hợp đồng API.

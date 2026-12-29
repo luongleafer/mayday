@@ -35,20 +35,20 @@ function Metadata({ record }) {
     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
 }
 
-function Actions({ kind, record, onAction }) {
+function Actions({ kind, record, onAction, canEdit = true }) {
   return <div className="lesion-actions">
-    <button className="row-action" onClick={() => onAction({ kind, record })}>Chỉnh sửa</button>
+    {canEdit && <button className="row-action" onClick={() => onAction({ kind, record })}>Chỉnh sửa</button>}
     <button className="row-action row-delete" onClick={() => onAction({ kind, record, remove: true })}>Xóa</button>
   </div>
 }
 
-function Photos({ locationId, episodeId, version, session, onExpired, onAction, retry }) {
+function Photos({ locationId, episodeId, version, session, onExpired, onAction, retry, canEdit }) {
   const request = useFacilityRequest(lesionsApi.photos, { id: locationId, version, accessToken: session.accessToken, onExpired })
   const [preview, setPreview] = useState(null)
   const rows = Array.isArray(request.data) ? request.data : []
   return <section className="lesion-panel">
     <div className="lesion-section-heading"><div><h2>Ảnh tiến triển</h2><p>Ghi nhận thay đổi tại từng mốc tổn thương.</p></div>
-      <button className="button button-primary" onClick={() => onAction({ kind: 'Photo' })}>Thêm ảnh</button></div>
+      {canEdit && <button className="button button-primary" onClick={() => onAction({ kind: 'Photo' })}>Thêm ảnh</button>}</div>
     <RequestState request={request} retry={retry}>
       {!rows.length ? <div className="lesion-empty"><Icon name="card-photo" /><h3>Chưa có ảnh tiến triển</h3><p>Thêm ảnh tại mốc khởi phát, cao điểm hoặc trở lại bình thường.</p></div>
         : <div className="lesion-photo-grid">{rows.map((row) => {
@@ -64,7 +64,7 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
               <dl className="lesion-scores">{[['Ngứa', 'itch_score'], ['Đau', 'pain_score'], ['Rát', 'burn_score']].map(([label, key]) =>
                 <div key={key}><dt>{label}</dt><dd>{row[key] ?? '—'}<small>/10</small></dd></div>)}</dl>
               <p>Số sẩn <strong>{row.hives_count ?? '—'}</strong> · AUAS <strong>{row.local_auas ?? '—'}</strong></p>
-              <Actions kind="Photo" record={row} onAction={onAction} />
+              {canEdit && <Actions kind="Photo" record={row} onAction={onAction} />}
             </div>
           </article>
         })}</div>}
@@ -78,40 +78,88 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
   </section>
 }
 
-function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onAction, retry }) {
+function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onAction, retry, onSelectLocation }) {
+  const readOnly = Boolean(onSelectLocation)
   const options = { id: episodeId, version, accessToken: session.accessToken, onExpired }
   const detail = useFacilityRequest(lesionsApi.detail, options)
   const locations = useFacilityRequest(lesionsApi.locations, options)
+  const eligibleRecords = useFacilityRequest(readOnly ? null : lesionsApi.eligibleRecords, { version, accessToken: session.accessToken, onExpired })
   const record = detail.data
+  const canEdit = eligibleRecords.status === 'success' && eligibleRecords.data.some(
+    (item) => String(item.medical_record_id) === String(record?.medical_record_id),
+  )
   const rows = Array.isArray(locations.data) ? locations.data : []
   const selected = rows.find((row) => entityId(row, 'lesion_location_id') === locationId)
   return <RequestState request={detail} retry={retry}>{record && <>
     <section className="lesion-panel lesion-episode-header">
       <div className="lesion-section-heading"><div><span className="lesion-eyebrow">Đợt tổn thương</span><h1>{record.name}</h1>
-        <p>Hồ sơ bệnh án {record.medical_record_id}</p></div><Actions kind="Episode" record={record} onAction={onAction} /></div>
+        {record.medical_record_id != null && <p>Hồ sơ bệnh án {record.medical_record_id}</p>}</div>
+        {!readOnly && (canEdit || record.medical_record_id == null) && <Actions kind="Episode" record={record} onAction={onAction} canEdit={canEdit} />}
+        {(readOnly || (eligibleRecords.status === 'success' && record.medical_record_id != null && !canEdit)) && <EntityStatus>Chỉ đọc</EntityStatus>}
+        {eligibleRecords.status === 'error' && <button className="row-action" onClick={retry}>Tải lại quyền chỉnh sửa</button>}
+      </div>
       {record.description && <p className="lesion-description">{record.description}</p>}
       <Metadata record={record} />
     </section>
     <div className="lesion-detail-layout">
       <section className="lesion-panel lesion-locations">
-        <div className="lesion-section-heading"><h2>Vị trí tổn thương</h2><button className="row-action" onClick={() => onAction({ kind: 'Location' })}>+ Thêm vị trí</button></div>
+        <div className="lesion-section-heading"><h2>Vị trí tổn thương</h2>{canEdit && <button className="row-action" onClick={() => onAction({ kind: 'Location' })}>+ Thêm vị trí</button>}</div>
         <RequestState request={locations} retry={retry}>
           {!rows.length && <div className="lesion-empty"><Icon name="room-name-input" /><p>Chưa có vị trí tổn thương.</p></div>}
-          <div className="lesion-location-list">{rows.map((row) => <RouteLink key={entityId(row, 'lesion_location_id')}
-            to={path(episodeId, entityId(row, 'lesion_location_id'))} aria-current={selected === row ? 'page' : undefined}>
-            <span className="lesion-location-mark"><Icon name="room-name-input" /></span><span><strong>{row.body_part}</strong>
-              <small>{row.occurred_at ? displayDate(row.occurred_at) : 'Chưa ghi thời điểm'}</small></span><Icon name="next" />
-          </RouteLink>)}</div>
+          <div className="lesion-location-list">{rows.map((row) => {
+            const id = entityId(row, 'lesion_location_id')
+            const label = <>
+              <span className="lesion-location-mark"><Icon name="room-name-input" /></span>
+              <span><strong>{row.body_part}</strong>
+                <small>{row.occurred_at ? displayDate(row.occurred_at) : 'Chưa ghi thời điểm'}</small></span>
+              <Icon name="next" />
+            </>
+            return readOnly
+              ? <button key={id} type="button" aria-pressed={selected === row} onClick={() => onSelectLocation(id)}>{label}</button>
+              : <RouteLink key={id} to={path(episodeId, id)} aria-current={selected === row ? 'page' : undefined}>{label}</RouteLink>
+          })}</div>
         </RequestState>
       </section>
       <div className="lesion-location-content">{selected ? <>
         <section className="lesion-panel"><div className="lesion-section-heading"><h2>{selected.body_part}</h2>
-          <Actions kind="Location" record={selected} onAction={onAction} /></div><Metadata record={selected} /></section>
-        <Photos key={locationId} {...{ episodeId, locationId, version, session, onExpired, onAction, retry }} />
+          {canEdit && <Actions kind="Location" record={selected} onAction={onAction} />}</div><Metadata record={selected} /></section>
+        <Photos key={locationId} {...{ episodeId, locationId, version, session, onExpired, onAction, retry, canEdit }} />
       </> : <div className="lesion-panel lesion-empty"><Icon name="card-photo" /><h2>{locationId ? 'Vị trí không khả dụng' : 'Chọn vị trí để xem tiến triển'}</h2>
         <p>{locationId ? 'Vị trí có thể đã bị xóa. Hãy chọn lại từ danh sách.' : 'Mỗi vị trí có bộ ảnh và điểm triệu chứng riêng.'}</p></div>}</div>
     </div>
   </>}</RequestState>
+}
+
+export function RecordLesionHistory({ recordId, session, onExpired }) {
+  const [episodeId, setEpisodeId] = useState('')
+  const [locationId, setLocationId] = useState('')
+  const [version, setVersion] = useState(0)
+  const request = useFacilityRequest(lesionsApi.listByRecord, { id: recordId, version, accessToken: session.accessToken, onExpired })
+  const retry = () => setVersion((value) => value + 1)
+  const rows = Array.isArray(request.data) ? request.data : []
+  const selectedEpisode = rows.find((row) => entityId(row, 'episode_id') === episodeId)
+
+  return <div className="lesion-page">
+    <RequestState request={request} retry={retry}>
+      {rows.length ? <>
+        <div className="lesion-panel lesion-toolbar">
+          <label>Đợt tổn thương
+            <select className="text-input" value={selectedEpisode ? episodeId : ''} onChange={(event) => {
+              setEpisodeId(event.target.value)
+              setLocationId('')
+            }}>
+              <option value="">Chọn đợt tổn thương</option>
+              {rows.map((row) => <option key={entityId(row, 'episode_id')} value={entityId(row, 'episode_id')}>
+                {row.name || 'Đợt #' + entityId(row, 'episode_id')} · {displayDate(row.occurred_at ?? row.created_at)}
+              </option>)}
+            </select>
+          </label>
+        </div>
+        {selectedEpisode && <EpisodeDetail {...{ episodeId, locationId, version, session, onExpired, retry }}
+          onSelectLocation={setLocationId} />}
+      </> : <div className="lesion-panel lesion-empty"><p>Bệnh án này chưa có đợt tổn thương.</p></div>}
+    </RequestState>
+  </div>
 }
 
 export function LesionsPage({ route, session, sections, onExpired, onSignOut }) {
@@ -121,9 +169,12 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
   const [notice, setNotice] = useState('')
   const { episodeId, locationId } = route
   const patient = session.roles.includes('patient')
-  const request = useFacilityRequest(!episodeId && patient ? lesionsApi.list : null, { id: filter, version, accessToken: session.accessToken, onExpired })
+  const request = useFacilityRequest(!episodeId && patient ? lesionsApi.list : null, { version, accessToken: session.accessToken, onExpired })
   const retry = () => setVersion((value) => value + 1)
   const rows = Array.isArray(request.data) ? request.data : []
+  const recordIds = [...new Set(rows.filter((row) => row.medical_record_id != null).map((row) => String(row.medical_record_id)))]
+  const activeFilter = recordIds.includes(filter) ? filter : ''
+  const visibleRows = activeFilter ? rows.filter((row) => String(row.medical_record_id) === activeFilter) : rows
   function saved(message) {
     setNotice(message)
     setAction(null)
@@ -144,14 +195,18 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
       {notice && <p className="notice" role="status">{notice}</p>}
       {episodeId ? <EpisodeDetail {...{ episodeId, locationId, version, session, onExpired, retry }} onAction={setAction} /> : <>
         <div className="lesion-panel lesion-toolbar">
-          {patient && <form onSubmit={(event) => { event.preventDefault(); setFilter(String(new FormData(event.currentTarget).get('record')).trim()); retry() }}>
-            <label>Lọc theo hồ sơ bệnh án<input className="text-input" name="record" inputMode="numeric" pattern="[1-9][0-9]*" placeholder="Tất cả hồ sơ" /></label><button className="button button-secondary">Lọc</button></form>}
+          {patient && <label>Lọc theo hồ sơ bệnh án
+            <select className="text-input" value={activeFilter} onChange={(event) => setFilter(event.target.value)} disabled={!recordIds.length}>
+              <option value="">Tất cả hồ sơ</option>
+              {recordIds.map((id) => <option key={id} value={id}>Hồ sơ #{id}</option>)}
+            </select>
+          </label>}
           <form onSubmit={(event) => { event.preventDefault(); const id = String(new FormData(event.currentTarget).get('episode')).trim(); if (id) navigate(path(id)) }}>
             <label>Mở đợt theo mã<input className="text-input" name="episode" inputMode="numeric" pattern="[1-9][0-9]*" required placeholder="Nhập mã đợt" /></label><button className="button button-secondary">Mở đợt</button></form>
         </div>
         <RequestState request={request} retry={retry}>
-          {!rows.length ? <div className="lesion-panel lesion-empty"><span className="lesion-empty-orb"><Icon name="department-allergy" /></span><h2>Chưa có đợt tổn thương phù hợp</h2><p>Kiểm tra hồ sơ mề đay mạn tính đang hoạt động trước khi tạo đợt tổn thương.</p></div>
-            : <div className="lesion-episode-grid">{rows.map((row) => <article className="lesion-panel lesion-episode-card" key={entityId(row, 'episode_id')}>
+          {!visibleRows.length ? <div className="lesion-panel lesion-empty"><span className="lesion-empty-orb"><Icon name="department-allergy" /></span><h2>Chưa có đợt tổn thương</h2></div>
+            : <div className="lesion-episode-grid">{visibleRows.map((row) => <article className="lesion-panel lesion-episode-card" key={entityId(row, 'episode_id')}>
               <span className="lesion-card-mark"><Icon name="department-allergy" /></span><small>Hồ sơ {row.medical_record_id}</small>
               <h2><RouteLink to={path(entityId(row, 'episode_id'))}>{row.name}</RouteLink></h2><p>{row.description || 'Chưa có mô tả.'}</p>
               <footer><span>{displayDate(row.occurred_at ?? row.created_at)}</span><RouteLink to={path(entityId(row, 'episode_id'))}>Xem tiến triển →</RouteLink></footer>

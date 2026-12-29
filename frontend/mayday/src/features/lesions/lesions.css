@@ -57,9 +57,10 @@
 .lesion-location-content{display:grid;gap:24px;min-width:0}
 .lesion-locations{padding:20px}
 .lesion-location-list{display:grid;gap:10px;margin-top:24px}
-.lesion-location-list a{display:flex;gap:12px;align-items:center;padding:14px 12px;border:1px solid transparent;border-radius:12px;text-decoration:none;color:var(--ink)}
-.lesion-location-list a[aria-current]{border-color:#c6d6f0;background:#f1f6ff}
-.lesion-location-list a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.lesion-location-list :is(a,button){display:flex;gap:12px;align-items:center;padding:14px 12px;border:1px solid transparent;border-radius:12px;text-decoration:none;color:var(--ink)}
+.lesion-location-list button{background:transparent;cursor:pointer;text-align:left}
+.lesion-location-list :is(a[aria-current],button[aria-pressed="true"]){border-color:#c6d6f0;background:#f1f6ff}
+.lesion-location-list :is(a,button)>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
 .lesion-location-list strong{display:block;font-size:13px}
 .lesion-location-list small{display:block;font-size:12px;color:var(--muted);margin-top:5px}
 .lesion-location-mark{display:grid;place-items:center;width:32px;height:38px;border-radius:10px;background:#eef2ff;color:var(--primary);flex:none}

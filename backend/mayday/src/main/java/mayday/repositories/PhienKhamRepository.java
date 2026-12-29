@@ -20,6 +20,12 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
 
     Optional<PhienKham> findFirstByMaHoSoOrderByLanKhamThuDesc(Long maHoSo);
 
+    @Query("""
+            select p.maBacSi from PhienKham p where p.maHoSo = :recordId
+            order by p.lanKhamThu desc limit 1
+            """)
+    Optional<Long> findAssignedDoctorId(@Param("recordId") Long recordId);
+
     boolean existsByMaHoSoAndLanKhamThuGreaterThan(Long maHoSo, Integer lanKhamThu);
 
     String VISIT_PROJECTION = """

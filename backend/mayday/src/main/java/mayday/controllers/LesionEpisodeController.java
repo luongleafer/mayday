@@ -6,6 +6,7 @@ import mayday.dto.requests.CreateLesionEpisodeRequestDto;
 import mayday.dto.requests.EditLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateLesionEpisodeResponseDto;
+import mayday.dto.responses.LesionEligibleRecordDto;
 import mayday.dto.responses.LesionEpisodeItemDto;
 import mayday.services.LesionEpisodeService;
 import org.springframework.http.HttpStatus;
@@ -46,6 +47,18 @@ public class LesionEpisodeController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(lesionEpisodeService.getMyLesionEpisodes(medicalRecordId, authentication));
+    }
+
+    @GetMapping("/eligible-records")
+    public ApiResponse<List<LesionEligibleRecordDto>> getEligibleRecords(Authentication authentication) {
+        return lesionEpisodeService.getEligibleRecords(authentication);
+    }
+
+    @GetMapping("/records/{recordId}")
+    public ApiResponse<List<LesionEpisodeItemDto>> getRecordLesionEpisodes(
+            @PathVariable("recordId") String recordId, Authentication authentication
+    ) {
+        return lesionEpisodeService.getRecordLesionEpisodes(recordId, authentication);
     }
 
     @GetMapping("/{id}")

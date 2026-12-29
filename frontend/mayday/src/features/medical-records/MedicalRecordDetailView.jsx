@@ -3,6 +3,7 @@ import { RouteLink } from '../../app/RouteLink.jsx'
 import { InlineNotice } from '../../shared/ui/InlineNotice.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { getRouteState, navigate } from '../../app/navigation.js'
+import { RecordLesionHistory } from '../lesions/LesionsPage.jsx'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { DeleteRecordModal } from './components/DeleteRecordModal.jsx'
 import { RecordHeaderCard } from './components/RecordHeaderCard.jsx'
@@ -244,6 +245,7 @@ export function MedicalRecordDetailView({
   const showEditAnswers = canEditAnswers(session, status)
   const showComplete = canCompleteRecord(session, status)
   const showDelete = !patientSelf && canDeleteRecord(session)
+  const showLesionHistory = !patientSelf && session.roles?.includes('doctor')
 
   const doctorName = record?.assigned_doctor_name
     || (record?.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : '')
@@ -378,6 +380,7 @@ export function MedicalRecordDetailView({
           { id: 'overview', label: 'Tổng quan' },
           { id: 'answers', label: 'Phiếu trả lời' },
           { id: 'instructions', label: 'Chỉ dẫn' },
+          ...(showLesionHistory ? [{ id: 'lesions', label: 'Theo dõi tổn thương' }] : []),
         ].map((item) => (
           <button
             key={item.id}
@@ -391,6 +394,10 @@ export function MedicalRecordDetailView({
           </button>
         ))}
       </div>
+
+      {showLesionHistory && tab === 'lesions' && (
+        <RecordLesionHistory key={recordId} {...{ recordId, session, onExpired }} />
+      )}
 
       {tab === 'overview' && (
         <div className="mr-stack">

@@ -10,8 +10,10 @@ export function parseLesionRoute(pathname) {
   try { return { episodeId: match[1] && decodeURIComponent(match[1]), locationId: match[2] && decodeURIComponent(match[2]) } } catch { return null }
 }
 export const lesionsApi = {
+  eligibleRecords: (_id, options) => apiRequest(base + '/lesion-episodes/eligible-records', options),
   list: (record, options) => apiRequest(base + '/lesion-episodes/my' + (record ? '?medical_record_id=' + id(record) : ''),
     { ...options, successCodes: ['1000', '9994'] }).then(data => data ?? []),
+  listByRecord: (record, options) => apiRequest(base + '/lesion-episodes/records/' + id(record), options),
   detail: (episode, options) => apiRequest(base + '/lesion-episodes/' + id(episode), options),
   createEpisode: (body, options) => apiRequest(base + '/lesion-episodes', { ...options, ...created, body }),
   updateEpisode: (episode, body, options) => apiRequest(base + '/lesion-episodes/' + id(episode), { ...options, method: 'PATCH', body }),
@@ -28,6 +30,7 @@ export const lesionsApi = {
 
 export const milestones = { start: 'Khởi phát', peak: 'Cao điểm', normal: 'Trở lại bình thường' }
 export function lesionError(error) {
+  if (error?.status === 409 && ['1004', '1010'].includes(error.code) && error.message) return error.message
   return ({
     '1001': 'Máy chủ chưa kết nối được cơ sở dữ liệu. Vui lòng thử lại sau.',
     '1002': 'Vui lòng điền đủ thông tin bắt buộc.',

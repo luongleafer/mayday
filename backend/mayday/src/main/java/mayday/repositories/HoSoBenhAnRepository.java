@@ -1,6 +1,7 @@
 package mayday.repositories;
 
 import mayday.dto.MedicalRecord;
+import mayday.dto.responses.LesionEligibleRecordDto;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -20,6 +21,22 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
 
     List<HoSoBenhAn> findByBenhNhan_MaBenhNhan(Long maBenhNhan);
+
+    @Query("""
+            select new mayday.dto.responses.LesionEligibleRecordDto(
+                cast(h.maHoSo as String), h.trangThai, h.genericRecordInformation.thoiDiemKhamLanDau
+            )
+            from HoSoBenhAn h join BenhAnMayDayMan chronic on chronic.maHoSo = h.maHoSo
+            where h.maBenhNhan = :patientId and h.trangThai not in ('completed', 'cancelled')
+            order by h.maHoSo desc
+            """)
+    List<LesionEligibleRecordDto> findLesionEligibleRecords(@Param("patientId") Long patientId);
+
+    @Query("select h.maBenhNhan from HoSoBenhAn h where h.maHoSo = :recordId")
+    Optional<Long> findPatientIdByRecordId(@Param("recordId") Long recordId);
+
+    @Query(value = "select trang_thai from public.hosobenhan where ma_ho_so = :recordId for update", nativeQuery = true)
+    Optional<String> lockStatusByRecordId(@Param("recordId") Long recordId);
 
     @Query("""
             select new mayday.dto.MedicalRecord(h.maHoSo, h.maBenhNhan, h.trangThai, visit.danDo)

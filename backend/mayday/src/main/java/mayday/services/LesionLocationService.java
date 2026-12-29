@@ -40,6 +40,7 @@ public class LesionLocationService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
     private final EntityManager entityManager;
+    private final LesionReadAccess lesionReadAccess;
 
     @Transactional
     @PreAuthorize("hasRole('patient')")
@@ -110,25 +111,16 @@ public class LesionLocationService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasAnyRole('patient', 'doctor')")
     public ApiResponse<List<LesionLocationItemDto>> getLesionLocationsByEpisode(
             String episodeIdValue,
             Authentication authentication
     ) {
-        Long patientId = resolveAuthenticatedPatientId(authentication);
-        if (!benhNhanRepository.existsById(patientId)) {
-            throw new NotFoundException("patient", patientId);
-        }
-
         Long episodeId = parsePositiveId(episodeIdValue, "episode_id");
         DotTonThuongDa episode = dotTonThuongDaRepository.findById(episodeId)
                 .orElseThrow(() -> new NotFoundException("lesion episode", episodeId));
 
-        if (episode.getBenhNhan() == null
-                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
-            throw new ApiException(HttpStatus.FORBIDDEN,
-                    ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
-        }
+        lesionReadAccess.requireEpisode(episode, authentication);
 
         List<LesionLocationItemDto> data = viTriTonThuongRepository
                 .findByDotTonThuongDa_MaDotTonThuongDaOrderByThoiDiemTaoAscMaViTriTonThuongAsc(episodeId)

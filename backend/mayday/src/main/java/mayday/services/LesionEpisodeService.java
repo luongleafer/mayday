@@ -7,6 +7,7 @@ import mayday.dto.requests.EditLesionEpisodeRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.CreateLesionEpisodeResponseDto;
+import mayday.dto.responses.LesionEligibleRecordDto;
 import mayday.dto.responses.LesionEpisodeItemDto;
 import mayday.entities.lesion.DotTonThuongDa;
 import mayday.entities.hosobenhan.HoSoBenhAn;
@@ -16,6 +17,8 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.utils.PersistenceUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -39,6 +42,7 @@ public class LesionEpisodeService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
     private final EntityManager entityManager;
+    private final LesionReadAccess lesionReadAccess;
 
     @Transactional
     @PreAuthorize("hasRole('patient')")
@@ -64,8 +68,7 @@ public class LesionEpisodeService {
                     ApiResponseEnum.INVALID_PARAMETER_VALUE, "Lesion episodes currently require a chronic medical record");
         }
 
-        if ("completed".equalsIgnoreCase(medicalRecord.getTrangThai())
-                || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
+        if (isClosed(medicalRecord)) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     ApiResponseEnum.ACTION_DONE, "Medical record is closed");
         }
@@ -111,6 +114,13 @@ public class LesionEpisodeService {
 
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('patient')")
+    public ApiResponse<List<LesionEligibleRecordDto>> getEligibleRecords(Authentication authentication) {
+        Long patientId = resolveAuthenticatedPatientId(authentication);
+        return ApiResponse.ok(hoSoBenhAnRepository.findLesionEligibleRecords(patientId));
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('patient')")
     public ApiResponse<List<LesionEpisodeItemDto>> getMyLesionEpisodes(
             String medicalRecordId,
             Authentication authentication
@@ -123,28 +133,18 @@ public class LesionEpisodeService {
         List<DotTonThuongDa> episodes;
         if (medicalRecordId != null && !medicalRecordId.isBlank()) {
             Long recordId = parseMedicalRecordId(medicalRecordId);
-            HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(recordId)
+            Long recordPatientId = hoSoBenhAnRepository.findPatientIdByRecordId(recordId)
                     .orElseThrow(() -> new NotFoundException("medical record", recordId));
 
-            if (!patientId.equals(medicalRecord.getMaBenhNhan())) {
+            if (!patientId.equals(recordPatientId)) {
                 throw new ApiException(HttpStatus.FORBIDDEN,
                         ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's record");
-            }
-
-            if (medicalRecord.getBenhAnMayDayMan() == null || isClosed(medicalRecord)) {
-                return ApiResponseEnum.NO_DATA.withData(null);
             }
 
             episodes = dotTonThuongDaRepository
                     .findByBenhNhan_MaBenhNhanAndBenhAnMayDayMan_MaHoSoOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(
                             patientId, recordId);
         } else {
-            boolean hasActiveChronicRecord = hoSoBenhAnRepository.findByBenhNhan_MaBenhNhan(patientId).stream()
-                    .anyMatch(record -> record.getBenhAnMayDayMan() != null && !isClosed(record));
-            if (!hasActiveChronicRecord) {
-                return ApiResponseEnum.NO_DATA.withData(null);
-            }
-
             episodes = dotTonThuongDaRepository
                     .findByBenhNhan_MaBenhNhanOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(patientId);
         }
@@ -160,22 +160,32 @@ public class LesionEpisodeService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasRole('doctor')")
+    public ApiResponse<List<LesionEpisodeItemDto>> getRecordLesionEpisodes(
+            String medicalRecordId, Authentication authentication
+    ) {
+        Long recordId = parseMedicalRecordId(medicalRecordId);
+        lesionReadAccess.requireAssignedDoctor(recordId, authentication);
+        Long patientId = hoSoBenhAnRepository.findPatientIdByRecordId(recordId)
+                .orElseThrow(() -> new NotFoundException("medical record", recordId));
+        return ApiResponse.ok(dotTonThuongDaRepository
+                .findByBenhNhan_MaBenhNhanAndBenhAnMayDayMan_MaHoSoOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(
+                        patientId, recordId)
+                .stream().map(this::toLesionEpisodeItem).toList());
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('patient', 'doctor')")
     public ApiResponse<LesionEpisodeItemDto> getLesionEpisode(
             String episodeId,
             Authentication authentication
     ) {
-        Long patientId = resolveAuthenticatedPatientId(authentication);
         Long parsedEpisodeId = parseEpisodeId(episodeId);
 
         DotTonThuongDa episode = dotTonThuongDaRepository.findById(parsedEpisodeId)
                 .orElseThrow(() -> new NotFoundException("lesion episode", parsedEpisodeId));
 
-        if (episode.getBenhNhan() == null
-                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
-            throw new ApiException(HttpStatus.FORBIDDEN,
-                    ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
-        }
+        lesionReadAccess.requireEpisode(episode, authentication);
 
         return ApiResponseEnum.OK.withData(toLesionEpisodeItem(episode));
     }
@@ -283,8 +293,25 @@ public class LesionEpisodeService {
                     ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion episode");
         }
 
-        dotTonThuongDaRepository.delete(episode);
-        dotTonThuongDaRepository.flush();
+        if (episode.getBenhAnMayDayMan() != null) {
+            Long recordId = episode.getBenhAnMayDayMan().getMaHoSo();
+            String recordStatus = hoSoBenhAnRepository.lockStatusByRecordId(recordId)
+                    .orElseThrow(() -> new NotFoundException("medical record", recordId));
+            if (isClosed(recordStatus)) {
+                throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
+                        "Không thể xóa đợt tổn thương của hồ sơ bệnh án đã đóng.");
+            }
+        }
+        try {
+            dotTonThuongDaRepository.delete(episode);
+            dotTonThuongDaRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            if (PersistenceUtils.isForeignKeyViolation(exception)) {
+                throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                        "Đợt tổn thương còn vị trí hoặc ảnh liên quan. Hãy xóa dữ liệu liên quan trước.");
+            }
+            throw exception;
+        }
         return ApiResponseEnum.OK.withData(Map.of());
     }
 
@@ -375,8 +402,11 @@ public class LesionEpisodeService {
     }
 
     private boolean isClosed(HoSoBenhAn medicalRecord) {
-        return "completed".equalsIgnoreCase(medicalRecord.getTrangThai())
-                || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai());
+        return isClosed(medicalRecord.getTrangThai());
+    }
+
+    private boolean isClosed(String status) {
+        return "completed".equalsIgnoreCase(status) || "cancelled".equalsIgnoreCase(status);
     }
 
     private LesionEpisodeItemDto toLesionEpisodeItem(DotTonThuongDa episode) {
