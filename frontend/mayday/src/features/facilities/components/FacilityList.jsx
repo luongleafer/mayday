@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon.jsx'
-import { PaginationNumbers } from '../../../shared/ui/PaginationNumbers.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../../shared/ui/PaginationNumbers.jsx'
 import { SortControl } from '../../../shared/ui/SortControl.jsx'
 import { sortRows } from '../../../shared/sort.js'
 import { getRows } from '../model/rows.js'
@@ -9,7 +9,7 @@ import { FacilityTable } from './FacilityTable.jsx'
 import { AddButton, Breadcrumb } from './FacilityHeading.jsx'
 import { RequestPanel } from './RequestPanel.jsx'
 
-const pageSize = 10
+const DEFAULT_PAGE_SIZE = 10
 
 function ListSearch({ section, query, onSearch, count, enabled, sort, onSort }) {
   const id = useId()
@@ -52,13 +52,18 @@ function EmptyList({ section, query, onAdd, onClear }) {
   )
 }
 
-function ListFooter({ section, page, pageCount, filteredCount, onPage }) {
+function ListFooter({ section, page, pageSize, pageCount, filteredCount, onPage, onPageSize }) {
   if (!filteredCount) return null
   const first = (page - 1) * pageSize + 1
   const last = Math.min(page * pageSize, filteredCount)
 
   return (
     <div className="list-footer">
+      <PageSizeSelect
+        label="Số mục mỗi trang"
+        value={pageSize}
+        onChange={onPageSize}
+      />
       <p>Hiển thị {first}–{last} trong {filteredCount} {section.label.toLowerCase()}</p>
       <nav className="pagination" aria-label="Phân trang">
         <button className="button button-secondary facility-page-btn" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
@@ -83,6 +88,7 @@ function ListFooter({ section, page, pageCount, filteredCount, onPage }) {
 export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit, onRemove }) {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [sort, setSort] = useState('')
   const ready = request.status === 'success'
   const rows = ready ? getRows(section.id, catalog) : []
@@ -117,7 +123,20 @@ export function FacilityList({ section, catalog, request, onRetry, onAdd, onEdit
       <div className="facility-panel">
         {toolbar}
         <FacilityTable query={query} section={section} rows={visibleRows} fallback={fallback} onEdit={onEdit} onRemove={onRemove} />
-        {ready && <ListFooter section={section} page={currentPage} pageCount={pageCount} filteredCount={matches.length} onPage={setPage} />}
+        {ready && (
+          <ListFooter
+            section={section}
+            page={currentPage}
+            pageSize={pageSize}
+            pageCount={pageCount}
+            filteredCount={matches.length}
+            onPage={setPage}
+            onPageSize={(nextSize) => {
+              setPage(1)
+              setPageSize(nextSize)
+            }}
+          />
+        )}
       </div>
     </section>
   )

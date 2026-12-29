@@ -3,11 +3,13 @@ import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState } from '../../app/navigation.js'
 import { formatDateOnly, formatRecordCode } from './model/medicalRecords.js'
 import { medicalRecordErrorMessage } from './api/medicalRecords.js'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 
-const PAGE_LIMIT = 20
+const PAGE_LIMIT = 10
 
 export function VisitHistoryView({ session, patientId, patientSelf, sessionId, api, onExpired }) {
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [version, setVersion] = useState(0)
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
 
@@ -18,7 +20,7 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
     const options = { accessToken: session.accessToken, signal: controller.signal }
     const request = sessionId
       ? api.visitDetail(sessionId, options)
-      : api.visits(patientId, { page, limit: PAGE_LIMIT }, options)
+      : api.visits(patientId, { page, limit: pageSize }, options)
 
     request
       .then((data) => {
@@ -34,7 +36,7 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
       active = false
       controller.abort()
     }
-  }, [session.accessToken, patientId, sessionId, page, version, api, onExpired])
+  }, [session.accessToken, patientId, sessionId, page, pageSize, version, api, onExpired])
 
   const detail = sessionId ? state.data : null
   const items = !sessionId && Array.isArray(state.data) ? state.data : []
@@ -127,13 +129,34 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
               </div>
             </>
           )}
-          {(page > 1 || items.length === PAGE_LIMIT) && (
+          <footer className="mr-list-footer">
+            <PageSizeSelect
+              label="Số phiên mỗi trang"
+              value={pageSize}
+              onChange={(nextSize) => {
+                setState({ status: 'loading', data: null, error: null })
+                setPage(1)
+                setPageSize(nextSize)
+              }}
+            />
+            <span className="mr-muted">
+              {items.length
+                ? `Hiển thị ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + items.length} phiên khám`
+                : '0 phiên khám'}
+            </span>
             <nav className="patients-pagination-controls" aria-label="Phân trang lịch sử khám">
-              <button className="button button-secondary" type="button" disabled={page === 1} onClick={() => { setState({ status: 'loading', data: null, error: null }); setPage((current) => current - 1) }}>Trang trước</button>
-              <span>Trang {page}</span>
-              <button className="button button-secondary" type="button" disabled={items.length < PAGE_LIMIT} onClick={() => { setState({ status: 'loading', data: null, error: null }); setPage((current) => current + 1) }}>Trang sau</button>
+              <button className="button button-secondary patients-page-btn" type="button" disabled={page <= 1} onClick={() => { setState({ status: 'loading', data: null, error: null }); setPage((current) => current - 1) }}>Trang trước</button>
+              <div className="patients-page-numbers">
+                <PaginationNumbers
+                  currentPage={page}
+                  totalPages={items.length >= pageSize ? page + 1 : page}
+                  buttonClass="patients-page-num"
+                  onPageChange={(nextPage) => { setState({ status: 'loading', data: null, error: null }); setPage(nextPage) }}
+                />
+              </div>
+              <button className="button button-secondary patients-page-btn" type="button" disabled={items.length < pageSize} onClick={() => { setState({ status: 'loading', data: null, error: null }); setPage((current) => current + 1) }}>Trang sau</button>
             </nav>
-          )}
+          </footer>
         </>
       )}
 

@@ -15,7 +15,7 @@ import { PatientActionsMenu } from './components/PatientActionsMenu.jsx'
 import { formatGenderLabel, formatPhoneDisplay, paginationBounds } from './model/patients.js'
 import './patients.css'
 
-const PAGE_SIZES = [10, 20, 50, 100]
+const PAGE_SIZES = [5, 10, 20, 30]
 
 export function PatientsPage({ session, sections, onSignOut, onExpired = () => {}, api = patientsApi }) {
   const allowed = canAccess(session, 'patients:view')

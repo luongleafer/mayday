@@ -8,7 +8,7 @@ import { SortControl } from '../../shared/ui/SortControl.jsx'
 import { sortRows } from '../../shared/sort.js'
 import { rankedResults } from '../../shared/search.js'
 import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
-import { PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 import { paginationBounds } from '../patients/model/patients.js'
 import { adminErrorMessage, permissionsApi, rolePermissionsApi, rolesApi } from './api/admin.js'
 import { buildRoleTree, formatRoleLabel } from './model/admin.js'
@@ -204,11 +204,12 @@ function RolesTreeView({
 }) {
   const orderedRoles = useMemo(() => buildRoleTree(roles), [roles])
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const pagedRoles = useMemo(() => {
-    const start = (page - 1) * PAGE_LIMIT
-    return orderedRoles.slice(start, start + PAGE_LIMIT)
-  }, [orderedRoles, page])
-  const bounds = paginationBounds(page, PAGE_LIMIT, orderedRoles.length, pagedRoles.length)
+    const start = (page - 1) * pageSize
+    return orderedRoles.slice(start, start + pageSize)
+  }, [orderedRoles, page, pageSize])
+  const bounds = paginationBounds(page, pageSize, orderedRoles.length, pagedRoles.length)
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -462,6 +463,15 @@ function RolesTreeView({
         )}
 
         <footer className="admin-footer">
+          <PageSizeSelect
+            label="Số vai trò mỗi trang"
+            value={pageSize}
+            disabled={loading}
+            onChange={(nextSize) => {
+              setPage(1)
+              setPageSize(nextSize)
+            }}
+          />
           <span className="admin-pagination-summary">
             Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} vai trò
           </span>
@@ -743,6 +753,7 @@ function PermissionsListView({
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [formModal, setFormModal] = useState(null) // { mode: 'create' | 'edit', permission?: obj }
@@ -752,13 +763,13 @@ function PermissionsListView({
   const [formError, setFormError] = useState('')
 
   const filtered = useMemo(() => sortRows(rankedResults(permissions, query, item => [item.name, item.description]), sort, ['name']), [permissions, query, sort])
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_LIMIT))
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const paged = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_LIMIT
-    return filtered.slice(start, start + PAGE_LIMIT)
-  }, [filtered, currentPage])
-  const bounds = paginationBounds(currentPage, PAGE_LIMIT, filtered.length, paged.length)
+    const start = (currentPage - 1) * pageSize
+    return filtered.slice(start, start + pageSize)
+  }, [filtered, currentPage, pageSize])
+  const bounds = paginationBounds(currentPage, pageSize, filtered.length, paged.length)
 
   function openCreateModal() {
     setFormName('')
@@ -946,6 +957,15 @@ function PermissionsListView({
         )}
 
         <footer className="admin-footer">
+          <PageSizeSelect
+            label="Số quyền mỗi trang"
+            value={pageSize}
+            disabled={loading}
+            onChange={(nextSize) => {
+              setPage(1)
+              setPageSize(nextSize)
+            }}
+          />
           <span className="admin-pagination-summary">
             Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} quyền hạn
           </span>
