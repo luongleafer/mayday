@@ -446,9 +446,12 @@ class PrescriptionAndLabApiTests {
                 .andExpect(jsonPath("$.code").value("1000"))
                 .andExpect(jsonPath("$.message").value("OK"))
                 .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].requested_by").value(String.valueOf(doctorId)))
+                .andExpect(jsonPath("$.data[0].requested_by_name").value("Bac si 3"))
                 .andExpect(jsonPath("$.data[0].items[0].test_name").value("Tổng bạch cầu WBC"))
                 .andExpect(jsonPath("$.data[0].items[0].result_value").value("7.2 G/L"))
-                .andExpect(jsonPath("$.data[0].items[0].concluded_by").value(String.valueOf(doctorId)));
+                .andExpect(jsonPath("$.data[0].items[0].concluded_by").value(String.valueOf(doctorId)))
+                .andExpect(jsonPath("$.data[0].items[0].concluded_by_name").value("Bac si 3"));
     }
 
     @Test

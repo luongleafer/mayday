@@ -151,21 +151,26 @@ public class LabService {
             List<LabResultsResponseDto.LabResultItemDetailData> itemDetailList = new ArrayList<>();
             for (ChiTietPhieuXetNghiem chiTiet : request.getDanhSachChiTiet()) {
                 KetQuaXetNghiem ketQua = chiTiet.getKetQua();
+                NhanVien concludedDoctor = ketQua != null ? ketQua.getBacSiKetLuan() : null;
                 itemDetailList.add(LabResultsResponseDto.LabResultItemDetailData.builder()
                         .id(String.valueOf(chiTiet.getMaChiTietXn()))
                         .testName(chiTiet.getTenXetNghiem())
                         .resultId(ketQua != null && ketQua.getMaKetQuaXn() != null
                                 ? String.valueOf(ketQua.getMaKetQuaXn()) : null)
                         .resultValue(ketQua != null ? ketQua.getGiaTriKetQua() : null)
-                        .concludedBy(ketQua != null && ketQua.getBacSiKetLuan() != null
-                                ? String.valueOf(ketQua.getBacSiKetLuan().getMaNhanVien()) : null)
+                        .concludedBy(concludedDoctor != null && concludedDoctor.getMaNhanVien() != null
+                                ? String.valueOf(concludedDoctor.getMaNhanVien()) : null)
+                        .concludedByName(resolveDoctorName(concludedDoctor))
                         .resultNote(ketQua != null ? ketQua.getGhiChuKetQua() : null)
                         .build());
             }
 
+            NhanVien requestedDoctor = request.getBacSi();
             requestDataList.add(LabResultsResponseDto.LabRequestDetailData.builder()
                     .id(String.valueOf(request.getMaPhieuXetNghiem()))
-                    .requestedBy(String.valueOf(request.getBacSi().getMaNhanVien()))
+                    .requestedBy(requestedDoctor != null && requestedDoctor.getMaNhanVien() != null
+                            ? String.valueOf(requestedDoctor.getMaNhanVien()) : null)
+                    .requestedByName(resolveDoctorName(requestedDoctor))
                     .status(request.getTrangThai())
                     .note(request.getGhiChu())
                     .items(itemDetailList)
@@ -261,6 +266,13 @@ public class LabService {
             }
         }
         return items;
+    }
+
+    private String resolveDoctorName(NhanVien doctor) {
+        if (doctor == null || doctor.getNguoi() == null || isBlank(doctor.getNguoi().getHoTen())) {
+            return null;
+        }
+        return doctor.getNguoi().getHoTen().trim();
     }
 
     private boolean isBlank(String value) {

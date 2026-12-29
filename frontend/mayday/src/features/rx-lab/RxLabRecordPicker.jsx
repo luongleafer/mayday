@@ -47,9 +47,14 @@ export function RxLabRecordPicker({
       try {
         let items = []
         if (isClinician(session)) {
-          const doctorFilter = onlyAssignedInProgress && isDoctor(session) && session?.userId
-            ? { status: 'in_progress', assignedDoctorId: session.userId }
-            : {}
+          const doctorFilter = isDoctor(session) && session?.userId
+            ? {
+                assignedDoctorId: session.userId,
+                ...(onlyAssignedInProgress ? { status: 'in_progress' } : {}),
+              }
+            : onlyAssignedInProgress
+              ? { status: 'in_progress' }
+              : {}
           const data = await medicalRecordsApi.listAll(
             { ...doctorFilter, page: 1, limit: 100 },
             { accessToken: session.accessToken, signal: controller.signal },
@@ -64,6 +69,8 @@ export function RxLabRecordPicker({
               }
               return true
             })
+          } else if (isDoctor(session) && session?.userId) {
+            items = items.filter((item) => String(item?.assigned_doctor_id ?? '') === String(session.userId))
           }
         } else if (isPatientOnly(session) && session?.userId) {
           const data = await medicalRecordsApi.history(
@@ -75,13 +82,6 @@ export function RxLabRecordPicker({
         }
         if (!active) return
         setRecords(items)
-        if (!routeRecordId && !selectedRecordId && items.length > 0) {
-          const firstId = String(items[0].medical_record_id ?? items[0].record_id ?? items[0].id ?? '')
-          if (firstId) {
-            onSelectRecordId(firstId)
-            setManualInput(formatRecordCode(firstId))
-          }
-        }
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (err?.status === 401) {

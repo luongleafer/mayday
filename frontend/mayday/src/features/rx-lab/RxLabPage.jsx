@@ -54,7 +54,7 @@ export function RxLabPage({ session, sections, onSignOut, onExpired }) {
           onExpired={onExpired}
         />
       ) : (
-        <LabResultsView
+        <LabResultsView key={route.recordId}
           session={session}
           routeRecordId={route.recordId}
           onExpired={onExpired}

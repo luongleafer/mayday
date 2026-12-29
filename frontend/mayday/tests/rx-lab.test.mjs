@@ -102,6 +102,10 @@ test('rx-lab validation, MR code parsing, route matching, and error mapping', ()
     'Không tìm thấy thuốc "Aspirin" trong danh mục hệ thống.',
   )
   assert.equal(formatLabStatusLabel('completed').label, 'Đã có kết quả')
+  assert.equal(formatLabStatusLabel('HOAN_THANH').label, 'Đã có kết quả')
+  assert.equal(formatLabStatusLabel('DANG_XU_LY').label, 'Đang thực hiện')
+  assert.deepEqual(formatLabStatusLabel('cancelled'), { label: 'Đã hủy', tone: 'neutral', cancelled: true })
+  assert.deepEqual(formatLabStatusLabel('HUY'), { label: 'Đã hủy', tone: 'neutral', cancelled: true })
 })
 
 test('doctor/admin access all rx-lab views; patient only views lab-results; others are denied', () => {

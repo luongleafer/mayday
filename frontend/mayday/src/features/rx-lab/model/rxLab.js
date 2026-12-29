@@ -108,15 +108,18 @@ export function validateLabRequestForm({ recordId, items }) {
 export function formatLabStatusLabel(status) {
   const normalized = String(status ?? '').trim().toLowerCase()
   if (!normalized || normalized === 'requested' || normalized === 'pending' || normalized === 'chờ thực hiện') {
-    return { label: 'Đã chỉ định', tone: 'info' }
+    return { label: 'Đã chỉ định', tone: 'info', cancelled: false }
   }
-  if (normalized === 'in_progress' || normalized === 'processing') {
-    return { label: 'Đang thực hiện', tone: 'warn' }
+  if (normalized === 'in_progress' || normalized === 'processing' || normalized === 'dang_xu_ly' || normalized === 'đang thực hiện') {
+    return { label: 'Đang thực hiện', tone: 'warn', cancelled: false }
   }
-  if (normalized === 'completed' || normalized === 'done' || normalized === 'đã có kết quả') {
-    return { label: 'Đã có kết quả', tone: 'ok' }
+  if (normalized === 'completed' || normalized === 'done' || normalized === 'hoan_thanh' || normalized === 'đã có kết quả') {
+    return { label: 'Đã có kết quả', tone: 'ok', cancelled: false }
   }
-  return { label: status, tone: 'neutral' }
+  if (normalized === 'cancelled' || normalized === 'canceled' || normalized === 'huy' || normalized === 'đã hủy') {
+    return { label: 'Đã hủy', tone: 'neutral', cancelled: true }
+  }
+  return { label: status, tone: 'neutral', cancelled: false }
 }
 
 export function eligibleSessions(detail, recordId) {
