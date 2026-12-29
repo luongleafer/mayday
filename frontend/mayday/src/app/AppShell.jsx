@@ -116,7 +116,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   return (
     <div className="app-shell resource-shell">
       <ResourceSidebar sections={sections} activeSectionId={activeSectionId} pathname={pathname} session={session}
-        collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
+        collapsed={sidebarCollapsed} onToggle={toggleSidebar} unreadNotifications={unreadCount} />
       <div className="workspace-body">
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <header className="app-header">

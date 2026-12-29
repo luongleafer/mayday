@@ -158,6 +158,37 @@
 .u040 .u040-group-trigger.is-expanded .u040-group-arrow{transform:rotate(90deg);opacity:1}
 .u040.is-wide .u040-it{min-width:0;gap:10px;padding-right:7px}
 .u040.is-wide .u040-label{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
+.u040 .u040-it .sidebar-notif-badge{
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:20px;
+  height:20px;
+  padding:0 5px;
+  margin-left:auto;
+  margin-right:4px;
+  border-radius:999px;
+  background:#c33748;
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+  opacity:1;
+  transform:none;
+}
+.u040.is-collapsed .u040-it .sidebar-notif-badge{
+  position:absolute;
+  top:4px;
+  right:10px;
+  margin:0;
+  min-width:19px;
+  height:19px;
+  padding:0 4px;
+  border:2px solid var(--brand);
+  font-size:10px;
+}
 .u040 .u040-group-arrow{flex:none;margin-left:0;margin-right:2px}
 .u040:not(.is-wide) .u040-group-arrow{display:none}
 .u040 .u040-footer{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:none;margin:14px 8px 2px;padding:18px 4px 8px;border-top:1px solid #ffffff26;color:#fff}
@@ -192,8 +223,10 @@
 .u040.is-collapsed .u040-footer-copy { display:none; }
 .u040.is-collapsed .u040-it { justify-content:center; padding:0; gap:0; }
 .u040.is-collapsed .u040-footer { justify-content:center; margin:14px 0 2px; padding:10px 0; gap:0; }
-.u040 .u040-it { opacity: .85; }
-.u040 .u040-it:hover, .u040 .u040-it[aria-current="page"] { opacity: 1; }
+.u040 .u040-it { opacity: 1; }
+.u040 .u040-it > :not(.sidebar-notif-badge) { opacity: .85; transition: opacity .25s; }
+.u040 .u040-it:hover > :not(.sidebar-notif-badge),
+.u040 .u040-it[aria-current="page"] > :not(.sidebar-notif-badge) { opacity: 1; }
 .u040-backdrop { display:none; }
 .u040-flyout { position:fixed; z-index:50; max-height:calc(100svh - 24px); overflow:auto; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 8px 28px rgb(15 30 52 / 18%); }
 .u040-flyout > strong { display:block; padding:10px 12px; color:var(--muted); font-size:12px; font-weight:600; }

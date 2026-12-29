@@ -339,8 +339,8 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                 }} options={[
                   { value: 'full_name:asc', label: 'Họ tên: A → Z' },
                   { value: 'full_name:desc', label: 'Họ tên: Z → A' },
-                  { value: 'phone:asc', label: 'Số điện thoại: tăng dần' },
-                  { value: 'phone:desc', label: 'Số điện thoại: giảm dần' },
+                  { value: 'user_id:asc', label: 'Mã bệnh nhân: tăng dần' },
+                  { value: 'user_id:desc', label: 'Mã bệnh nhân: giảm dần' },
                 ]} />
             </div>
             <div className="patients-table-wrap">
@@ -348,7 +348,7 @@ export function PatientsPage({ session, sections, onSignOut, onExpired = () => {
                 <thead>
                   <tr>
                     <th scope="col" aria-sort={sort?.key === 'full_name' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>Họ tên</th>
-                    <th scope="col" aria-sort={sort?.key === 'phone' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>Số điện thoại</th>
+                    <th scope="col">Số điện thoại</th>
                     <th scope="col">Thao tác</th>
                   </tr>
                 </thead>
