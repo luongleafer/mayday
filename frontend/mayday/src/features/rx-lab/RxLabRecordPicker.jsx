@@ -24,17 +24,14 @@ export function RxLabRecordPicker({
   onlyAssignedInProgress = false,
 }) {
   const [records, setRecords] = useState([])
+  const [search, setSearch] = useState('')
+  const [sortOrder, setSortOrder] = useState('newest')
   const [loadingList, setLoadingList] = useState(true)
   const [listError, setListError] = useState('')
-  const [manualInput, setManualInput] = useState(routeRecordId ? formatRecordCode(routeRecordId) : '')
-  const [prevRouteRecordId, setPrevRouteRecordId] = useState(routeRecordId)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [detailError, setDetailError] = useState('')
 
-  if (routeRecordId !== prevRouteRecordId) {
-    setPrevRouteRecordId(routeRecordId)
-    setManualInput(routeRecordId ? formatRecordCode(routeRecordId) : '')
-  }
+  const lookupId = allowManualLookup ? parseRecordIdInput(search) : ''
 
   useEffect(() => {
     const controller = new AbortController()
@@ -131,6 +128,17 @@ export function RxLabRecordPicker({
   }, [session?.accessToken, session?.userId, routeRecordId])
 
   const cleanId = parseRecordIdInput(selectedRecordId)
+  const visibleRecords = records
+    .filter((item) => {
+      const id = String(item.medical_record_id ?? item.record_id ?? item.id)
+      const query = search.trim().toLocaleLowerCase('vi')
+      return !query || id === parseRecordIdInput(query)
+        || formatRecordPickerOptionLabel(item, { patientOnly: isPatientOnly(session) }).toLocaleLowerCase('vi').includes(query)
+
+    })
+    .sort((a, b) => sortOrder === 'oldest'
+      ? Number(a.medical_record_id ?? a.record_id ?? a.id) - Number(b.medical_record_id ?? b.record_id ?? b.id)
+      : Number(b.medical_record_id ?? b.record_id ?? b.id) - Number(a.medical_record_id ?? a.record_id ?? a.id))
 
   useEffect(() => {
     if (!cleanId) {
@@ -201,31 +209,42 @@ export function RxLabRecordPicker({
 
   function handleSelectChange(event) {
     const value = event.target.value
+    setSearch('')
     setDetailError('')
     if (!value) onRecordLoaded?.(null)
     onSelectRecordId(value)
-    setManualInput(value ? formatRecordCode(value) : '')
   }
 
   function handleManualSubmit(event) {
     event.preventDefault()
-    const parsed = parseRecordIdInput(manualInput)
-    if (!parsed) {
-      setDetailError('Mã bệnh án không hợp lệ (ví dụ: MR001 hoặc 1).')
-      return
-    }
+    if (!lookupId || loadingDetail) return
     setDetailError('')
-    onSelectRecordId(parsed)
+    onSelectRecordId(lookupId)
   }
 
   return (
     <div className="rxlab-record-stack">
       <div className="rxlab-card rxlab-selector-card">
         <div className="rxlab-selector-grid">
+          <form className="rxlab-search-form" onSubmit={handleManualSubmit}>
+            <label className="rxlab-field">
+              <span className="rxlab-field-label">Tìm bệnh án</span>
+              <input className="rxlab-input-sm" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nhập tên bệnh nhân hoặc mã bệnh án" />
+            </label>
+            {lookupId && <button type="submit" className="button button-primary" disabled={loadingDetail}>Mở {formatRecordCode(lookupId)}</button>}
+          </form>
           <label className="rxlab-field">
-            <span className="rxlab-field-label">Chọn hồ sơ bệnh án</span>
+            <span className="rxlab-field-label">Sắp xếp</span>
+            <select className="rxlab-input-sm" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}>
+              <option value="newest">Mới nhất trước</option>
+              <option value="oldest">Cũ nhất trước</option>
+            </select>
+          </label>
+          {search.trim() && <label className="rxlab-field rxlab-record-field">
+            <span className="rxlab-field-label">Kết quả tìm kiếm ({visibleRecords.length})</span>
             <select
-              className="rxlab-input-sm"
+              className="rxlab-input-sm rxlab-record-list"
+              size={Math.min(6, Math.max(2, visibleRecords.length + 1))}
               value={parseRecordIdInput(selectedRecordId)}
               onChange={handleSelectChange}
               disabled={loadingList || records.length === 0}
@@ -241,36 +260,17 @@ export function RxLabRecordPicker({
                       ? '-- Chọn hồ sơ bệnh án --'
                       : '-- Chọn hồ sơ bệnh án --')}
               </option>
-              {records.map((item) => {
+              {visibleRecords.map((item) => {
                 const id = String(item.medical_record_id ?? item.record_id ?? item.id)
                 return (
                   <option key={id} value={id}>
-                    {formatRecordPickerOptionLabel(item, { patientOnly: isPatientOnly(session) })}
+                    {formatRecordCode(id)} · {isPatientOnly(session) ? formatRecordPickerOptionLabel(item, { patientOnly: true }).split(' • ')[0] : item.patient_name || item.full_name || 'Bệnh nhân'}
                   </option>
                 )
               })}
             </select>
-          </label>
+          </label>}
 
-          {allowManualLookup && (
-            <form className="rxlab-lookup-form" onSubmit={handleManualSubmit}>
-              <label className="rxlab-field">
-                <span className="rxlab-field-label">Mã bệnh án</span>
-                <div className="rxlab-lookup-row">
-                  <input
-                    className="rxlab-input-sm"
-                    type="text"
-                    value={manualInput}
-                    onChange={(e) => setManualInput(e.target.value)}
-                    placeholder="Ví dụ: MR001 hoặc 1"
-                  />
-                  <button type="submit" className="button button-primary rxlab-lookup-btn" disabled={loadingDetail}>
-                    {loadingDetail ? 'Đang kiểm tra...' : 'Kiểm tra lại'}
-                  </button>
-                </div>
-              </label>
-            </form>
-          )}
         </div>
 
         {listError && <div className="rxlab-inline-warn">{listError}</div>}
