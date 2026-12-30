@@ -108,15 +108,18 @@ export function validateLabRequestForm({ recordId, items }) {
 export function formatLabStatusLabel(status) {
   const normalized = String(status ?? '').trim().toLowerCase()
   if (!normalized || normalized === 'requested' || normalized === 'pending' || normalized === 'chờ thực hiện') {
-    return { label: 'Đã chỉ định', tone: 'info' }
+    return { label: 'Đã chỉ định', tone: 'info', cancelled: false }
   }
-  if (normalized === 'in_progress' || normalized === 'processing') {
-    return { label: 'Đang thực hiện', tone: 'warn' }
+  if (normalized === 'in_progress' || normalized === 'processing' || normalized === 'dang_xu_ly' || normalized === 'đang thực hiện') {
+    return { label: 'Đang thực hiện', tone: 'warn', cancelled: false }
   }
-  if (normalized === 'completed' || normalized === 'done' || normalized === 'đã có kết quả') {
-    return { label: 'Đã có kết quả', tone: 'ok' }
+  if (normalized === 'completed' || normalized === 'done' || normalized === 'hoan_thanh' || normalized === 'đã có kết quả') {
+    return { label: 'Đã có kết quả', tone: 'ok', cancelled: false }
   }
-  return { label: status, tone: 'neutral' }
+  if (normalized === 'cancelled' || normalized === 'canceled' || normalized === 'huy' || normalized === 'đã hủy') {
+    return { label: 'Đã hủy', tone: 'neutral', cancelled: true }
+  }
+  return { label: status, tone: 'neutral', cancelled: false }
 }
 
 export function eligibleSessions(detail, recordId) {
@@ -129,4 +132,48 @@ export function eligibleSessions(detail, recordId) {
 export function resolveSessionId(sessions, choice) {
   if (sessions.length === 1) return String(sessions[0].medical_session_id)
   return sessions.some(item => String(item.medical_session_id) === choice) ? choice : ''
+}
+
+export function evaluateRecordWriteEligibility(record, session) {
+  if (!record) return { eligible: false, reason: '' }
+  const roles = session?.roles ?? []
+  if (!roles.includes('doctor')) {
+    return {
+      eligible: false,
+      reason: 'Chỉ bác sĩ phụ trách mới có quyền kê đơn thuốc hoặc tạo yêu cầu xét nghiệm.',
+    }
+  }
+  const status = String(record.status ?? '').toLowerCase()
+  if (status !== 'in_progress') {
+    if (status === 'pending' || status === 'draft') {
+      return {
+        eligible: false,
+        reason: 'Hồ sơ bệnh án chưa được tiếp nhận khám. Vui lòng tiếp nhận bệnh án trước khi kê đơn hoặc chỉ định xét nghiệm.',
+      }
+    }
+    if (status === 'completed' || status === 'cancelled') {
+      return {
+        eligible: false,
+        reason: 'Hồ sơ bệnh án đã kết thúc. Không thể kê đơn thuốc hoặc tạo yêu cầu xét nghiệm mới.',
+      }
+    }
+    return {
+      eligible: false,
+      reason: 'Chỉ có thể kê đơn thuốc hoặc tạo yêu cầu xét nghiệm cho hồ sơ đang khám.',
+    }
+  }
+  const assignedId = record.assigned_doctor_id ?? record.doctor_id
+  if (assignedId == null || String(assignedId).trim() === '') {
+    return {
+      eligible: false,
+      reason: 'Hồ sơ bệnh án chưa có bác sĩ phụ trách phiên khám hiện tại.',
+    }
+  }
+  if (session?.userId != null && String(assignedId) !== String(session.userId)) {
+    return {
+      eligible: false,
+      reason: 'Bạn không phải bác sĩ đang phụ trách hồ sơ bệnh án này.',
+    }
+  }
+  return { eligible: true, reason: '' }
 }

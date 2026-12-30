@@ -46,6 +46,10 @@ export const rxLabApi = {
     })
   },
 
+  getMedicineCatalog(_id, options) {
+    return apiRequest('/v1/medicines', options)
+  },
+
   getLabCatalog(_id, options) {
     return apiRequest('/v1/labs', options)
   },
@@ -91,7 +95,10 @@ export function rxLabErrorMessage(err, fallback = 'Không thể thực hiện th
     const match = msg.match(/medicine not found:\s*(.+)/i)
     return `Không tìm thấy thuốc "${match[1].trim()}" trong danh mục hệ thống.`
   }
-  if (code === '3101' || code === '1004' || err?.status === 403) {
+  if (code === '1004' && /in progress/i.test(msg)) {
+    return 'Chỉ có thể kê đơn thuốc hoặc tạo yêu cầu xét nghiệm cho hồ sơ đang khám.'
+  }
+  if (code === '1009' || code === '3101' || code === '1004' || err?.status === 403) {
     return 'Bạn không có quyền thực hiện thao tác này.'
   }
   if (code === '2001' || code === '2002' || code === '2003') {

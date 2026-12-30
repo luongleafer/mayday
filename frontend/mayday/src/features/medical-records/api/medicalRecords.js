@@ -52,10 +52,11 @@ export const medicalRecordsApi = {
   },
 
   // medrec04
-  listAll({ status, patientId, page = 1, limit = 20 } = {}, options = {}) {
+  listAll({ status, patientId, assignedDoctorId, page = 1, limit = 20 } = {}, options = {}) {
     const query = buildQuery({
       status: status || undefined,
       patient_id: patientId || undefined,
+      assigned_doctor_id: assignedDoctorId || undefined,
       page,
       limit,
     })

@@ -5,9 +5,11 @@ import {
   formatRecordCode,
   getStatusMeta,
   isClinician,
+  isDoctor,
   isPatientOnly,
 } from '../medical-records/model/medicalRecords.js'
 import { formatPatientCode } from '../patients/model/patients.js'
+import { StatusBadge } from '../medical-records/components/StatusBadge.jsx'
 import { parseRecordIdInput } from './model/rxLab.js'
 
 export function RxLabRecordPicker({
@@ -20,6 +22,7 @@ export function RxLabRecordPicker({
   onRecordError,
   onExpired,
   allowManualLookup = true,
+  onlyAssignedInProgress = false,
 }) {
   const [records, setRecords] = useState([])
   const [loadingList, setLoadingList] = useState(true)
@@ -44,11 +47,31 @@ export function RxLabRecordPicker({
       try {
         let items = []
         if (isClinician(session)) {
+          const doctorFilter = isDoctor(session) && session?.userId
+            ? {
+                assignedDoctorId: session.userId,
+                ...(onlyAssignedInProgress ? { status: 'in_progress' } : {}),
+              }
+            : onlyAssignedInProgress
+              ? { status: 'in_progress' }
+              : {}
           const data = await medicalRecordsApi.listAll(
-            { page: 1, limit: 50 },
+            { ...doctorFilter, page: 1, limit: 100 },
             { accessToken: session.accessToken, signal: controller.signal },
           )
           items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []
+          if (onlyAssignedInProgress) {
+            items = items.filter((item) => {
+              const inProgress = String(item?.status ?? '').toLowerCase() === 'in_progress'
+              if (!inProgress) return false
+              if (isDoctor(session) && session?.userId) {
+                return String(item?.assigned_doctor_id ?? '') === String(session.userId)
+              }
+              return true
+            })
+          } else if (isDoctor(session) && session?.userId) {
+            items = items.filter((item) => String(item?.assigned_doctor_id ?? '') === String(session.userId))
+          }
         } else if (isPatientOnly(session) && session?.userId) {
           const data = await medicalRecordsApi.history(
             session.userId,
@@ -59,13 +82,6 @@ export function RxLabRecordPicker({
         }
         if (!active) return
         setRecords(items)
-        if (!routeRecordId && !selectedRecordId && items.length > 0) {
-          const firstId = String(items[0].medical_record_id ?? items[0].record_id ?? items[0].id ?? '')
-          if (firstId) {
-            onSelectRecordId(firstId)
-            setManualInput(formatRecordCode(firstId))
-          }
-        }
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (err?.status === 401) {
@@ -105,7 +121,25 @@ export function RxLabRecordPicker({
           signal: controller.signal,
         })
         if (!active) return
-        onRecordLoaded?.(data)
+        let resolvedDetail = data
+        if (!Array.isArray(data?.sessions) && data?.patient_id) {
+          try {
+            const visits = await medicalRecordsApi.visits(
+              data.patient_id,
+              { page: 1, limit: 100 },
+              { accessToken: session.accessToken, signal: controller.signal },
+            )
+            if (!active) return
+            resolvedDetail = {
+              ...data,
+              sessions: visits.filter((item) => String(item?.medical_record_id) === cleanId),
+            }
+          } catch {
+            // Keep detail without fallback sessions when visits lookup is unavailable.
+          }
+        }
+        if (!active) return
+        onRecordLoaded?.(resolvedDetail)
         onRecordError?.(null)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
@@ -156,14 +190,12 @@ export function RxLabRecordPicker({
     onSelectRecordId(parsed)
   }
 
-  const recordStatus = recordDetail ? getStatusMeta(recordDetail.status) : null
-
   return (
     <div className="rxlab-record-stack">
       <div className="rxlab-card rxlab-selector-card">
         <div className="rxlab-selector-grid">
           <label className="rxlab-field">
-            <span className="rxlab-field-label">Chọn bệnh án</span>
+            <span className="rxlab-field-label">Chọn bệnh nhân</span>
             <select
               className="rxlab-input-sm"
               value={parseRecordIdInput(selectedRecordId)}
@@ -172,10 +204,14 @@ export function RxLabRecordPicker({
             >
               <option value="">
                 {loadingList
-                  ? 'Đang tải danh sách bệnh án...'
+                  ? 'Đang tải danh sách bệnh nhân...'
                   : records.length === 0
-                    ? 'Chưa có bệnh án nào'
-                    : '-- Chọn bệnh án --'}
+                    ? (onlyAssignedInProgress
+                      ? 'Không có bệnh án đang khám do bạn phụ trách'
+                      : 'Chưa có bệnh nhân nào')
+                    : (onlyAssignedInProgress
+                      ? '-- Chọn bệnh nhân đang khám --'
+                      : '-- Chọn bệnh nhân --')}
               </option>
               {records.map((item) => {
                 const id = String(item.medical_record_id ?? item.record_id ?? item.id)
@@ -183,7 +219,7 @@ export function RxLabRecordPicker({
                 const statusMeta = getStatusMeta(item.status)
                 return (
                   <option key={id} value={id}>
-                    {formatRecordCode(id)} • {patientName} ({statusMeta.label})
+                    {patientName} ({statusMeta.label})
                   </option>
                 )
               })}
@@ -221,11 +257,7 @@ export function RxLabRecordPicker({
             <h2 className="rxlab-summary-name">
               {recordDetail.patient_name || recordDetail.full_name || 'Bệnh nhân'}
             </h2>
-            {recordStatus && (
-              <span className={`rxlab-status-pill rxlab-status-${recordStatus.tone}`}>
-                {recordStatus.label}
-              </span>
-            )}
+            {recordDetail.status && <StatusBadge status={recordDetail.status} />}
           </div>
 
           <div className="rxlab-meta-grid">

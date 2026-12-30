@@ -77,6 +77,7 @@ class PrescriptionAndLabApiTests {
 
     private Long recordId;
     private Long doctorId;
+    private Long otherDoctorId;
     private Long patientId;
 
     @BeforeEach
@@ -128,21 +129,20 @@ class PrescriptionAndLabApiTests {
         jdbc.execute("DELETE FROM thuoc");
 
         doctorId = createDoctor("Bac si 3", "0900000003");
-        createDoctor("Bac si 4", "0900000004");
+        otherDoctorId = createDoctor("Bac si 4", "0900000004");
         patientId = createPatient("Benh nhan A", "0900000005");
         createPatient("Benh nhan B", "0900000006");
 
         HoSoBenhAn record = new HoSoBenhAn();
-        record.setMaHoSo(100L);
         record.setBenhNhan(benhNhanRepository.findById(patientId).orElseThrow());
         record.setLoaiBenhAn("CAP");
-        record.setTrangThai("pending");
-        hoSoBenhAnRepository.save(record);
+        record.setTrangThai("in_progress");
+        record = hoSoBenhAnRepository.save(record);
         recordId = record.getMaHoSo();
 
-        // Hồ sơ 100 được phân công cho bác sĩ chính; bác sĩ khác không được phân công.
-        jdbc.update("INSERT INTO phienkham (ma_phien_kham, ma_ho_so, ma_bac_si) VALUES (?, ?, ?)",
-                1L, recordId, doctorId);
+        // Hồ sơ đang khám và được phân công cho bác sĩ chính; bác sĩ khác không được phân công.
+        jdbc.update("INSERT INTO phienkham (ma_ho_so, ma_bac_si, lan_kham_thu) VALUES (?, ?, ?)",
+                recordId, doctorId, 1);
 
         thuocRepository.save(Thuoc.builder()
                 .maThuoc("TH001")
@@ -446,9 +446,12 @@ class PrescriptionAndLabApiTests {
                 .andExpect(jsonPath("$.code").value("1000"))
                 .andExpect(jsonPath("$.message").value("OK"))
                 .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].requested_by").value(String.valueOf(doctorId)))
+                .andExpect(jsonPath("$.data[0].requested_by_name").value("Bac si 3"))
                 .andExpect(jsonPath("$.data[0].items[0].test_name").value("Tổng bạch cầu WBC"))
                 .andExpect(jsonPath("$.data[0].items[0].result_value").value("7.2 G/L"))
-                .andExpect(jsonPath("$.data[0].items[0].concluded_by").value(String.valueOf(doctorId)));
+                .andExpect(jsonPath("$.data[0].items[0].concluded_by").value(String.valueOf(doctorId)))
+                .andExpect(jsonPath("$.data[0].items[0].concluded_by_name").value("Bac si 3"));
     }
 
     @Test
@@ -478,6 +481,138 @@ class PrescriptionAndLabApiTests {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("9992"))
                 .andExpect(jsonPath("$.message").value("Medical record not found"));
+    }
+
+    @Test
+    void rx01_nonInProgressRecord_shouldReturn1004() throws Exception {
+        String body = """
+                {
+                    "medical_record_id": "%d",
+                    "items": [{"medicine_name": "Cetirizine 10mg"}]
+                }
+                """.formatted(recordId);
+
+        for (String statusValue : new String[]{"pending", "completed"}) {
+            jdbc.update("UPDATE hosobenhan SET trang_thai = ? WHERE ma_ho_so = ?", statusValue, recordId);
+            mockMvc.perform(post(PRESCRIPTIONS)
+                            .with(actor(doctorId, "doctor"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1004"))
+                    .andExpect(jsonPath("$.message").value("Medical record must be in progress"));
+        }
+    }
+
+    @Test
+    void rx01_recordWithoutSession_shouldReturn1009() throws Exception {
+        jdbc.update("DELETE FROM phienkham WHERE ma_ho_so = ?", recordId);
+        String body = """
+                {
+                    "medical_record_id": "%d",
+                    "items": [{"medicine_name": "Cetirizine 10mg"}]
+                }
+                """.formatted(recordId);
+
+        mockMvc.perform(post(PRESCRIPTIONS)
+                        .with(actor(doctorId, "doctor"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1009"))
+                .andExpect(jsonPath("$.message").value("Doctor not assigned"));
+    }
+
+    @Test
+    void rx01_previousSessionDoctorAfterReassign_shouldReturn1009() throws Exception {
+        jdbc.update("INSERT INTO phienkham (ma_ho_so, ma_bac_si, lan_kham_thu) VALUES (?, ?, ?)",
+                recordId, otherDoctorId, 2);
+        String body = """
+                {
+                    "medical_record_id": "%d",
+                    "items": [{"medicine_name": "Cetirizine 10mg"}]
+                }
+                """.formatted(recordId);
+
+        mockMvc.perform(post(PRESCRIPTIONS)
+                        .with(actor(doctorId, "doctor"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1009"))
+                .andExpect(jsonPath("$.message").value("Doctor not assigned"));
+    }
+
+    @Test
+    void lab01_nonInProgressRecord_shouldReturn1004() throws Exception {
+        String body = """
+                {
+                    "medical_record_id": "%d",
+                    "items": [{"test_code": "CBC"}]
+                }
+                """.formatted(recordId);
+
+        for (String statusValue : new String[]{"pending", "completed"}) {
+            jdbc.update("UPDATE hosobenhan SET trang_thai = ? WHERE ma_ho_so = ?", statusValue, recordId);
+            mockMvc.perform(post(LAB_REQUESTS)
+                            .with(actor(doctorId, "doctor"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1004"))
+                    .andExpect(jsonPath("$.message").value("Medical record must be in progress"));
+        }
+    }
+
+    @Test
+    void lab01_recordWithoutSession_shouldReturn1009() throws Exception {
+        jdbc.update("DELETE FROM phienkham WHERE ma_ho_so = ?", recordId);
+        String body = """
+                {
+                    "medical_record_id": "%d",
+                    "items": [{"test_code": "CBC"}]
+                }
+                """.formatted(recordId);
+
+        mockMvc.perform(post(LAB_REQUESTS)
+                        .with(actor(doctorId, "doctor"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1009"))
+                .andExpect(jsonPath("$.message").value("Doctor not assigned"));
+    }
+
+    @Test
+    void lab01_previousSessionDoctorAfterReassign_shouldReturn1009() throws Exception {
+        jdbc.update("INSERT INTO phienkham (ma_ho_so, ma_bac_si, lan_kham_thu) VALUES (?, ?, ?)",
+                recordId, otherDoctorId, 2);
+        String body = """
+                {
+                    "medical_record_id": "%d",
+                    "items": [{"test_code": "CBC"}]
+                }
+                """.formatted(recordId);
+
+        mockMvc.perform(post(LAB_REQUESTS)
+                        .with(actor(doctorId, "doctor"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1009"))
+                .andExpect(jsonPath("$.message").value("Doctor not assigned"));
+    }
+
+    @Test
+    void lab02_completedRecord_assignedDoctorCanReadResults() throws Exception {
+        seedLabResult();
+        jdbc.update("UPDATE hosobenhan SET trang_thai = 'completed' WHERE ma_ho_so = ?", recordId);
+
+        mockMvc.perform(get(LAB_RESULTS + "/" + recordId)
+                        .with(actor(doctorId, "doctor")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("1000"))
+                .andExpect(jsonPath("$.data", hasSize(1)));
     }
 
     private void seedLabResult() {

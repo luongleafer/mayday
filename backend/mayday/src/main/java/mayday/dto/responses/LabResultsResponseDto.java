@@ -28,6 +28,9 @@ public class LabResultsResponseDto {
         @JsonProperty("requested_by")
         private String requestedBy;
 
+        @JsonProperty("requested_by_name")
+        private String requestedByName;
+
         private String status;
         private String note;
         private List<LabResultItemDetailData> items;
@@ -56,6 +59,9 @@ public class LabResultsResponseDto {
 
         @JsonProperty("concluded_by")
         private String concludedBy;
+
+        @JsonProperty("concluded_by_name")
+        private String concludedByName;
 
         @JsonProperty("result_note")
         private String resultNote;

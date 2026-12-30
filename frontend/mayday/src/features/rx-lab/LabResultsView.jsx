@@ -3,10 +3,9 @@ import { navigate } from '../../app/navigation.js'
 import {
   formatDateTime,
   formatRecordCode,
-  isClinician,
 } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
-import { formatLabStatusLabel, parseRecordIdInput } from './model/rxLab.js'
+import { evaluateRecordWriteEligibility, formatLabStatusLabel, parseRecordIdInput } from './model/rxLab.js'
 import { RxLabRecordPicker } from './RxLabRecordPicker.jsx'
 
 export function LabResultsView({ session, routeRecordId, onExpired }) {
@@ -122,10 +121,6 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
 
       {!loading && !error && cleanId && loadedRecordId === cleanId && (
         <div className="rxlab-results-stack">
-          <div className="rxlab-banner rxlab-banner-success" role="status">
-            <span>Đã truy xuất danh sách kết quả xét nghiệm.</span>
-          </div>
-
           <div className="rxlab-card rxlab-result-card">
             <div className="rxlab-card-head">
               <div>
@@ -158,7 +153,9 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
                           </strong>
                           <span className="rxlab-group-meta">
                             Ngày chỉ định: {formatDateTime(req.created_at)}
-                            {req.requested_by ? ` • Bác sĩ #${req.requested_by}` : ''}
+                            {(req.requested_by_name || req.requested_by)
+                              ? ` • ${req.requested_by_name || `Bác sĩ #${req.requested_by}`}`
+                              : ''}
                             {req.note ? ` • ${req.note}` : ''}
                           </span>
                         </div>
@@ -182,23 +179,28 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
                         ) : (
                           reqItems.map((item) => {
                             const hasResult = Boolean(item.result_value || item.result_id)
+                            const itemCancelled = statusMeta.cancelled && !hasResult
                             return (
                               <div key={item.id} className="rxlab-result-row rxlab-col-grid-results">
                                 <span className="rxlab-res-name">{item.test_name}</span>
                                 <span className={item.result_value ? 'rxlab-res-value' : 'rxlab-pending-text'}>
-                                  {item.result_value || 'Chưa có kết quả'}
+                                  {item.result_value || (itemCancelled ? '—' : 'Chưa có kết quả')}
                                 </span>
                                 <span>
                                   <span
                                     className={`rxlab-status-pill ${
-                                      hasResult ? 'rxlab-status-ok' : 'rxlab-status-info'
+                                      hasResult
+                                        ? 'rxlab-status-ok'
+                                        : itemCancelled
+                                          ? 'rxlab-status-neutral'
+                                          : 'rxlab-status-info'
                                     }`}
                                   >
-                                    {hasResult ? 'Đã trả kết quả' : 'Đang chờ'}
+                                    {hasResult ? 'Đã trả kết quả' : itemCancelled ? 'Đã hủy' : 'Đang chờ'}
                                   </span>
                                 </span>
                                 <span className="rxlab-res-note">
-                                  {item.result_note || (item.concluded_by ? `BS #${item.concluded_by}` : '—')}
+                                  {item.result_note || item.concluded_by_name || (item.concluded_by ? `BS #${item.concluded_by}` : '—')}
                                 </span>
                               </div>
                             )
@@ -224,13 +226,13 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
             >
               Về bệnh án
             </button>
-            {isClinician(session) && (
+            {evaluateRecordWriteEligibility(recordDetail, session).eligible && (
               <button
                 type="button"
                 className="rxlab-btn-primary"
                 onClick={() => navigate(`/lab-requests/${loadedRecordId}`)}
               >
-                + Chỉ định xét nghiệm
+                Chỉ định xét nghiệm
               </button>
             )}
           </div>

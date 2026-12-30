@@ -30,10 +30,11 @@ public class MedicalRecordExtractionController {
     public ApiResponse<MedicalRecordListResponse> findAll(
             @RequestParam(required = false) String status,
             @RequestParam(name = "patient_id", required = false) Long patientId,
+            @RequestParam(name = "assigned_doctor_id", required = false) Long assignedDoctorId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit,
             Authentication user) {
-        return ApiResponse.ok(service.findAll(new MedicalRecordQuery(status, patientId, page, limit), user));
+        return ApiResponse.ok(service.findAll(new MedicalRecordQuery(status, patientId, assignedDoctorId, page, limit), user));
     }
 
     @GetMapping("/{id}")

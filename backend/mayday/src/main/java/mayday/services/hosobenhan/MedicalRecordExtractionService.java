@@ -45,20 +45,22 @@ public class MedicalRecordExtractionService {
         if (!isStaff(user)) {
             throw MedicalRecordException.forbidden();
         }
-        List<MedicalRecordListItem> items = repository.findRecordList(query.status(), query.patientId(), query.limit(), query.offset()).stream()
-                .map(row -> new MedicalRecordListItem(row.getMedicalRecordId(), row.getPatientId(), row.getStatus(),
-                        row.getAssignedDoctorId(), row.getAssignedDoctorName(), templateId(row), createdAt(row)))
+        List<MedicalRecordListItem> items = repository.findRecordList(
+                query.status(), query.patientId(), query.assignedDoctorId(), query.limit(), query.offset()).stream()
+                .map(row -> new MedicalRecordListItem(row.getMedicalRecordId(), row.getPatientId(), row.getPatientName(),
+                        row.getStatus(), row.getAssignedDoctorId(), row.getAssignedDoctorName(), templateId(row), createdAt(row)))
                 .toList();
-        long totalRecords = repository.countRecordList(query.status(), query.patientId());
+        long totalRecords = repository.countRecordList(query.status(), query.patientId(), query.assignedDoctorId());
         return new MedicalRecordListResponse(items, totalRecords);
     }
 
     public MedicalRecordDetail findById(long id, Authentication user) {
         RecordDetailRow row = requireRecordDetail(id, user);
+        var sessions = phienKhamRepository.findRecordVisits(id);
         // The schema has no record-level completion or last-update timestamps.
-        return new MedicalRecordDetail(row.getMedicalRecordId(), row.getPatientId(), row.getStatus(),
-                row.getAssignedDoctorId(), row.getAssignedDoctorName(), row.getCreatedBy(), templateId(row),
-                row.getInstructions(), null, createdAt(row), null);
+        return new MedicalRecordDetail(row.getMedicalRecordId(), row.getPatientId(), row.getPatientName(),
+                row.getStatus(), row.getAssignedDoctorId(), row.getAssignedDoctorName(), row.getCreatedBy(),
+                templateId(row), row.getInstructions(), null, createdAt(row), null, sessions);
     }
 
     private RecordDetailRow requireRecordDetail(long id, Authentication user) {

@@ -342,7 +342,10 @@ export function MedicalHistoryView({
               const name = record.patient_name || summary?.patient_name || displayName
               const createdAt = formatDateTime(record.created_at || summary?.created_at)
               const doctor = record.assigned_doctor_name
-                || (record.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : 'Chưa có bác sĩ phụ trách')
+                || summary?.assigned_doctor_name
+                || ((record.assigned_doctor_id ?? summary?.assigned_doctor_id)
+                  ? `Bác sĩ #${record.assigned_doctor_id ?? summary?.assigned_doctor_id}`
+                  : 'Chưa có bác sĩ phụ trách')
               const detailLink = patientSelf
                 ? `/my-medical-record/${record.medical_record_id}`
                 : `/medical-records/${record.medical_record_id}`

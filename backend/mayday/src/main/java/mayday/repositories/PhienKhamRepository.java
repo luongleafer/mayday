@@ -20,6 +20,8 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
 
     Optional<PhienKham> findFirstByMaHoSoOrderByLanKhamThuDesc(Long maHoSo);
 
+    Optional<PhienKham> findFirstByMaHoSoOrderByLanKhamThuDescMaPhienKhamDesc(Long maHoSo);
+
     boolean existsByMaHoSoAndLanKhamThuGreaterThan(Long maHoSo, Integer lanKhamThu);
 
     String VISIT_PROJECTION = """
@@ -38,6 +40,12 @@ public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
             order by p.ngayKham desc, p.maPhienKham desc
             """)
     List<PatientVisitResponse> findPatientVisits(@Param("patientId") long patientId, Pageable pageable);
+
+    @Query(VISIT_PROJECTION + """
+            where h.maHoSo = :recordId
+            order by p.lanKhamThu desc, p.maPhienKham desc
+            """)
+    List<PatientVisitResponse> findRecordVisits(@Param("recordId") long recordId);
 
     @Query(VISIT_PROJECTION + "where p.maPhienKham = :sessionId")
     Optional<PatientVisitResponse> findVisitDetail(@Param("sessionId") long sessionId);
