@@ -11,8 +11,10 @@ import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.mappers.TopologyMapper;
 import mayday.repositories.ChiNhanhRepository;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChiNhanhService {
     private final ChiNhanhRepository repository;
     private final TopologyMapper mapper;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public ChiNhanhService(ChiNhanhRepository repository, TopologyMapper mapper) {
         this.repository = repository;
@@ -80,16 +85,24 @@ public class ChiNhanhService {
             throw ConflictException.duplicate("Branch phone already exists");
         }
         branch.updateDetails(name, address, phone);
-        return mapper.toResponse(save(branch));
+        BranchResponse response = mapper.toResponse(save(branch));
+        if (businessNotificationService != null) {
+            businessNotificationService.onBranchChanged(id, name, false);
+        }
+        return response;
     }
 
     @Transactional
     public void deleteBranch(Long id) {
         ChiNhanh branch = getBranch(id);
+        String branchName = branch.getTenChiNhanh();
         try {
             repository.delete(branch);
             // Day lenh DELETE xuong DB ngay de bat loi khoa ngoai trong request nay.
             repository.flush();
+            if (businessNotificationService != null) {
+                businessNotificationService.onBranchChanged(id, branchName, true);
+            }
         } catch (DataIntegrityViolationException exception) {
             throw ConflictException.inUse("Branch cannot be deleted because it is in use");
         }

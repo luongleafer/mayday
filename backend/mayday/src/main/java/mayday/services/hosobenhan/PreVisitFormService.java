@@ -75,6 +75,16 @@ public class PreVisitFormService {
         return persistAnswers(formId, values);
     }
 
+    Long submit(long recordId, long patientId) {
+        Form form = findForm(recordId)
+                .orElseThrow(() -> new NotFoundException("Pre-visit form for medical record", recordId));
+        if ("DA_NOP".equals(form.status())) {
+            throw closedForm();
+        }
+        jdbcTemplate.queryForList("select public.fn_nop_phieu(?)", form.id());
+        return form.id();
+    }
+
     Map<String, Object> answerValues(Long templateId, MedicalRecordAnswersRequest request, String respondent) {
         if (request.templateId() != null && !request.templateId().equals(templateId)) {
             throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.INVALID_PARAMETER_VALUE,

@@ -11,8 +11,10 @@ import mayday.entities.nguoi.*;
 import mayday.exceptions.*;
 import mayday.exceptions.api.*;
 import mayday.repositories.*;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,6 +37,9 @@ public class AccountService {
     private final PhongKhamRepository phongKhamRepository;
     private final NhanVienRepository nhanVienRepository;
     private final BenhNhanRepository benhNhanRepository;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public AccountService(
             PasswordEncoder passwordEncoder,
@@ -108,6 +113,9 @@ public class AccountService {
             throw new PasswordMismatchException("");
         account.setMatKhauMaHoa(passwordEncoder.encode(newPassword));
         taiKhoanRepository.save(account);
+        if (businessNotificationService != null) {
+            businessNotificationService.onPasswordChanged(account.getMaTaiKhoan());
+        }
     }
 
     @Transactional
@@ -181,6 +189,7 @@ public class AccountService {
         if (!department.getChiNhanh().equals(branch)) throw new InvalidRequestException("Invalid department in branch");
         staff.setChiNhanh(branch);
         staff.setKhoaPhong(department);
+        PhongKham assignedRoom = null;
         if (request.getRoomId() != null) {
             PhongKham room = phongKhamRepository.findById(request.getRoomId()).orElseThrow(
                     () -> new NotFoundException(
@@ -190,8 +199,18 @@ public class AccountService {
             if (!room.getKhoaPhong().equals(department))
                 throw new InvalidRequestException("Invalid room in department");
             staff.setPhongKham(room);
+            assignedRoom = room;
         }
         nhanVienRepository.save(staff);
+        if (businessNotificationService != null) {
+            businessNotificationService.onStaffAssigned(
+                    staff.getMaNhanVien(),
+                    branch.getTenChiNhanh(),
+                    department.getTenKhoaPhong(),
+                    assignedRoom != null ? assignedRoom.getTenPhongKham()
+                            : (staff.getPhongKham() != null ? staff.getPhongKham().getTenPhongKham() : null)
+            );
+        }
         return new UserAssignmentResponse(staffUserId, request);
     }
 

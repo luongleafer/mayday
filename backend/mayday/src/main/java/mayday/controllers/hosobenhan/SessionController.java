@@ -49,4 +49,17 @@ public class SessionController {
         return ApiResponse.ok(medicalRecordManagementService.updateSessionAnswers(id,
                 MedicalRecordAnswersRequest.from(body), Long.parseLong(authentication.getName())));
     }
+
+    @PutMapping("/api/v1/sessions/{id}/follow-up")
+    public ApiResponse<java.util.Map<String, String>> updateFollowUpDate(
+            @PathVariable Long id,
+            @RequestBody JsonNode body,
+            Authentication authentication) {
+        String rawDate = body != null && body.hasNonNull("follow_up_date")
+                ? body.get("follow_up_date").asString()
+                : (body != null && body.hasNonNull("ngay_hen_tai_kham") ? body.get("ngay_hen_tai_kham").asString() : null);
+        java.time.LocalDate followUpDate = rawDate == null ? null : java.time.LocalDate.parse(rawDate.strip());
+        java.time.LocalDate saved = sessionService.updateFollowUpDate(id, followUpDate, Long.parseLong(authentication.getName()));
+        return ApiResponse.ok(java.util.Map.of("follow_up_date", saved.toString()));
+    }
 }

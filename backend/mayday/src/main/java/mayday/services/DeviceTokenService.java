@@ -9,6 +9,8 @@ import mayday.entities.thongbao.ThietBiNhanThongBao;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.ThietBiNhanThongBaoRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,6 +27,9 @@ public class DeviceTokenService {
     private final TaiKhoanRepository taiKhoanRepository;
     private final ThietBiNhanThongBaoRepository thietBiNhanThongBaoRepository;
     private final JdbcTemplate jdbcTemplate;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     @Value("${mayday.notifications.app-code:DRMAYDAY_WEB}")
     private String appCode;
@@ -44,11 +49,28 @@ public class DeviceTokenService {
                 ? null
                 : request.getDeviceType().trim().toUpperCase(Locale.ROOT);
 
+        String trimmedToken = request.getFcmToken().trim();
+        Long previousAccountId = null;
+        boolean tokenAlreadyActiveForSameAccount = false;
+        if (businessNotificationService != null) {
+            var existingRows = jdbcTemplate.queryForList("""
+                    SELECT ma_tai_khoan, ma_ung_dung
+                    FROM public.thietbinhanthongbao
+                    WHERE nha_cung_cap = 'FCM' AND token = ? AND thoi_diem_vo_hieu IS NULL
+                    LIMIT 1
+                    """, trimmedToken);
+            if (!existingRows.isEmpty()) {
+                previousAccountId = ((Number) existingRows.getFirst().get("ma_tai_khoan")).longValue();
+                String prevApp = String.valueOf(existingRows.getFirst().get("ma_ung_dung"));
+                tokenAlreadyActiveForSameAccount = maTaiKhoan.equals(previousAccountId) && appCode.equals(prevApp);
+            }
+        }
+
         Long maThietBi = jdbcTemplate.queryForObject("""
                 SELECT public.fn_dang_ky_thiet_bi(
                     ?::bigint, ?::text, 'FCM'::text, ?::text, ?::text, NULL::bigint, NULL::jsonb
                 )
-                """, Long.class, maTaiKhoan, appCode, request.getFcmToken().trim(), nenTang);
+                """, Long.class, maTaiKhoan, appCode, trimmedToken, nenTang);
 
         ThietBiNhanThongBao thietBi = thietBiNhanThongBaoRepository.findById(maThietBi)
                 .orElseThrow(() -> new ApiException(
@@ -56,6 +78,11 @@ public class DeviceTokenService {
                         ApiResponseEnum.EXCEPTION,
                         "Không đọc lại được thiết bị vừa đăng ký."
                 ));
+
+        if (businessNotificationService != null && !tokenAlreadyActiveForSameAccount) {
+            boolean transferred = previousAccountId != null && !maTaiKhoan.equals(previousAccountId);
+            businessNotificationService.onDeviceTokenRegistered(maTaiKhoan, thietBi.getMaThietBi(), transferred);
+        }
 
         DeviceTokenRegistrationResponse data = new DeviceTokenRegistrationResponse(
                 thietBi.getMaThietBi(),
@@ -96,6 +123,10 @@ public class DeviceTokenService {
                     'FCM'::text, ?::text, ?::text, ?::bigint
                 )
                 """, Integer.class, fcmToken.trim(), lyDo, maTaiKhoan);
+
+        if (businessNotificationService != null && removed != null && removed > 0) {
+            businessNotificationService.onDeviceTokenRemoved(maTaiKhoan, lyDo);
+        }
 
         return ApiResponse.ok(Map.of("removed_count", removed == null ? 0 : removed));
     }

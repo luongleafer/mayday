@@ -63,6 +63,23 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.sendTestNotification(maNguoi, title, message));
     }
 
+    @PostMapping("/broadcast")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> broadcastNotification(
+            @RequestBody Map<String, Object> body) {
+        String title = body != null && body.get("title") != null ? String.valueOf(body.get("title")) : null;
+        String message = body != null && body.get("body") != null ? String.valueOf(body.get("body")) : null;
+        List<String> roles = body != null && body.get("roles") instanceof List<?> list
+                ? list.stream().map(String::valueOf).toList()
+                : List.of();
+        String targetAppCode = body != null && body.get("app_code") != null
+                ? String.valueOf(body.get("app_code"))
+                : null;
+        boolean sendPush = body == null || body.get("send_push") == null || Boolean.TRUE.equals(body.get("send_push"));
+        return ResponseEntity.ok(notificationService.broadcastSystemNotification(
+                title, message, roles, targetAppCode, sendPush));
+    }
+
     @GetMapping({"", "/"})
     public ResponseEntity<NotificationListResponse> getNotifications(
             @RequestParam(name = "page", defaultValue = "1") int page,

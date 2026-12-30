@@ -9,12 +9,16 @@ import mayday.entities.thongbao.ThongBao;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.ThongBaoRepository;
+import mayday.services.notifications.NotificationDispatchService;
+import mayday.services.notifications.NotificationType;
 import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -34,6 +38,9 @@ public class NotificationService {
     private final JdbcTemplate jdbcTemplate;
     private final EntityManager entityManager;
     private final FcmPushService fcmPushService;
+
+    @Autowired(required = false)
+    private NotificationDispatchService notificationDispatchService;
 
     @Value("${mayday.notifications.app-code:DRMAYDAY_WEB}")
     private String appCode;
@@ -218,6 +225,43 @@ public class NotificationService {
         }
 
         return ApiResponse.ok(toResponse(saved));
+    }
+
+    // 4.9.4: Thông báo bảo trì, nâng cấp hoặc thông báo chung từ hệ thống
+    @Transactional
+    @PreAuthorize("hasRole('admin')")
+    public ApiResponse<Map<String, Object>> broadcastSystemNotification(
+            String customTitle,
+            String customBody,
+            List<String> roles,
+            String targetAppCode,
+            boolean sendPush) {
+        if (customTitle == null || customTitle.isBlank()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER,
+                    "Tiêu đề thông báo không được để trống."
+            );
+        }
+        String title = customTitle.trim();
+        if (title.length() > 200) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Tiêu đề thông báo tối đa 200 ký tự."
+            );
+        }
+        String body = (customBody == null) ? "" : customBody.trim();
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("event_key", "SYSTEM_BROADCAST");
+        data.put("url", "/notifications");
+
+        int deliveredCount = notificationDispatchService == null
+                ? 0
+                : notificationDispatchService.notifyAllActiveUsers(
+                        roles, targetAppCode, NotificationType.HE_THONG, title, body, data, sendPush);
+
+        return ApiResponse.ok(Map.of("delivered_count", deliveredCount));
     }
 
     private NotificationItemResponse toResponse(ThongBao notification) {

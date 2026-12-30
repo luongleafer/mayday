@@ -31,6 +31,8 @@ import mayday.repositories.MauBieuRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhanMauRepository;
 import mayday.services.hosobenhan.PreVisitFormService;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -63,6 +65,9 @@ public class MauBieuService {
     private final CauHoiRepository cauHoiRepository;
     private final LuaChonRepository luaChonRepository;
     private final JdbcTemplate jdbcTemplate;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     private final String DEFAULT_TEMPLATE_NAME = "BENH_AN";
 
@@ -382,6 +387,7 @@ public class MauBieuService {
         if (shareScopeChanged) {
             template.setPhamViChiaSe(requestedShareScope);
         }
+        TrangThaiMauType previousStatus = template.getTrangThai();
         if (request.isActive() != null) {
             if (request.isActive().equals("0")) {
                 if (template.getTrangThai() == TrangThaiMauType.NHAP) {
@@ -404,6 +410,13 @@ public class MauBieuService {
             }
         }
         mauBieuRepository.save(template);
+        if (businessNotificationService != null
+                && previousStatus == TrangThaiMauType.DANG_DUNG
+                && template.getTrangThai() == TrangThaiMauType.NGUNG_DUNG) {
+            boolean isPublic = template.getPhamViChiaSe() != PhamViChiaSeType.RIENG_TU;
+            businessNotificationService.onTemplateDeactivated(
+                    template.getMaMau(), template.getTenMau(), isPublic, template.getMaNguoiTao());
+        }
         return new EditTemplateResponse(template);
     }
 
@@ -503,6 +516,12 @@ public class MauBieuService {
         }
 
         jdbcTemplate.query("SELECT public.fn_phat_hanh_mau(?)", rs -> null, templateId);
+        if (businessNotificationService != null) {
+            boolean isPublic = template.getPhamViChiaSe() != PhamViChiaSeType.RIENG_TU;
+            businessNotificationService.onTemplatePublished(
+                    templateId, template.getTenMau(), template.getLoaiMau(),
+                    template.getPhienBan(), isPublic, template.getMaNguoiTao());
+        }
     }
 
     @PreAuthorize("hasAnyRole('admin', 'doctor')")

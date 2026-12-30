@@ -6,6 +6,7 @@ import {
   detectBrowserDeviceType,
   getFcmStorageKey,
   getNotificationReferenceLabel,
+  getNotificationTargetUrl,
   getNotificationTypeMeta,
   isNotificationRead,
   normalizeNotificationItem,
@@ -144,4 +145,45 @@ test('notifications normalization, error mapping, read-state helpers, route matc
   for (const role of ['admin', 'doctor', 'receptionist', 'patient', 'unknown']) {
     assert.equal(canAccess({ roles: [role] }, 'notifications:view'), role !== 'unknown')
   }
+
+  // Mở rộng cho toàn bộ các loại thông báo nghiệp vụ mới (4.1 - 4.9)
+  assert.equal(getNotificationTypeMeta('HO_SO_BENH_AN').icon, 'calendar')
+  assert.equal(getNotificationTypeMeta('PHIEN_KHAM').icon, 'calendar')
+  assert.equal(getNotificationTypeMeta('TON_THUONG_DA').icon, 'lab')
+  assert.equal(getNotificationTypeMeta('CANH_BAO_KHAN_CAP').icon, 'bell')
+  assert.equal(getNotificationTypeMeta('XET_NGHIEM').icon, 'lab')
+  assert.equal(getNotificationTypeMeta('BAO_MAT').icon, 'bell')
+  assert.equal(getNotificationTypeMeta('MAU_PHIEU_KHAM').icon, 'calendar')
+  assert.equal(getNotificationTypeMeta('CO_SO_VAT_CHAT').icon, 'bell')
+  assert.equal(getNotificationReferenceLabel({ du_lieu: { ma_chu_ky: 4 } }), 'Mã chu kỳ UAS7 liên quan: #4')
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_don_thuoc: 88, ten_thuoc: 'Desloratadin 5mg, Loratadin 10mg' } }),
+    'Đơn thuốc: Desloratadin 5mg, Loratadin 10mg',
+  )
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_phieu_xet_nghiem: 9, ten_xet_nghiem: 'IgE toàn phần' } }),
+    'Phiếu xét nghiệm: IgE toàn phần',
+  )
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_ho_so: 12, loai_benh_an_ten: 'Mề đay mạn tính', ten_benh_nhan: 'Nguyễn Văn An' } }),
+    'Hồ sơ Mề đay mạn tính — Nguyễn Văn An',
+  )
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_phien_kham: 5, ngay_kham: '30/12/2026', ten_phong_kham: 'Phòng khám Da liễu 01' } }),
+    'Phiên khám ngày 30/12/2026 tại Phòng khám Da liễu 01',
+  )
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_chu_ky: 4, chu_ky_thoi_gian: '24/12/2026 – 30/12/2026' } }),
+    'Chu kỳ UAS7: 24/12/2026 – 30/12/2026',
+  )
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_mau: 2, ten_mau: 'Phiếu khám mề đay mạn tính v2' } }),
+    'Mẫu phiếu: Phiếu khám mề đay mạn tính v2',
+  )
+  assert.equal(
+    getNotificationReferenceLabel({ du_lieu: { ma_chi_nhanh: 1, ten_chi_nhanh: 'Cơ sở Quận 1' } }),
+    'Chi nhánh: Cơ sở Quận 1',
+  )
+  assert.equal(getNotificationTargetUrl({ du_lieu: { url: '/my-medical-record/7' } }), '/my-medical-record/7')
+  assert.equal(getNotificationTargetUrl({ du_lieu: { url: '/notifications' } }), '')
 })

@@ -16,6 +16,8 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -39,6 +41,9 @@ public class LesionEpisodeService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
     private final EntityManager entityManager;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     @Transactional
     @PreAuthorize("hasRole('patient')")
@@ -89,6 +94,16 @@ public class LesionEpisodeService {
 
         DotTonThuongDa saved = dotTonThuongDaRepository.saveAndFlush(episode);
         entityManager.refresh(saved);
+
+        if (businessNotificationService != null) {
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    saved.getMaDotTonThuongDa(),
+                    "LESION_EPISODE_CREATED",
+                    "Bệnh nhân tạo đợt tổn thương da mới",
+                    "Bệnh nhân vừa ghi nhận đợt tổn thương mới: " + saved.getTenDotTonThuongDa() + "."
+            );
+        }
 
         CreateLesionEpisodeResponseDto responseData = CreateLesionEpisodeResponseDto.builder()
                 .episodeId(String.valueOf(saved.getMaDotTonThuongDa()))
@@ -262,6 +277,16 @@ public class LesionEpisodeService {
 
         DotTonThuongDa saved = dotTonThuongDaRepository.saveAndFlush(episode);
         entityManager.refresh(saved);
+
+        if (businessNotificationService != null) {
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecord.getMaHoSo(),
+                    saved.getMaDotTonThuongDa(),
+                    "LESION_EPISODE_UPDATED",
+                    "Bệnh nhân cập nhật đợt tổn thương da",
+                    "Đợt tổn thương \"" + saved.getTenDotTonThuongDa() + "\" vừa được bệnh nhân chỉnh sửa."
+            );
+        }
         return ApiResponseEnum.OK.withData(toLesionEpisodeItem(saved));
     }
 
@@ -283,8 +308,19 @@ public class LesionEpisodeService {
                     ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion episode");
         }
 
+        Long recordId = episode.getBenhAnMayDayMan() != null ? episode.getBenhAnMayDayMan().getMaHoSo() : null;
+        String episodeName = episode.getTenDotTonThuongDa();
         dotTonThuongDaRepository.delete(episode);
         dotTonThuongDaRepository.flush();
+        if (businessNotificationService != null && recordId != null) {
+            businessNotificationService.onLesionUpdateForRecord(
+                    recordId,
+                    parsedEpisodeId,
+                    "LESION_EPISODE_DELETED",
+                    "Bệnh nhân xóa đợt tổn thương da",
+                    "Đợt tổn thương \"" + episodeName + "\" đã bị bệnh nhân xóa."
+            );
+        }
         return ApiResponseEnum.OK.withData(Map.of());
     }
 

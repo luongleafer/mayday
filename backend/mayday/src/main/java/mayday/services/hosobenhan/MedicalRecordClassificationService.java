@@ -17,6 +17,8 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.CauHoiRepository;
 import mayday.repositories.MauBieuRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -42,6 +44,9 @@ public class MedicalRecordClassificationService {
     private final CauHoiRepository cauHoiRepository;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     private static final String CLASSIFICATION_RULE_VERSION = "legacy-v1";
     private static final Set<String> STAFF_ROLES = Set.of("ROLE_ADMIN", "ROLE_DOCTOR", "ROLE_RECEPTIONIST");
@@ -256,7 +261,9 @@ public class MedicalRecordClassificationService {
         }
 
         Long recordId = form.recordId();
+        boolean newlyCreated = false;
         if (recordId == null) {
+            newlyCreated = true;
             recordId = jdbcTemplate.queryForObject("""
                                                            insert into public.hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai)
                                                            values (?, ?, 'pending')
@@ -269,6 +276,11 @@ public class MedicalRecordClassificationService {
                         throw new IllegalStateException("Unsupported classification result: " + form.suggestedType());
             }
             jdbcTemplate.update("update public.phieutraloi set ma_ho_so = ? where ma_phieu = ?", recordId, formId);
+        }
+
+        if (newlyCreated && businessNotificationService != null) {
+            businessNotificationService.onMedicalRecordCreatedPending(recordId, patientId, form.suggestedType());
+            businessNotificationService.checkAndNotifyInsuranceForReception(patientId, recordId);
         }
 
         var record = jdbcTemplate.queryForObject("""

@@ -20,6 +20,8 @@ import mayday.mappers.AnswerListMapper;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.access.AccessDeniedException;
@@ -44,6 +46,9 @@ public class MedicalRecordManagementService {
     private final PreVisitFormService preVisitFormService;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public MedicalRecordManagementService(HoSoBenhAnRepository medicalRecordRepository,
                                           PhienKhamRepository clinicSessionRepository,
@@ -93,6 +98,10 @@ public class MedicalRecordManagementService {
         }
         record.getGenericRecordInformation().setThoiDiemKhamLanDau(OffsetDateTime.now());
         record.setTrangThai("in_progress");
+        if (businessNotificationService != null) {
+            businessNotificationService.onMedicalRecordAccepted(recordId, record.getMaBenhNhan(), doctorId, sessionId);
+            businessNotificationService.checkAndNotifyInsuranceForReception(record.getMaBenhNhan(), recordId);
+        }
         return new SetAcceptMedicalRecordsResponse(record, doctorId, sessionId);
     }
 
@@ -104,21 +113,143 @@ public class MedicalRecordManagementService {
             String instruction,
             Long doctorId
     ) {
+        return creditMedicalRecords(sessionId, status, instruction, null, doctorId);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public CreditMedicalRecordsResponse creditMedicalRecords(
+            Long sessionId,
+            String status,
+            String instruction,
+            java.time.LocalDate followUpDate,
+            Long doctorId
+    ) {
         recordState(sessionId, true);
         PhienKham session = clinicSessionRepository.findFirstByMaHoSoOrderByLanKhamThuDesc(sessionId)
                 .orElseThrow(() -> new NotFoundException("medical session", sessionId));
         if (!session.getMaBacSi().equals(doctorId)) throw new AccessDeniedException("");
         HoSoBenhAn medicalRecord = session.getHoSoBenhAn();
-        medicalRecord.setTrangThai(status);
+        if (status != null && !status.isBlank()) {
+            medicalRecord.setTrangThai(status);
+        }
         medicalRecordRepository.save(medicalRecord);
-        session.setDanDo(instruction);
+        if (instruction != null) {
+            session.setDanDo(instruction);
+        }
+        boolean followUpUpdated = false;
+        boolean followUpExisted = session.getNgayHenTaiKham() != null;
+        if (followUpDate != null && !followUpDate.equals(session.getNgayHenTaiKham())) {
+            session.setNgayHenTaiKham(followUpDate);
+            followUpUpdated = true;
+        }
         clinicSessionRepository.save(session);
+        if (businessNotificationService != null) {
+            if ("completed".equalsIgnoreCase(status)) {
+                businessNotificationService.onMedicalRecordCompleted(
+                        medicalRecord.getMaHoSo(),
+                        medicalRecord.getMaBenhNhan(),
+                        instruction != null && !instruction.isBlank()
+                );
+            } else if (instruction != null || status != null) {
+                businessNotificationService.onSessionClinicalUpdated(
+                        medicalRecord.getMaHoSo(),
+                        session.getMaPhienKham(),
+                        medicalRecord.getMaBenhNhan()
+                );
+            }
+            if (followUpUpdated) {
+                businessNotificationService.onFollowUpDateChanged(
+                        medicalRecord.getMaHoSo(),
+                        session.getMaPhienKham(),
+                        medicalRecord.getMaBenhNhan(),
+                        followUpDate,
+                        followUpExisted
+                );
+            }
+        }
         return new CreditMedicalRecordsResponse(session);
     }
 
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public void confirmClassification(Long recordId, String confirmedType, Long doctorId) {
+        recordState(recordId, true);
+        HoSoBenhAn record = medicalRecordRepository.findById(recordId)
+                .orElseThrow(MedicalRecordException::notFound);
+        String targetType = (confirmedType == null || confirmedType.isBlank())
+                ? record.getLoaiBenhAn()
+                : confirmedType.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!List.of("CAP", "MAN").contains(targetType)) {
+            throw new InvalidParameterValueException("record_type must be CAP or MAN");
+        }
+        var classificationRows = jdbcTemplate.query("""
+                SELECT p.ma_phieu, k.ket_qua_goi_y, k.ma_nguoi_xac_nhan
+                FROM public.phieutraloi p
+                JOIN public.phieuphanloai k ON k.ma_phieu = p.ma_phieu
+                WHERE p.ma_ho_so = ? AND p.loai_mau = 'PHAN_LOAI'
+                ORDER BY p.ma_phieu DESC LIMIT 1
+                """, (rs, idx) -> new Object[]{rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class)}, recordId);
+        String suggestedType = classificationRows.isEmpty() ? record.getLoaiBenhAn() : (String) classificationRows.getFirst()[1];
+        if (!classificationRows.isEmpty() && classificationRows.getFirst()[2] == null) {
+            jdbcTemplate.queryForList("SELECT public.fn_xac_nhan_phan_loai(?, ?, ?)",
+                    classificationRows.getFirst()[0], recordId, doctorId);
+        }
+        if (!targetType.equals(record.getLoaiBenhAn())) {
+            record.setLoaiBenhAn(targetType);
+            medicalRecordRepository.save(record);
+            if ("CAP".equals(targetType)) {
+                jdbcTemplate.update("INSERT INTO public.benhanmaydaycap (ma_ho_so) VALUES (?) ON CONFLICT DO NOTHING", recordId);
+            } else {
+                jdbcTemplate.update("INSERT INTO public.benhanmaydayman (ma_ho_so) VALUES (?) ON CONFLICT DO NOTHING", recordId);
+            }
+        }
+        if (businessNotificationService != null && suggestedType != null && !targetType.equalsIgnoreCase(suggestedType)) {
+            businessNotificationService.onClassificationOverridden(
+                    recordId, record.getMaBenhNhan(), suggestedType, targetType);
+        }
+    }
+
+    @Transactional
     @PreAuthorize("hasAnyRole('doctor', 'admin')")
     public ApiResponse<Void> deleteMedicalRecord(Long recordId) {
-        medicalRecordRepository.deleteById(recordId);
+        return deleteMedicalRecord(recordId, null, null);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyRole('doctor', 'admin')")
+    public ApiResponse<Void> deleteMedicalRecord(Long recordId, String reason, Authentication authentication) {
+        HoSoBenhAn record = medicalRecordRepository.findById(recordId)
+                .orElseThrow(MedicalRecordException::notFound);
+        Long patientId = record.getMaBenhNhan();
+        Long assignedDoctorId = clinicSessionRepository.findFirstByMaHoSoOrderByLanKhamThuDesc(recordId)
+                .map(PhienKham::getMaBacSi)
+                .orElse(null);
+        boolean cancelledByAdmin = authentication != null && hasRole(authentication, "ROLE_ADMIN");
+        Long actorId = null;
+        if (authentication != null && authentication.getName() != null) {
+            try {
+                actorId = Long.parseLong(authentication.getName());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (actorId != null) {
+            try {
+                jdbcTemplate.queryForObject(
+                        "SELECT public.fn_huy_ho_so(?::bigint, ?::bigint, ?::text)",
+                        Boolean.class, recordId, actorId, reason);
+            } catch (Exception ex) {
+                record.setTrangThai("cancelled");
+                medicalRecordRepository.save(record);
+            }
+        } else {
+            record.setTrangThai("cancelled");
+            medicalRecordRepository.save(record);
+        }
+        if (businessNotificationService != null) {
+            businessNotificationService.onMedicalRecordCancelled(
+                    recordId, patientId, assignedDoctorId, cancelledByAdmin, reason);
+        }
         return ApiResponse.ok(null);
     }
 
@@ -145,9 +276,30 @@ public class MedicalRecordManagementService {
             if (!record.isBeforeVisit()) {
                 throw PreVisitFormService.closedForm();
             }
-            return preVisitFormService.save(recordId, viewerId, request);
+            int updated = preVisitFormService.save(recordId, viewerId, request);
+            if (updated > 0 && businessNotificationService != null) {
+                businessNotificationService.onPreVisitFormSaved(recordId, viewerId);
+            }
+            return updated;
         }
         throw new InvalidRequestException("Use /api/v1/sessions/{sessionId}/answers to update clinical answers");
+    }
+
+    @Transactional
+    public Long submitPreVisitForm(long recordId, Authentication viewer) {
+        long viewerId = Long.parseLong(viewer.getName());
+        RecordState record = recordState(recordId, true);
+        if (!isPatientOwner(viewer, viewerId, record)) {
+            throw MedicalRecordException.forbidden();
+        }
+        if (!record.isBeforeVisit()) {
+            throw PreVisitFormService.closedForm();
+        }
+        Long formId = preVisitFormService.submit(recordId, viewerId);
+        if (businessNotificationService != null) {
+            businessNotificationService.onPreVisitFormSubmitted(recordId, viewerId);
+        }
+        return formId;
     }
 
     @Transactional(readOnly = true)
@@ -178,8 +330,13 @@ public class MedicalRecordManagementService {
             if (jdbcTemplate.queryForObject("select public.fn_bac_si_hien_tai()", Long.class) == null) {
                 throw MedicalRecordException.forbidden();
             }
-            return preVisitFormService.persistAnswers(draft.id(),
+            int updatedForm = preVisitFormService.persistAnswers(draft.id(),
                     preVisitFormService.answerValues(draft.templateId(), request, "BAC_SI"));
+            if (updatedForm > 0 && businessNotificationService != null) {
+                businessNotificationService.onSessionClinicalUpdated(
+                        recordId, sessionId, session.getHoSoBenhAn().getMaBenhNhan());
+            }
+            return updatedForm;
         }
         if (request.templateId() != null) {
             throw new InvalidRequestException("This session uses a fixed clinical form");
@@ -206,6 +363,10 @@ public class MedicalRecordManagementService {
         }
         if (updated != answers.size()) {
             throw new InvalidRequestException("Only valid, distinct questions belonging to this session can be updated");
+        }
+        if (updated > 0 && businessNotificationService != null) {
+            businessNotificationService.onSessionClinicalUpdated(
+                    recordId, sessionId, session.getHoSoBenhAn().getMaBenhNhan());
         }
         return updated;
     }

@@ -17,7 +17,10 @@ import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.ThuocRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -39,6 +42,12 @@ public class PrescriptionService {
     private final PhienKhamRepository phienKhamRepository;
     private final NhanVienRepository nhanVienRepository;
     private final ThuocRepository thuocRepository;
+
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public List<Map<String, String>> getMedicineCatalog() {
         return thuocRepository.findAllByOrderByTenThuocAsc().stream()
@@ -98,6 +107,9 @@ public class PrescriptionService {
         }
 
         DonThuoc saved = donThuocRepository.save(donThuoc);
+        if (businessNotificationService != null) {
+            businessNotificationService.onPrescriptionCreated(recordId, saved.getMaDonThuoc(), record.getMaBenhNhan());
+        }
 
         List<CreatePrescriptionResponseDto.PrescriptionItemData> itemDataList = new ArrayList<>();
         List<ChiTietDonThuoc> savedItems = saved.getDanhSachChiTiet();
@@ -127,6 +139,129 @@ public class PrescriptionService {
         return CreatePrescriptionResponseDto.builder()
                 .data(data)
                 .build();
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public CreatePrescriptionResponseDto updatePrescription(
+            Long prescriptionId,
+            CreatePrescriptionRequestDto request,
+            Authentication user
+    ) {
+        DonThuoc donThuoc = donThuocRepository.findById(prescriptionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Prescription not found"));
+        Long doctorId = resolveAuthenticatedId(user);
+        if (donThuoc.getBacSi() == null || !doctorId.equals(donThuoc.getBacSi().getMaNhanVien())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
+        }
+        HoSoBenhAn record = hoSoBenhAnRepository.findById(donThuoc.getMaHoSo())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Medical record not found"));
+
+        List<PrescriptionItemRequestDto> requestItems = validateItems(request.getItems());
+        donThuoc.setGhiChuDieuTri(buildNote(request, requestItems));
+        donThuoc.setThoiDiemCapNhat(OffsetDateTime.now());
+        donThuoc.getDanhSachChiTiet().clear();
+        for (PrescriptionItemRequestDto itemDto : requestItems) {
+            Thuoc thuoc = thuocRepository.findFirstByTenThuocIgnoreCase(itemDto.getMedicineName().trim())
+                    .orElseThrow(() -> new ApiException(
+                            HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                            "Medicine not found: " + itemDto.getMedicineName().trim()));
+            donThuoc.themChiTiet(ChiTietDonThuoc.builder()
+                    .thuoc(thuoc)
+                    .lieuDung(buildDosage(itemDto))
+                    .thoiGianDung(isBlank(itemDto.getDuration()) ? "Theo chỉ định" : itemDto.getDuration().trim())
+                    .thoiDiemTao(OffsetDateTime.now())
+                    .build());
+        }
+        DonThuoc saved = donThuocRepository.save(donThuoc);
+        if (businessNotificationService != null) {
+            businessNotificationService.onPrescriptionUpdatedOrCancelled(
+                    record.getMaHoSo(), saved.getMaDonThuoc(), record.getMaBenhNhan(), false);
+        }
+
+        List<CreatePrescriptionResponseDto.PrescriptionItemData> itemDataList = new ArrayList<>();
+        for (int i = 0; i < requestItems.size(); i++) {
+            PrescriptionItemRequestDto itemDto = requestItems.get(i);
+            ChiTietDonThuoc savedItem = saved.getDanhSachChiTiet().get(i);
+            itemDataList.add(CreatePrescriptionResponseDto.PrescriptionItemData.builder()
+                    .prescriptionItemId(String.valueOf(savedItem.getMaChiTietDonThuoc()))
+                    .medicineName(savedItem.getThuoc().getTenThuoc())
+                    .dosage(itemDto.getDosage())
+                    .frequency(itemDto.getFrequency())
+                    .duration(itemDto.getDuration())
+                    .instruction(itemDto.getInstruction())
+                    .build());
+        }
+        return CreatePrescriptionResponseDto.builder()
+                .data(CreatePrescriptionResponseDto.PrescriptionData.builder()
+                        .prescriptionId(String.valueOf(saved.getMaDonThuoc()))
+                        .medicalRecordId(String.valueOf(saved.getMaHoSo()))
+                        .createdBy(String.valueOf(saved.getBacSi().getMaNhanVien()))
+                        .note(request.getNote())
+                        .totalMedicines(String.valueOf(itemDataList.size()))
+                        .items(itemDataList)
+                        .createdAt(saved.getThoiDiemTao().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                        .build())
+                .build();
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public void deletePrescription(Long prescriptionId, Authentication user) {
+        DonThuoc donThuoc = donThuocRepository.findById(prescriptionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Prescription not found"));
+        Long doctorId = resolveAuthenticatedId(user);
+        if (donThuoc.getBacSi() == null || !doctorId.equals(donThuoc.getBacSi().getMaNhanVien())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
+        }
+        Long recordId = donThuoc.getMaHoSo();
+        Long patientId = hoSoBenhAnRepository.findById(recordId).map(HoSoBenhAn::getMaBenhNhan).orElse(null);
+        donThuocRepository.delete(donThuoc);
+        if (businessNotificationService != null) {
+            businessNotificationService.onPrescriptionUpdatedOrCancelled(recordId, prescriptionId, patientId, true);
+        }
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public Map<String, Object> createStopMedicationInstruction(
+            Long prescriptionId,
+            String medicineToStop,
+            java.time.LocalDate stopFromDate,
+            Integer stopDurationDays,
+            String purpose,
+            String otherPurposeDetail,
+            Authentication user
+    ) {
+        DonThuoc donThuoc = donThuocRepository.findById(prescriptionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Prescription not found"));
+        Long doctorId = resolveAuthenticatedId(user);
+        if (donThuoc.getBacSi() == null || !doctorId.equals(donThuoc.getBacSi().getMaNhanVien())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Doctor not assigned");
+        }
+        if (isBlank(medicineToStop)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, "medicine_to_stop is required");
+        }
+        Long instructionId = jdbcTemplate.queryForObject("""
+                INSERT INTO public.chidanngungthuoc
+                    (ma_don_thuoc, thuoc_can_ngung, ngung_tu_ngay, thoi_gian_ngung_ngay, muc_dich, muc_dich_khac_ghi_ro)
+                VALUES (?, ?, ?, ?, ?, ?)
+                RETURNING ma_chi_dan_ngung
+                """, Long.class,
+                prescriptionId, medicineToStop.trim(), stopFromDate, stopDurationDays, purpose, otherPurposeDetail);
+
+        Long recordId = donThuoc.getMaHoSo();
+        Long patientId = hoSoBenhAnRepository.findById(recordId).map(HoSoBenhAn::getMaBenhNhan).orElse(null);
+        if (businessNotificationService != null) {
+            businessNotificationService.onStopMedicationInstructed(
+                    recordId, prescriptionId, patientId, medicineToStop.trim(), stopFromDate);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("stop_instruction_id", instructionId);
+        result.put("prescription_id", prescriptionId);
+        result.put("medicine_to_stop", medicineToStop.trim());
+        result.put("stop_from_date", stopFromDate == null ? null : stopFromDate.toString());
+        return result;
     }
 
     private Long parseRecordId(String medicalRecordId) {

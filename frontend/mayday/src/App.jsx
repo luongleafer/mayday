@@ -2,6 +2,9 @@ import { useCallback, useState } from 'react'
 import { LoginPage } from './features/auth/LoginPage.jsx'
 import { clearSession, restoreSession, saveSession } from './features/auth/session.js'
 import { AppRouter } from './app/AppRouter.jsx'
+import { navigate } from './app/navigation.js'
+import { dashboardLink, getHomePath } from './app/permissions.js'
+import { facilitySections } from './features/facilities/model/sections.js'
 import './App.css'
 import { accountApi } from './features/auth/accountApi.js'
 import { notificationsApi } from './features/notifications/api/notifications.js'
@@ -19,6 +22,8 @@ function App() {
 
   function signIn(session) {
     saveSession(session)
+    const home = getHomePath(session, facilitySections) || dashboardLink.path
+    navigate(home)
     setAuth({ session })
   }
 
@@ -51,6 +56,7 @@ function App() {
       }
     }
     clearSession(accessToken)
+    navigate('/')
     setAuth({ session: null, notice })
   }
 
