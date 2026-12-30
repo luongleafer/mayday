@@ -95,8 +95,17 @@ export function notificationErrorMessage(err, fallback = 'Không thể thực hi
   if (code === '1009' || code === '3101' || code === '3106' || err?.status === 403) {
     return 'Bạn không có quyền thao tác trên thông báo này.'
   }
-  if (code === '9101' || /fcm token is required/i.test(msg)) {
+  if (code === '9101' || code === '1002' || /fcm token is required/i.test(msg)) {
     return 'Thiếu mã thiết bị (FCM token) để đăng ký thông báo đẩy.'
+  }
+  if (code === '1003' || code === '1004') {
+    return 'Dữ liệu thông báo gửi lên không hợp lệ.'
+  }
+  if (/messaging\/permission-blocked|notification permission/i.test(msg)) {
+    return 'Trình duyệt đang chặn quyền thông báo. Vui lòng bật lại trong cài đặt trình duyệt.'
+  }
+  if (/messaging\/unsupported-browser|failed-service-worker-registration/i.test(msg)) {
+    return 'Trình duyệt hiện tại chưa hỗ trợ hoặc không đăng ký được Service Worker cho Web Push.'
   }
   return msg || fallback
 }

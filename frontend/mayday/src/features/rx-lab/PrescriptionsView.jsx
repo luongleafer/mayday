@@ -432,7 +432,7 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
             <p className="rxlab-footer-note">
               {selectedRecordId
                 ? `Thông tin thuốc sẽ được lưu cùng bệnh án ${formatRecordCode(selectedRecordId)}.`
-                : 'Chọn bệnh án để lưu đơn thuốc.'}
+                : 'Chọn hồ sơ bệnh án để lưu đơn thuốc.'}
             </p>
             <div className="rxlab-actions-row">
               <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId || !canSubmitForRecord}>

@@ -3,6 +3,7 @@ package mayday.controllers;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.RegisterDeviceTokenRequest;
+import mayday.dto.requests.UnregisterDeviceTokenRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.DeviceTokenRegistrationResponse;
 import mayday.dto.responses.NotificationItemResponse;
@@ -38,6 +39,18 @@ public class NotificationController {
             Authentication authentication) {
         Long maNguoi = Long.parseLong(authentication.getName());
         return ResponseEntity.ok(deviceTokenService.registerToken(maNguoi, request));
+    }
+
+    @DeleteMapping("/devices")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> unregisterDeviceToken(
+            @Valid @RequestBody(required = false) UnregisterDeviceTokenRequest request,
+            @RequestParam(name = "fcm_token", required = false) String fcmTokenParam,
+            Authentication authentication) {
+        Long maNguoi = Long.parseLong(authentication.getName());
+        String fcmToken = request != null && request.getFcmToken() != null
+                ? request.getFcmToken()
+                : fcmTokenParam;
+        return ResponseEntity.ok(deviceTokenService.unregisterToken(maNguoi, fcmToken, "NGUOI_DUNG_TAT"));
     }
 
     @PostMapping("/test-push")

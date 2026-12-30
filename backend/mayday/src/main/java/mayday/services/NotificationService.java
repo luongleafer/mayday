@@ -17,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
@@ -177,6 +179,13 @@ public class NotificationService {
         String title = (customTitle != null && !customTitle.isBlank())
                 ? customTitle.trim()
                 : "Thông báo test cho Mayday";
+        if (title.length() > 200) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Tiêu đề thông báo tối đa 200 ký tự."
+            );
+        }
         String body = (customBody != null && !customBody.isBlank())
                 ? customBody.trim()
                 : "Kết nối tới FCM thành công";
@@ -190,17 +199,23 @@ public class NotificationService {
         thongBao.setNoiDung(body);
         ThongBao saved = thongBaoRepository.save(thongBao);
 
-        // 2. Gửi Push thật tới các thiết bị còn hiệu lực của tài khoản này
-        fcmPushService.sendToAccount(
-                maTaiKhoan,
-                title,
-                body,
-                Map.of(
-                        "ma_thong_bao", String.valueOf(saved.getMaThongBao()),
-                        "ma_loai_thong_bao", "HE_THONG",
-                        "url", "/notifications"
-                )
+        Map<String, String> pushData = Map.of(
+                "ma_thong_bao", String.valueOf(saved.getMaThongBao()),
+                "ma_loai_thong_bao", "HE_THONG",
+                "url", "/notifications"
         );
+
+        // 2. Gửi Push sau khi transaction commit để tránh giữ kết nối DB hoặc rollback nhầm
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    fcmPushService.sendToAccount(maTaiKhoan, title, body, pushData);
+                }
+            });
+        } else {
+            fcmPushService.sendToAccount(maTaiKhoan, title, body, pushData);
+        }
 
         return ApiResponse.ok(toResponse(saved));
     }

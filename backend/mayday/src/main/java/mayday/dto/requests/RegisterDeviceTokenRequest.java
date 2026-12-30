@@ -19,6 +19,6 @@ public class RegisterDeviceTokenRequest {
     private String fcmToken;
 
     @JsonProperty("device_type")
-    @Pattern(regexp = "(?i)ANDROID|IOS|WEB")
+    @Pattern(regexp = "(?i)^\\s*(ANDROID|IOS|WEB)?\\s*$")
     private String deviceType;
 }

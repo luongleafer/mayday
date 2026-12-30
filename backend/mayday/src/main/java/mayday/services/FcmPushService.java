@@ -34,32 +34,48 @@ public class FcmPushService {
                   AND nha_cung_cap = 'FCM'
                 """, String.class, maTaiKhoan, appCode);
 
+        if (tokens.isEmpty()) {
+            log.info("Không có FCM token hiệu lực cho maTaiKhoan={} (appCode={}); bỏ qua gửi push.",
+                    maTaiKhoan, appCode);
+            return;
+        }
+
         for (String token : tokens) {
             try {
                 Message.Builder builder = Message.builder()
                         .setToken(token)
                         .setNotification(Notification.builder()
-                                .setTitle(title)
-                                .setBody(body)
+                                .setTitle(title != null ? title : "")
+                                .setBody(body != null ? body : "")
                                 .build());
 
                 if (data != null && !data.isEmpty()) {
-                    builder.putAllData(data);
+                    data.forEach((key, value) -> {
+                        if (key != null && !key.isBlank() && value != null) {
+                            builder.putData(key, value);
+                        }
+                    });
                 }
 
-                firebaseMessaging.send(builder.build());
+                String messageId = firebaseMessaging.send(builder.build());
+                log.info("Đã gửi FCM thành công cho maTaiKhoan={} (messageId={})", maTaiKhoan, messageId);
             } catch (FirebaseMessagingException ex) {
                 MessagingErrorCode errorCode = ex.getMessagingErrorCode();
                 if (errorCode == MessagingErrorCode.UNREGISTERED
-                        || errorCode == MessagingErrorCode.INVALID_ARGUMENT) {
+                        || errorCode == MessagingErrorCode.SENDER_ID_MISMATCH) {
+                    log.info("Vô hiệu hóa FCM token không còn hợp lệ cho maTaiKhoan={} (errorCode={})",
+                            maTaiKhoan, errorCode);
                     jdbcTemplate.queryForObject("""
                             SELECT public.fn_go_thiet_bi(
                                 'FCM'::text, ?::text, 'TOKEN_HET_HIEU_LUC'::text, ?::bigint
                             )
                             """, Integer.class, token, maTaiKhoan);
                 } else {
-                    log.warn("Gửi FCM thất bại cho maTaiKhoan={}: {}", maTaiKhoan, ex.getMessage());
+                    log.warn("Gửi FCM thất bại cho maTaiKhoan={} (errorCode={}): {}",
+                            maTaiKhoan, errorCode, ex.getMessage());
                 }
+            } catch (RuntimeException ex) {
+                log.warn("Lỗi không mong đợi khi gửi FCM cho maTaiKhoan={}: {}", maTaiKhoan, ex.getMessage());
             }
         }
     }

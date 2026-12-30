@@ -1,3 +1,5 @@
+import { formatDateOnly, getStatusMeta } from '../../medical-records/model/medicalRecords.js'
+
 export function parseRxLabRoute(pathname) {
   const clean = (pathname || '').replace(/\/+$/, '') || '/'
   if (clean === '/prescriptions') return { view: 'prescriptions', recordId: null }
@@ -176,4 +178,37 @@ export function evaluateRecordWriteEligibility(record, session) {
     }
   }
   return { eligible: true, reason: '' }
+}
+
+function formatPickerRecordType(item, patientOnly) {
+  const key = String(item?.record_type ?? item?.template_id ?? '').trim().toUpperCase()
+  if (key === 'TMPL_URT_ACUTE' || key === 'CAP') {
+    return patientOnly ? 'Mề đay Cấp tính' : 'Cấp tính'
+  }
+  if (key === 'TMPL_URT_CHRONIC' || key === 'MAN') {
+    return patientOnly ? 'Mề đay Mạn tính' : 'Mạn tính'
+  }
+  if (key) {
+    return patientOnly ? 'Bệnh án tùy chỉnh' : 'Tùy chỉnh'
+  }
+  return ''
+}
+
+export function formatRecordPickerOptionLabel(item, { patientOnly = false } = {}) {
+  const rawDate = item?.created_at || item?.visit_date
+  const formattedDate = rawDate ? formatDateOnly(rawDate) : ''
+  const dateText = formattedDate && formattedDate !== '—' ? formattedDate : ''
+  const typeText = formatPickerRecordType(item, patientOnly)
+  const statusLabel = item?.status ? getStatusMeta(item.status).label : ''
+
+  if (patientOnly) {
+    const rawDoctor = String(item?.assigned_doctor_name ?? item?.doctor_name ?? '').trim()
+    const doctorText = rawDoctor
+      ? (/^BS\.?\s/i.test(rawDoctor) ? rawDoctor : `BS. ${rawDoctor}`)
+      : ''
+    return [dateText, typeText, doctorText, statusLabel].filter(Boolean).join(' • ') || 'Hồ sơ bệnh án'
+  }
+
+  const patientName = String(item?.patient_name ?? item?.full_name ?? '').trim() || 'Bệnh nhân'
+  return [patientName, dateText, typeText, statusLabel].filter(Boolean).join(' • ')
 }
