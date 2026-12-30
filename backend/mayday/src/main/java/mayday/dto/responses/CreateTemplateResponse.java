@@ -1,5 +1,6 @@
 package mayday.dto.responses;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import mayday.entities.bieumaukham.MauBieu;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -12,6 +13,8 @@ public record CreateTemplateResponse(
         String description,
         String version,
         String isActive,
+        @JsonProperty("loai_mau") String loaiMau,
+        @JsonProperty("pham_vi_chia_se") String phamViChiaSe,
         String createdAt,
         String updatedAt
 ) {
@@ -27,6 +30,8 @@ public record CreateTemplateResponse(
                     case NHAP, DANG_DUNG -> "1";
                     case NGUNG_DUNG -> "0";
                 },
+                template.getLoaiMau(),
+                template.effectiveShareScopeName(),
                 template.getThoiDiemTao().toString(),
                 template.getThoiDiemCapNhat().toString()
         );

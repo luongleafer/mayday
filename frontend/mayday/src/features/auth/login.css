@@ -8,19 +8,20 @@
   color: var(--login-primary);
   background: var(--login-background);
 }
-.login-welcome { position: relative; min-height: 100%; overflow: hidden; background: var(--login-primary); color: white; }
+.login-welcome { position: relative; display: flex; align-items: center; min-height: 100%; padding: clamp(24px, 6svh, 64px) 24px; overflow: hidden; background: var(--login-primary); color: white; }
 .login-brand { position: absolute; z-index: 1; top: 19px; left: 24px; display: inline-flex; align-items: center; gap: 10px; height: 28px; color: white; font-size: 18px; font-weight: 700; letter-spacing: -.45px; text-decoration: none; }
 .login-cloud { position: absolute; width: 314px; height: 314px; object-fit: contain; opacity: .2; pointer-events: none; }
 .login-cloud-top { top: 20px; right: -87.5px; }
 .login-cloud-bottom { bottom: -106px; left: -87.5px; }
-.login-welcome-copy { margin: clamp(100px, 29svh, 262px) 24px 100px; text-align: center; }
+.login-welcome-copy { display: flex; flex-direction: column; align-items: center; width: 100%; min-height: calc(298px + clamp(20px, 5svh, 47px) + clamp(16px, 2.6svh, 23px) + clamp(22px, 4.8svh, 44px) + clamp(24px, 7svh, 64px)); margin: 0 auto; text-align: center; }
 .login-welcome h2 { margin: 0; font-size: 60px; font-weight: 700; line-height: 96px; letter-spacing: -2px; }
 .login-welcome-copy > p { max-width: 350px; margin: 34px auto 0; font-size: 22px; line-height: 32px; }
 .login-pill { display: block; width: 256px; min-height: 67px; padding: 16px 24px; border: 0; border-radius: 100px; font-size: 22px; font-weight: 700; line-height: 32px; transition: background-color 160ms var(--ease-out); }
 .login-pill:disabled { cursor: wait; opacity: .7; }
-/* Retain access to the existing registration flow without shifting the Figma form. */
-.login-welcome-switch { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); width: auto; min-height: 44px; padding: 6px 20px; background: transparent; color: white; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; }
-.login-welcome-switch:hover { background: #ffffff18; }
+.login-welcome-switch { margin: auto auto 0; background: white; color: var(--login-primary); box-shadow: var(--login-field-shadow); transition: background-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), transform 180ms var(--ease-out); }
+.login-welcome-switch:hover { background: #edf3fc; }
+.login-welcome-switch:active { transform: translateY(0); }
+.login-welcome :focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .login-content { display: flex; align-items: center; min-width: 0; padding: clamp(24px, 6svh, 64px) 32px; }
 .login-form-container { width: 100%; max-width: 545px; margin-inline: auto; }
 .login-content h1 { margin: 0 0 clamp(20px, 5svh, 47px); color: var(--login-primary); font-size: 40px; font-weight: 700; line-height: 1.4; letter-spacing: -2px; text-align: center; white-space: nowrap; }
@@ -55,19 +56,20 @@
 .is-register .login-content h1 { margin-bottom: 28px; }
 .is-register .login-control input, .is-register .login-control select { padding-left: 28px; font-size: 20px; letter-spacing: -.5px; }
 .is-register .login-submit { margin-top: 32px; }
-.is-register .login-welcome-switch { margin-top: 40px; }
+.is-register .login-welcome-copy { min-height: calc(538px + 4 * clamp(16px, 2.6svh, 23px)); }
+.is-register .login-welcome-switch { margin-top: auto; }
 form[aria-busy="true"] .login-submit::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: login-spin .75s linear infinite; }
 @keyframes login-spin { to { transform: rotate(1turn); } }
 @media (min-width: 761px) and (max-width: 1150px) { .login-content { padding-inline: 24px; } .login-content h1 { font-size: 32px; letter-spacing: -1.5px; } .login-welcome h2 { font-size: 52px; } .login-welcome-copy > p { font-size: 20px; } }
 @media (max-width: 760px) {
   .login-page { grid-template-columns: 1fr; }
-  .login-welcome { min-height: 0; padding: 90px 24px 36px; }
-  .login-welcome-copy { margin: 0; }
+  .login-welcome { display: block; min-height: 0; padding: 90px 24px 36px; }
+  .login-welcome-copy { display: block; min-height: 0; margin: 0; }
   .login-welcome h2 { font-size: 40px; line-height: 60px; letter-spacing: -1px; }
   .login-welcome-copy > p { max-width: 310px; margin-top: 12px; font-size: 16px; line-height: 26px; }
   .login-cloud-top { width: 220px; height: 220px; top: -60px; right: -70px; }
   .login-cloud-bottom { width: 180px; height: 180px; bottom: -100px; }
-  .login-welcome-switch { position: relative; bottom: auto; left: auto; transform: none; margin: 20px auto 0; min-height: 40px; }
+  .login-welcome-switch { margin: 20px auto 0; min-height: 54px; width: 220px; font-size: 18px; padding: 10px 20px; }
   .login-content, .is-register .login-content { padding: 40px 24px 56px; }
   .login-content h1 { margin-bottom: 30px; font-size: 26px; line-height: 40px; letter-spacing: -1.2px; white-space: normal; }
   .login-fields { gap: 20px; }

@@ -8,6 +8,7 @@ import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
+import mayday.entities.bieumaukham.PhamViChiaSeType;
 import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidRequestException;
@@ -56,6 +57,7 @@ public class MedicalRecordClassificationService {
     @Transactional(readOnly = true)
     public ClassifyQuestionsResponseDto getClassifyQuestions() {
         var template = mauBieuRepository.findByLoaiMauAndTrangThai("PHAN_LOAI", TrangThaiMauType.DANG_DUNG)
+                .filter(t -> t.getPhamViChiaSe() != PhamViChiaSeType.RIENG_TU)
                 .orElseThrow(() -> new NotFoundException("Published classification template", "PHAN_LOAI"));
         List<ClassifyQuestionDto> questions = cauHoiRepository.findQuestionsWithOptionsByTemplateId(template.getMaMau())
                 .stream()
@@ -117,6 +119,7 @@ public class MedicalRecordClassificationService {
         var activeTemplates = jdbcTemplate.queryForList("""
                                                                 select ma_mau from public.maubieu
                                                                 where loai_mau = 'PHAN_LOAI' and trang_thai = 'DANG_DUNG'
+                                                                  and (pham_vi_chia_se is null or pham_vi_chia_se = 'CONG_KHAI')
                                                                 for share
                                                                 """, Long.class);
         if (activeTemplates.isEmpty()) {

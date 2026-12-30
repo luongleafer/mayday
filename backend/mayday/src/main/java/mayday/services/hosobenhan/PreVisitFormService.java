@@ -126,6 +126,7 @@ public class PreVisitFormService {
         String query = """
                 select ma_mau from public.maubieu
                 where loai_mau = ? and ma_code = ? and trang_thai = 'DANG_DUNG'
+                  and (pham_vi_chia_se is null or pham_vi_chia_se = 'CONG_KHAI')
                 """;
         return jdbcTemplate.queryForList(lock ? query + " for share" : query, Long.class, FORM_TYPE, FORM_TYPE)
                 .stream().findFirst().orElseThrow(() -> new NotFoundException("Published pre-visit template", FORM_TYPE));
