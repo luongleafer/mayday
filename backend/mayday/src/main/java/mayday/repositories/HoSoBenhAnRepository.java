@@ -92,7 +92,7 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
                    patient.hoTen as patientName, visit.maBacSi as assignedDoctorId,
                    doctor.hoTen as assignedDoctorName, h.loaiBenhAn as recordType,
                    h.maMauBanDau as initialTemplateId, h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt,
-                   classification.maNguoiTraLoi as createdBy, visit.danDo as instructions
+                   coalesce(h.maNguoiTao, classification.maNguoiTraLoi) as createdBy, visit.danDo as instructions
             from HoSoBenhAn h
             join Nguoi patient on patient.maNguoi = h.maBenhNhan
             left join PhienKham visit on visit.maHoSo = h.maHoSo and visit.lanKhamThu = (

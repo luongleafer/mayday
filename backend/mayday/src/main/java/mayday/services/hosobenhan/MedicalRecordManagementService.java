@@ -1,8 +1,10 @@
 package mayday.services.hosobenhan;
 
+import mayday.dto.requests.CreateCustomMedicalRecordRequestDto;
 import mayday.dto.requests.CreateSessionRequest;
 import mayday.dto.requests.MedicalRecordAnswersRequest;
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.CreateMedicalRecordResponseDto;
 import mayday.dto.responses.MedicalRecordsAnswersResponse;
 import mayday.dto.responses.CreditMedicalRecordsResponse;
 import mayday.dto.responses.SetAcceptMedicalRecordsResponse;
@@ -15,12 +17,16 @@ import mayday.exceptions.api.ActionDoneException;
 import mayday.exceptions.api.InvalidParameterValueException;
 import mayday.exceptions.MedicalRecordException;
 import mayday.exceptions.api.InvalidRequestException;
+import mayday.exceptions.api.MissingParameterException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.mappers.AnswerListMapper;
+import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,9 +34,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.PreparedStatement;
 import java.time.OffsetDateTime;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 
@@ -39,6 +47,7 @@ public class MedicalRecordManagementService {
 
     private final HoSoBenhAnRepository medicalRecordRepository;
     private final PhienKhamRepository clinicSessionRepository;
+    private final BenhNhanRepository benhNhanRepository;
     private final NhanVienRepository nhanVienRepository;
     private final SessionService sessionService;
     private final PreVisitFormService preVisitFormService;
@@ -47,6 +56,7 @@ public class MedicalRecordManagementService {
 
     public MedicalRecordManagementService(HoSoBenhAnRepository medicalRecordRepository,
                                           PhienKhamRepository clinicSessionRepository,
+                                          BenhNhanRepository benhNhanRepository,
                                           NhanVienRepository nhanVienRepository,
                                           SessionService sessionService,
                                           PreVisitFormService preVisitFormService,
@@ -54,11 +64,78 @@ public class MedicalRecordManagementService {
                                           ObjectMapper objectMapper) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.clinicSessionRepository = clinicSessionRepository;
+        this.benhNhanRepository = benhNhanRepository;
         this.nhanVienRepository = nhanVienRepository;
         this.sessionService = sessionService;
         this.preVisitFormService = preVisitFormService;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('doctor')")
+    public CreateMedicalRecordResponseDto.MedicalRecordData createCustomMedicalRecord(
+            CreateCustomMedicalRecordRequestDto request,
+            Long doctorId
+    ) {
+        if (request == null || request.patientId() == null || request.templateId() == null) {
+            throw new MissingParameterException("patient_id and template_id are required");
+        }
+        long patientId = request.patientId();
+        long templateId = request.templateId();
+        if (patientId <= 0 || templateId <= 0) {
+            throw new InvalidParameterValueException("patient_id and template_id must be positive");
+        }
+        if (doctorId == null || doctorId <= 0) {
+            throw MedicalRecordException.forbidden();
+        }
+
+        nhanVienRepository.setSessionDoctor(doctorId);
+        if (jdbcTemplate.queryForObject("select public.fn_bac_si_hien_tai()", Long.class) == null) {
+            throw MedicalRecordException.forbidden();
+        }
+
+        if (!benhNhanRepository.existsById(patientId)) {
+            throw new NotFoundException("Patient", patientId);
+        }
+
+        CustomTemplate template = lockCustomTemplate(templateId);
+        if (!"BENH_AN".equals(template.type())) {
+            throw new InvalidParameterValueException("Template must be a custom medical record template (BENH_AN)");
+        }
+        boolean publicTemplate = "CONG_KHAI".equals(template.sharingScope());
+        if (!publicTemplate && !doctorId.equals(template.creatorId())) {
+            throw MedicalRecordException.forbidden();
+        }
+        if (!"DANG_DUNG".equals(template.status())) {
+            throw new InvalidParameterValueException("Medical record template is unavailable");
+        }
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement("""
+                    insert into public.hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai, ma_mau_ban_dau, ma_nguoi_tao)
+                    values (?, 'TUY_CHINH', 'pending', ?, ?)
+                    """, new String[]{"ma_ho_so"});
+            statement.setLong(1, patientId);
+            statement.setLong(2, templateId);
+            statement.setLong(3, doctorId);
+            return statement;
+        }, keyHolder);
+        long recordId = Objects.requireNonNull(keyHolder.getKey(), "Failed to create custom medical record").longValue();
+
+        return CreateMedicalRecordResponseDto.MedicalRecordData.builder()
+                .medicalRecordId(recordId)
+                .classificationFormId(null)
+                .patientId(patientId)
+                .recordType(BenhAnType.TUY_CHINH.name())
+                .assignedDoctorId(null)
+                .createdBy(doctorId)
+                .templateId(Long.toString(templateId))
+                .status("pending")
+                .instructions(null)
+                .createdAt(null)
+                .build();
     }
 
     @Transactional
@@ -290,6 +367,25 @@ public class MedicalRecordManagementService {
         return jdbcTemplate.query(lock ? query + " for update" : query,
                 (row, index) -> new RecordState(row.getLong(1), row.getString(2)), recordId)
                 .stream().findFirst().orElseThrow(MedicalRecordException::notFound);
+    }
+
+    private CustomTemplate lockCustomTemplate(long templateId) {
+        return jdbcTemplate.query("""
+                select ma_mau, loai_mau, trang_thai, pham_vi_chia_se, ma_nguoi_tao
+                from public.maubieu
+                where ma_mau = ?
+                for share
+                """, (row, index) -> new CustomTemplate(
+                row.getLong("ma_mau"),
+                row.getString("loai_mau"),
+                row.getString("trang_thai"),
+                row.getString("pham_vi_chia_se"),
+                row.getObject("ma_nguoi_tao", Long.class)
+        ), templateId).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("Medical record template", templateId));
+    }
+
+    private record CustomTemplate(long id, String type, String status, String sharingScope, Long creatorId) {
     }
 
     private record RecordState(long patientId, String status) {
