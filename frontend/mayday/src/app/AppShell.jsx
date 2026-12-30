@@ -8,6 +8,7 @@ import { canAccess, dashboardLink, notificationsLink } from './permissions.js'
 import { getRoleLabel } from '../features/auth/session.js'
 import { notificationsApi } from '../features/notifications/api/notifications.js'
 import { getNotificationReferenceLabel, getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
+import { subscribeForegroundPush } from '../shared/firebase/messaging.js'
 import { formatDateTime } from '../features/medical-records/model/medicalRecords.js'
 import './header-notifications.css'
 
@@ -25,8 +26,10 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   const [selectedNotif, setSelectedNotif] = useState(null)
   const [notifRefreshTick, setNotifRefreshTick] = useState(0)
   const notifWrapRef = useRef(null)
+  const lastNotifSignatureRef = useRef('')
+  const lastNotifFetchAtRef = useRef(0)
   const canViewNotif = canAccess(session, 'notifications:view')
-  const unreadCount = notifications.filter((n) => !isNotificationRead(n)).length
+  const [unreadCount, setUnreadCount] = useState(0)
 
   function toggleSidebar() {
     const next = !sidebarCollapsed
@@ -36,17 +39,73 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
+      if (event?.detail?.source === 'shell') {
+        return
+      }
+      if (event?.detail?.reload) {
+        setNotifRefreshTick((t) => t + 1)
+        return
+      }
       const updatedItem = event?.detail?.item
       if (updatedItem?.ma_thong_bao !== undefined) {
+        let becameRead = false
         setNotifications((prev) =>
-          prev.map((n) => (String(n.ma_thong_bao) === String(updatedItem.ma_thong_bao) ? updatedItem : n)),
+          prev.map((n) => {
+            if (String(n.ma_thong_bao) !== String(updatedItem.ma_thong_bao)) return n
+            if (!isNotificationRead(n) && isNotificationRead(updatedItem)) {
+              becameRead = true
+            }
+            return updatedItem
+          }),
         )
+        if (typeof event?.detail?.unreadCount === 'number') {
+          setUnreadCount(event.detail.unreadCount)
+        } else if (becameRead) {
+          setUnreadCount((c) => Math.max(0, c - 1))
+        }
       }
-      setNotifRefreshTick((t) => t + 1)
+      if (!event?.detail?.skipSelfRefetch) {
+        setNotifRefreshTick((t) => t + 1)
+      }
     }
     window.addEventListener('mayday:notifications-updated', onNotificationsUpdated)
     return () => window.removeEventListener('mayday:notifications-updated', onNotificationsUpdated)
   }, [])
+
+  useEffect(() => {
+    if (!canViewNotif || !session?.accessToken) return
+    let active = true
+    let unsubscribe = () => {}
+
+    subscribeForegroundPush((payload) => {
+      if (!active) return
+      const title = payload?.notification?.title || payload?.data?.title || 'DrMayDay'
+      const body = payload?.notification?.body || payload?.data?.body || ''
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body, icon: '/favicon.svg' })
+        } catch {
+          navigator.serviceWorker?.getRegistration('/firebase-messaging-sw.js').then((reg) => {
+            reg?.showNotification(title, { body, icon: '/favicon.svg', data: payload?.data || {} })
+          }).catch(() => {})
+        }
+      }
+      window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { reload: true, silent: true } }))
+    }).then((unsub) => {
+      if (!active) {
+        unsub?.()
+        return
+      }
+      if (typeof unsub === 'function') {
+        unsubscribe = unsub
+      }
+    })
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [canViewNotif, session?.accessToken])
 
   useEffect(() => {
     if (!notifPopoverOpen) return
@@ -72,10 +131,14 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
     let active = true
     notificationsApi
       .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
-      .then((data) => {
+      .then(({ items, totalRecords, unreadCount: serverUnread }) => {
         if (!active) return
-        const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
-        setNotifications(list)
+        lastNotifFetchAtRef.current = Date.now()
+        lastNotifSignatureRef.current = `${serverUnread}|${totalRecords}|${items
+          .map((n) => `${n.ma_thong_bao}:${n.thoi_diem_doc || ''}`)
+          .join(',')}`
+        setNotifications(items)
+        setUnreadCount(serverUnread)
       })
       .catch(() => {})
     return () => {
@@ -83,6 +146,72 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
       controller.abort()
     }
   }, [canViewNotif, session?.accessToken, pathname, notifRefreshTick])
+
+  useEffect(() => {
+    if (!canViewNotif || !session?.accessToken) return
+    let active = true
+    let inFlightController = null
+
+    function syncNotifications({ forceNotifyPage = false } = {}) {
+      if (!active) return
+      inFlightController?.abort()
+      const controller = new AbortController()
+      inFlightController = controller
+      notificationsApi
+        .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
+        .then(({ items, totalRecords, unreadCount: serverUnread }) => {
+          if (!active) return
+          lastNotifFetchAtRef.current = Date.now()
+          const nextSignature = `${serverUnread}|${totalRecords}|${items
+            .map((n) => `${n.ma_thong_bao}:${n.thoi_diem_doc || ''}`)
+            .join(',')}`
+          const changed = lastNotifSignatureRef.current !== '' && lastNotifSignatureRef.current !== nextSignature
+          lastNotifSignatureRef.current = nextSignature
+          setNotifications(items)
+          setUnreadCount(serverUnread)
+          if (changed || forceNotifyPage) {
+            window.dispatchEvent(
+              new CustomEvent('mayday:notifications-updated', {
+                detail: { reload: true, silent: true, source: 'shell' },
+              }),
+            )
+          }
+        })
+        .catch(() => {})
+    }
+
+    function onServiceWorkerMessage(event) {
+      if (event?.data?.type === 'MAYDAY_PUSH_RECEIVED') {
+        syncNotifications({ forceNotifyPage: true })
+      }
+    }
+
+    function onVisibleOrFocus() {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastNotifFetchAtRef.current < 3000) return
+      syncNotifications()
+    }
+
+    const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : null
+    sw?.addEventListener?.('message', onServiceWorkerMessage)
+    document.addEventListener('visibilitychange', onVisibleOrFocus)
+    window.addEventListener('focus', onVisibleOrFocus)
+
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncNotifications()
+      }
+    }, 10000)
+
+    return () => {
+      active = false
+      inFlightController?.abort()
+      sw?.removeEventListener?.('message', onServiceWorkerMessage)
+      document.removeEventListener('visibilitychange', onVisibleOrFocus)
+      window.removeEventListener('focus', onVisibleOrFocus)
+      window.clearInterval(pollId)
+    }
+  }, [canViewNotif, session?.accessToken])
 
   function handleSelectNotif(item) {
     setNotifPopoverOpen(false)
@@ -94,23 +223,27 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
     setSelectedNotif(null)
     if (!current || isNotificationRead(current)) return
 
-    const nextItem = { ...current, thoi_diem_doc: new Date().toISOString() }
-    setNotifications((prev) =>
-      prev.map((n) => (String(n.ma_thong_bao) === String(current.ma_thong_bao) ? nextItem : n)),
-    )
-    window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
-
     if (session?.accessToken) {
       notificationsApi
         .markAsRead(current.ma_thong_bao, { accessToken: session.accessToken })
         .then((updated) => {
-          const resolved = updated?.ma_thong_bao ? updated : nextItem
+          const resolved = updated?.ma_thong_bao
+            ? updated
+            : { ...current, thoi_diem_doc: new Date().toISOString(), is_read: true }
+          const nextUnread = Math.max(0, unreadCount - 1)
           setNotifications((prev) =>
             prev.map((n) => (String(n.ma_thong_bao) === String(current.ma_thong_bao) ? resolved : n)),
           )
-          window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: resolved } }))
+          setUnreadCount(nextUnread)
+          window.dispatchEvent(
+            new CustomEvent('mayday:notifications-updated', {
+              detail: { item: resolved, unreadCount: nextUnread, skipSelfRefetch: true },
+            }),
+          )
         })
-        .catch(() => {})
+        .catch(() => {
+          // Thất bại -> giữ nguyên trạng thái cũ
+        })
     }
   }
   return (

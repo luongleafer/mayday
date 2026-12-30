@@ -1,6 +1,5 @@
 package mayday.repositories;
 
-import mayday.dto.MedicalRecord;
 import mayday.entities.hosobenhan.HoSoBenhAn;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,15 +23,26 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
     boolean existsByMaHoSoAndMaBenhNhan(Long maHoSo, Long maBenhNhan);
 
     @Query("""
-            select new mayday.dto.MedicalRecord(h.maHoSo, h.maBenhNhan, h.trangThai, visit.danDo)
+            select h.maHoSo as medicalRecordId, h.maBenhNhan as patientId, patient.hoTen as patientName,
+                   h.trangThai as status, visit.maBacSi as assignedDoctorId, doctor.hoTen as assignedDoctorName,
+                   h.loaiBenhAn as recordType, h.maMauBanDau as initialTemplateId,
+                   h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt,
+                   visit.danDo as instructions
             from HoSoBenhAn h
+            join Nguoi patient on patient.maNguoi = h.maBenhNhan
             left join PhienKham visit on visit.maHoSo = h.maHoSo and visit.lanKhamThu = (
                 select max(p.lanKhamThu) from PhienKham p where p.maHoSo = h.maHoSo
             )
+            left join visit.bacSi staff
+            left join staff.nguoi doctor
             where h.maBenhNhan = :maBenhNhan and (:trangThai is null or h.trangThai = :trangThai)
             order by h.maHoSo desc limit :limit offset :offset
             """)
-    List<MedicalRecord> findHistory(String trangThai, Long maBenhNhan, Integer limit, Long offset);
+    List<RecordHistoryRow> findHistory(String trangThai, Long maBenhNhan, Integer limit, Long offset);
+
+    interface RecordHistoryRow extends RecordListRow {
+        String getInstructions();
+    }
 
     @Query("""
             select h.maHoSo as medicalRecordId, h.maBenhNhan as patientId, patient.hoTen as patientName,

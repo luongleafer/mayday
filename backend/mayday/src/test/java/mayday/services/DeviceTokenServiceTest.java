@@ -70,4 +70,16 @@ class DeviceTokenServiceTest {
         assertEquals("fcm-token", response.getData().token());
         verify(taiKhoanRepository).findActiveAccountIdByPersonId(101L);
     }
+
+    @Test
+    void unregistersFcmTokenForAuthenticatedAccount() {
+        when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
+
+        var response = deviceTokenService.unregisterToken(101L, " fcm-token ", "NGUOI_DUNG_TAT");
+
+        assertEquals("1000", response.getCode());
+        assertEquals(1, response.getData().get("removed_count"));
+        verify(taiKhoanRepository).findActiveAccountIdByPersonId(101L);
+    }
 }

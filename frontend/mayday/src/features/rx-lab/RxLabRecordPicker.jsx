@@ -3,14 +3,13 @@ import { medicalRecordsApi, medicalRecordErrorMessage } from '../medical-records
 import {
   formatDateTime,
   formatRecordCode,
-  getStatusMeta,
   isClinician,
   isDoctor,
   isPatientOnly,
 } from '../medical-records/model/medicalRecords.js'
 import { formatPatientCode } from '../patients/model/patients.js'
 import { StatusBadge } from '../medical-records/components/StatusBadge.jsx'
-import { parseRecordIdInput } from './model/rxLab.js'
+import { formatRecordPickerOptionLabel, parseRecordIdInput } from './model/rxLab.js'
 
 export function RxLabRecordPicker({
   session,
@@ -49,9 +48,9 @@ export function RxLabRecordPicker({
         if (isClinician(session)) {
           const doctorFilter = isDoctor(session) && session?.userId
             ? {
-                assignedDoctorId: session.userId,
-                ...(onlyAssignedInProgress ? { status: 'in_progress' } : {}),
-              }
+              assignedDoctorId: session.userId,
+              ...(onlyAssignedInProgress ? { status: 'in_progress' } : {}),
+            }
             : onlyAssignedInProgress
               ? { status: 'in_progress' }
               : {}
@@ -79,6 +78,35 @@ export function RxLabRecordPicker({
             { accessToken: session.accessToken, signal: controller.signal },
           )
           items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : []
+          const needEnrich = items.filter(
+            (item) =>
+              item?.medical_record_id != null &&
+              !item.template_id &&
+              !item.record_type &&
+              !item.assigned_doctor_name &&
+              !item.created_at,
+          )
+          if (needEnrich.length > 0) {
+            const settled = await Promise.allSettled(
+              needEnrich.map((item) =>
+                medicalRecordsApi.detail(item.medical_record_id, {
+                  accessToken: session.accessToken,
+                  signal: controller.signal,
+                }),
+              ),
+            )
+            if (!active) return
+            const detailById = new Map()
+            settled.forEach((res) => {
+              if (res.status === 'fulfilled' && res.value?.medical_record_id != null) {
+                detailById.set(String(res.value.medical_record_id), res.value)
+              }
+            })
+            items = items.map((item) => {
+              const detail = detailById.get(String(item.medical_record_id))
+              return detail ? { ...item, ...detail } : item
+            })
+          }
         }
         if (!active) return
         setRecords(items)
@@ -195,7 +223,7 @@ export function RxLabRecordPicker({
       <div className="rxlab-card rxlab-selector-card">
         <div className="rxlab-selector-grid">
           <label className="rxlab-field">
-            <span className="rxlab-field-label">Chọn bệnh nhân</span>
+            <span className="rxlab-field-label">Chọn hồ sơ bệnh án</span>
             <select
               className="rxlab-input-sm"
               value={parseRecordIdInput(selectedRecordId)}
@@ -204,22 +232,20 @@ export function RxLabRecordPicker({
             >
               <option value="">
                 {loadingList
-                  ? 'Đang tải danh sách bệnh nhân...'
+                  ? 'Đang tải danh sách hồ sơ bệnh án...'
                   : records.length === 0
                     ? (onlyAssignedInProgress
-                      ? 'Không có bệnh án đang khám do bạn phụ trách'
-                      : 'Chưa có bệnh nhân nào')
+                      ? 'Không có hồ sơ bệnh án đang khám do bạn phụ trách'
+                      : 'Chưa có hồ sơ bệnh án nào')
                     : (onlyAssignedInProgress
-                      ? '-- Chọn bệnh nhân đang khám --'
-                      : '-- Chọn bệnh nhân --')}
+                      ? '-- Chọn hồ sơ bệnh án --'
+                      : '-- Chọn hồ sơ bệnh án --')}
               </option>
               {records.map((item) => {
                 const id = String(item.medical_record_id ?? item.record_id ?? item.id)
-                const patientName = item.patient_name || item.full_name || 'Bệnh nhân'
-                const statusMeta = getStatusMeta(item.status)
                 return (
                   <option key={id} value={id}>
-                    {patientName} ({statusMeta.label})
+                    {formatRecordPickerOptionLabel(item, { patientOnly: isPatientOnly(session) })}
                   </option>
                 )
               })}
@@ -255,7 +281,10 @@ export function RxLabRecordPicker({
         <div className="rxlab-card rxlab-summary-card">
           <div className="rxlab-summary-head">
             <h2 className="rxlab-summary-name">
-              {recordDetail.patient_name || recordDetail.full_name || 'Bệnh nhân'}
+              {recordDetail.patient_name ||
+                recordDetail.full_name ||
+                (isPatientOnly(session) ? session?.user?.full_name : '') ||
+                'Bệnh nhân'}
             </h2>
             {recordDetail.status && <StatusBadge status={recordDetail.status} />}
           </div>

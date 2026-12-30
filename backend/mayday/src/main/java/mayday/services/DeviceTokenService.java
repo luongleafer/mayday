@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -67,5 +68,35 @@ public class DeviceTokenService {
                 thietBi.getThoiDiemCapNhat()
         );
         return ApiResponse.ok(data);
+    }
+
+    @Transactional
+    public ApiResponse<Map<String, Object>> unregisterToken(
+            Long maNguoi,
+            String fcmToken,
+            String reason) {
+        Long maTaiKhoan = taiKhoanRepository.findActiveAccountIdByPersonId(maNguoi)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED,
+                        "Không tìm thấy tài khoản đang hoạt động."
+                ));
+
+        if (fcmToken == null || fcmToken.isBlank()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.NOT_ENOUGH_PARAMETER,
+                    "Thiếu FCM token để gỡ đăng ký."
+            );
+        }
+
+        String lyDo = (reason == null || reason.isBlank()) ? "NGUOI_DUNG_TAT" : reason.trim().toUpperCase(Locale.ROOT);
+        Integer removed = jdbcTemplate.queryForObject("""
+                SELECT public.fn_go_thiet_bi(
+                    'FCM'::text, ?::text, ?::text, ?::bigint
+                )
+                """, Integer.class, fcmToken.trim(), lyDo, maTaiKhoan);
+
+        return ApiResponse.ok(Map.of("removed_count", removed == null ? 0 : removed));
     }
 }

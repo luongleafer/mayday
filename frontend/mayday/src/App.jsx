@@ -4,6 +4,9 @@ import { clearSession, restoreSession, saveSession } from './features/auth/sessi
 import { AppRouter } from './app/AppRouter.jsx'
 import './App.css'
 import { accountApi } from './features/auth/accountApi.js'
+import { notificationsApi } from './features/notifications/api/notifications.js'
+import { getFcmStorageKey } from './features/notifications/model/notifications.js'
+import { deleteRealFcmToken } from './shared/firebase/messaging.js'
 
 function App() {
   const [auth, setAuth] = useState(() => ({ session: restoreSession() }))
@@ -20,7 +23,25 @@ function App() {
   }
 
   async function signOut() {
-    const accessToken = auth.session?.accessToken
+    const currentSession = auth.session
+    const accessToken = currentSession?.accessToken
+    const fcmStorageKey = getFcmStorageKey(currentSession)
+    let fcmToken
+    try {
+      fcmToken = localStorage.getItem(fcmStorageKey) || ''
+    } catch {
+      fcmToken = ''
+    }
+    if (fcmToken && accessToken) {
+      await notificationsApi.unregisterDeviceToken({ fcmToken }, { accessToken }).catch(() => {})
+    }
+    await deleteRealFcmToken().catch(() => {})
+    try {
+      localStorage.removeItem(fcmStorageKey)
+    } catch {
+      // ignore storage restrictions
+    }
+
     let notice
     try {
       await accountApi.logout({ accessToken })

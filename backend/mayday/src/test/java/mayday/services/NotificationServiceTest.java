@@ -17,10 +17,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +41,9 @@ class NotificationServiceTest {
 
     @Mock
     private EntityManager entityManager;
+
+    @Mock
+    private FcmPushService fcmPushService;
 
     @InjectMocks
     private NotificationService notificationService;
@@ -61,10 +67,10 @@ class NotificationServiceTest {
 
         var response = notificationService.getNotifications(101L, 1, 20);
 
-        assertEquals("1000", response.getCode());
-        assertEquals(1, response.getData().size());
-        assertEquals(17L, response.getData().getFirst().maThongBao());
-        assertEquals("DON_THUOC", response.getData().getFirst().maLoaiThongBao());
+        assertEquals("1000", response.code());
+        assertEquals(1, response.data().size());
+        assertEquals(17L, response.data().getFirst().maThongBao());
+        assertEquals("DON_THUOC", response.data().getFirst().maLoaiThongBao());
         verify(taiKhoanRepository).findActiveAccountIdByPersonId(101L);
         verify(thongBaoRepository).findVisibleNotifications(42L, "DRMAYDAY_WEB", PageRequest.of(0, 20));
     }
@@ -143,5 +149,25 @@ class NotificationServiceTest {
         when(thongBaoRepository.findById(17L)).thenReturn(Optional.of(notification));
 
         assertThrows(ApiException.class, () -> notificationService.deleteNotification(101L, 17L));
+    }
+
+    @Test
+    void savesAndDispatchesTestPushNotification() {
+        ThongBao saved = new ThongBao();
+        saved.setMaThongBao(55L);
+        saved.setMaTaiKhoan(42L);
+        saved.setMaLoaiThongBao("HE_THONG");
+        saved.setMaUngDung("DRMAYDAY_WEB");
+        saved.setTieuDe("Tiêu đề thử");
+        saved.setNoiDung("Nội dung thử");
+
+        when(taiKhoanRepository.findActiveAccountIdByPersonId(101L)).thenReturn(Optional.of(42L));
+        when(thongBaoRepository.save(org.mockito.ArgumentMatchers.any(ThongBao.class))).thenReturn(saved);
+
+        var response = notificationService.sendTestNotification(101L, "Tiêu đề thử", "Nội dung thử");
+
+        assertEquals("1000", response.getCode());
+        assertEquals(55L, response.getData().maThongBao());
+        verify(fcmPushService).sendToAccount(eq(42L), eq("Tiêu đề thử"), eq("Nội dung thử"), anyMap());
     }
 }
