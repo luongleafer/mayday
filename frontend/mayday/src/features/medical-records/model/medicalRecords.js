@@ -154,6 +154,34 @@ export function canCreateCustomRecord(session) {
   return isDoctor(session)
 }
 
+const FINISH_VISIT_FIELDS = ['next_date', 'follow_up_date', 'summary', 'planned', 'instruction', 'instructions']
+
+export function canFinishVisitSession(session, detail, patientSelf = false) {
+  if (patientSelf || !isDoctor(session) || !detail) return false
+  const status = String(detail.status ?? '').trim().toLowerCase()
+  if (['completed', 'finished', 'done', 'cancelled'].includes(status)) return false
+  if (FINISH_VISIT_FIELDS.some((field) => detail[field] != null)) return false
+  return true
+}
+
+export function buildFinishSessionPayload({ nextDate = '', summary = '', planned = '', instruction = '' } = {}) {
+  const payload = {}
+  const cleanDate = String(nextDate ?? '').trim()
+  if (cleanDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      throw new Error('Ngày hẹn tái khám không hợp lệ.')
+    }
+    payload.next_date = cleanDate
+  }
+  const cleanSummary = String(summary ?? '').trim()
+  if (cleanSummary) payload.summary = cleanSummary
+  const cleanPlanned = String(planned ?? '').trim()
+  if (cleanPlanned) payload.planned = cleanPlanned
+  const cleanInstruction = String(instruction ?? '').trim()
+  if (cleanInstruction) payload.instruction = cleanInstruction
+  return payload
+}
+
 export function buildCustomRecordPayload({ templateId, patientId }) {
   const parsedTemplateId = Number(templateId)
   if (!Number.isSafeInteger(parsedTemplateId) || parsedTemplateId <= 0) {

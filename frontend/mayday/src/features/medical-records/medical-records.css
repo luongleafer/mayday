@@ -11,6 +11,13 @@
   gap: 16px;
 }
 
+.mr-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .mr-heading h1 {
   margin: 0;
   color: var(--ink);
@@ -730,5 +737,7 @@
 .create-visit-fields label { display: grid; gap: 8px; }
 .mr-custom-record-fields { border: 0; padding: 0; display: grid; gap: 14px; margin: 18px 0 0; }
 .mr-custom-record-fields label { display: grid; gap: 8px; font-weight: 600; color: var(--ink); }
+.mr-finish-visit-fields { border: 0; padding: 0; display: grid; gap: 16px; margin: 0; }
+.mr-finish-visit-fields label { display: grid; gap: 6px; font-weight: 600; color: var(--ink); }
 .mr-template-desc { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .mr-page .breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
