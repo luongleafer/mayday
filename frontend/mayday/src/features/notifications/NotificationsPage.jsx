@@ -9,13 +9,14 @@ import { formatDateTime } from '../medical-records/model/medicalRecords.js'
 import { paginationBounds } from '../patients/model/patients.js'
 import { notificationErrorMessage, notificationsApi } from './api/notifications.js'
 import {
-  buildDeviceFcmToken,
   detectBrowserDeviceType,
   getFcmStorageKey,
   getNotificationReferenceLabel,
   getNotificationTypeMeta,
   isNotificationRead,
 } from './model/notifications.js'
+import './notifications.css'
+import { requestRealFcmToken } from '../../shared/firebase/messaging.js'
 import './notifications.css'
 
 const PAGE_LIMIT = 10
@@ -49,6 +50,8 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   const allowed = canAccess(session, 'notifications:view')
   const [items, setItems] = useState([])
   const [totalRecords, setTotalRecords] = useState(0)
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [reloadTick, setReloadTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
@@ -87,9 +90,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
           { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
         )
         if (!active) return
-        const raw = envelope?.data
-        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
-        const total = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
+
         setItems(list)
         setTotalRecords(
           Number.isFinite(total) && total > 0
@@ -98,7 +99,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         )
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
-        if (err?.status === 401) {
+        if (String(err?.code ?? '') === '9998' || err?.status === 401) {
           onExpired?.()
           return
         }
@@ -146,7 +147,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setItems((prev) => prev.map((it) => (String(it.ma_thong_bao) === String(current.ma_thong_bao) ? nextItem : it)))
       window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
     } catch (err) {
-      if (err?.status === 401) {
+      if (String(err?.code ?? '') === '9998' || err?.status === 401) {
         onExpired?.()
         return
       }
@@ -166,9 +167,15 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       }
       setDeleteTarget(null)
       setBanner({ tone: 'success', text: 'Đã xóa thông báo.' })
+
+      if (items.length === 1 && page > 1) {
+        setPage((p) => p - 1)
+      } else {
+        setReloadTick((t) => t + 1)
+      }
       window.dispatchEvent(new CustomEvent('mayday:notifications-updated'))
     } catch (err) {
-      if (err?.status === 401) {
+      if (String(err?.code ?? '') === '9998' || err?.status === 401) {
         onExpired?.()
         return
       }
@@ -179,16 +186,22 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     }
   }
 
+
   async function handleEnablePush() {
     if (pushBusy) return
     setPushBusy(true)
     setPushError('')
     setBanner(null)
     try {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        await Notification.requestPermission()
+      if (typeof Notification === 'undefined') {
+        throw new Error('Trình duyệt không hỗ trợ thông báo đẩy.')
       }
-      if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+      const permission =
+          Notification.permission === 'default'
+              ? await Notification.requestPermission()
+              : Notification.permission
+
+      if (permission !== 'granted') {
         setPushError('Trình duyệt đang chặn quyền thông báo. Vui lòng bật lại trong cài đặt trình duyệt.')
         setPushConfirm(null)
         return
@@ -199,21 +212,25 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       } catch {
         existing = ''
       }
+      // 1. Lấy FCM token thật từ Firebase
       const fcmToken = buildDeviceFcmToken(existing)
+      // 2. Đăng ký token với backend Spring Boot
       await notificationsApi.registerDeviceToken(
-        { fcmToken, deviceType: detectBrowserDeviceType() },
-        { accessToken: session.accessToken },
+          { fcmToken, deviceType: detectBrowserDeviceType() },
+          { accessToken: session.accessToken }
       )
+
+      // 3. Chỉ lưu và chuyển trạng thái "Đã bật" khi cả 2 bước trên thành công
       try {
-        localStorage.setItem(fcmStorageKey, fcmToken)
+        localStorage.setItem(FCM_STORAGE_KEY, fcmToken)
       } catch {
         // ignore storage restrictions
       }
-      setPushOverride({ key: fcmStorageKey, registered: true })
+      setPushOverride({ key: FCM_STORAGE_KEY, registered: true })
       setPushConfirm(null)
       setBanner({ tone: 'success', text: 'Đã bật thông báo đẩy của tài khoản này.' })
     } catch (err) {
-      if (err?.status === 401) {
+      if (String(err?.code ?? '') === '9998' || err?.status === 401) {
         onExpired?.()
         return
       }
@@ -224,9 +241,11 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     }
   }
 
-  function handleDisablePush() {
+  async function handleDisablePush() {
     if (pushBusy) return
+    setPushBusy(true)
     setPushError('')
+    setBanner(null)
     try {
       localStorage.removeItem(fcmStorageKey)
     } catch {
@@ -235,6 +254,16 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     setPushOverride({ key: fcmStorageKey, registered: false })
     setPushConfirm(null)
     setBanner({ tone: 'success', text: 'Đã tắt thông báo đẩy của tài khoản này.' })
+  } catch (err) {
+      if (String(err?.code ?? '') === '9998' || err?.status === 401) {
+        onExpired?.()
+        return
+      }
+      setPushConfirm(null)
+      setPushError(notificationErrorMessage(err, 'Không tắt được thông báo đẩy.'))
+    } finally {
+      setPushBusy(false)
+    }
   }
 
   const unreadCount = items.filter((item) => !isNotificationRead(item)).length

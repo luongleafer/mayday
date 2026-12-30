@@ -4,6 +4,42 @@ export function parseNotificationsRoute(pathname) {
   return null
 }
 
+export function normalizeNotificationItem(raw) {
+  if (!raw || typeof raw !== 'object') return null
+
+  const id = raw.ma_thong_bao ?? raw.id
+  const readAt = raw.thoi_diem_doc ?? raw.read_at ?? null
+
+  let dataObj = {}
+  const rawData = raw.du_lieu ?? raw.data
+  if (rawData && typeof rawData === 'object' && !Array.isArray(rawData)) {
+    dataObj = rawData
+  } else if (typeof rawData === 'string' && rawData.trim()) {
+    try {
+      const parsed = JSON.parse(rawData)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        dataObj = parsed
+      }
+    } catch {
+      dataObj = {}
+    }
+  }
+
+  return {
+    id,
+    title: raw.tieu_de ?? raw.title ?? '',
+    body: raw.noi_dung ?? raw.body ?? '',
+    type: raw.ma_loai_thong_bao ?? raw.type ?? 'HE_THONG',
+    created_at: raw.thoi_diem_tao ?? raw.created_at ?? null,
+    read_at: readAt,
+    is_read: readAt !== null && readAt !== undefined && String(readAt).trim() !== ''
+        ? true
+        : Boolean(raw.is_read === true || raw.is_read === 1 || raw.is_read === '1'),
+    data: dataObj,
+    reference_id: raw.reference_id ?? dataObj.reference_id ?? dataObj.ma_ho_so ?? dataObj.ma_phien_kham ?? null,
+  }
+}
+
 export function isNotificationRead(item) {
   return Boolean(item?.thoi_diem_doc)
 }
@@ -49,12 +85,3 @@ export function detectBrowserDeviceType() {
   return 'web'
 }
 
-export function buildDeviceFcmToken(existingToken = '') {
-  const cleaned = String(existingToken ?? '').trim()
-  if (cleaned) return cleaned
-  const randomPart =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-  return `web-fcm-${randomPart}`
-}

@@ -26,7 +26,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
   const [notifRefreshTick, setNotifRefreshTick] = useState(0)
   const notifWrapRef = useRef(null)
   const canViewNotif = canAccess(session, 'notifications:view')
-  const unreadCount = notifications.filter((n) => !isNotificationRead(n)).length
+  const [unreadCount, setUnreadCount] = useState(0)
 
   function toggleSidebar() {
     const next = !sidebarCollapsed
@@ -41,6 +41,9 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
         setNotifications((prev) =>
           prev.map((n) => (String(n.ma_thong_bao) === String(updatedItem.ma_thong_bao) ? updatedItem : n)),
         )
+      }
+      if (typeof event?.detail?.unreadCount === 'number') {
+        setUnreadCount(event.detail.unreadCount)
       }
       setNotifRefreshTick((t) => t + 1)
     }
@@ -71,13 +74,13 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
     const controller = new AbortController()
     let active = true
     notificationsApi
-      .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
-      .then((data) => {
-        if (!active) return
-        const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
-        setNotifications(list)
-      })
-      .catch(() => {})
+        .list({ page: 1, limit: 20 }, { accessToken: session.accessToken, signal: controller.signal })
+        .then(({ items, unreadCount: serverUnread }) => {
+          if (!active) return
+          setNotifications(items)
+          setUnreadCount(serverUnread)
+        })
+        .catch(() => {})
     return () => {
       active = false
       controller.abort()
@@ -108,10 +111,12 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
           setNotifications((prev) =>
             prev.map((n) => (String(n.ma_thong_bao) === String(current.ma_thong_bao) ? resolved : n)),
           )
+          setUnreadCount((c) => Math.max(0, c - 1))
           window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: resolved } }))
         })
-        .catch(() => {})
-    }
+        .catch(() => {
+          // Thất bại -> giữ nguyên trạng thái cũ
+        })
   }
   return (
     <div className="app-shell resource-shell">
