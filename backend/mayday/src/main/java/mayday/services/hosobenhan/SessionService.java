@@ -1,6 +1,7 @@
 package mayday.services.hosobenhan;
 
 import lombok.RequiredArgsConstructor;
+import mayday.annotations.SetDoctor;
 import mayday.dto.requests.CreateSessionRequest;
 import mayday.dto.requests.FinishSessionRequest;
 import mayday.dto.responses.CreateSessionResponse;
@@ -38,7 +39,7 @@ public class SessionService {
     @Transactional
     public CreateSessionResponse createSession(Long recordId, CreateSessionRequest request, Long doctorId) {
         jdbcTemplate.query("select ma_ho_so from public.hosobenhan where ma_ho_so = ? for update",
-                (row, index) -> row.getLong(1), recordId);
+                           (row, index) -> row.getLong(1), recordId);
         HoSoBenhAn record = medicalRecordRepository.findById(recordId)
                 .orElseThrow(() -> new NotFoundException("medical record", recordId));
         if (!"in_progress".equals(record.getTrangThai())) {
@@ -73,11 +74,11 @@ public class SessionService {
                 throw MedicalRecordException.forbidden();
             }
             boolean available = Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
-                    select exists (select 1 from public.maubieu
-                    where ma_mau = ? and loai_mau = 'BENH_AN'
-                      and (trang_thai = 'DANG_DUNG' or ?)
-                      and (pham_vi_chia_se = 'CONG_KHAI' or ma_nguoi_tao = ?))
-                    """, Boolean.class, templateId, visitNumber == 1, doctorId));
+                                                                                        select exists (select 1 from public.maubieu
+                                                                                        where ma_mau = ? and loai_mau = 'BENH_AN'
+                                                                                          and (trang_thai = 'DANG_DUNG' or ?)
+                                                                                          and (pham_vi_chia_se = 'CONG_KHAI' or ma_nguoi_tao = ?))
+                                                                                        """, Boolean.class, templateId, visitNumber == 1, doctorId));
             if (!available) {
                 throw new InvalidParameterValueException("Medical record template is unavailable");
             }
@@ -89,17 +90,17 @@ public class SessionService {
         String sessionType = request.sessionType() == null || request.sessionType().isBlank()
                 ? type : request.sessionType();
         Long sessionId = jdbcTemplate.queryForObject("""
-                insert into public.phienkham
-                    (ma_ho_so, ma_bac_si, ma_phong_kham, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham, ma_mau)
-                values (?, ?, ?, ?, ?, ?, ?, ?) returning ma_phien_kham
-                """, Long.class, recordId, doctorId, request.roomId(), type, date, visitNumber, sessionType, templateId);
+                                                             insert into public.phienkham
+                                                                 (ma_ho_so, ma_bac_si, ma_phong_kham, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham, ma_mau)
+                                                             values (?, ?, ?, ?, ?, ?, ?, ?) returning ma_phien_kham
+                                                             """, Long.class, recordId, doctorId, request.roomId(), type, date, visitNumber, sessionType, templateId);
         switch (type) {
             case "CAP" -> jdbcTemplate.update("insert into public.phienkhamcap (ma_phien_kham) values (?)", sessionId);
             case "MAN" -> jdbcTemplate.update("insert into public.phienkhamman (ma_phien_kham) values (?)", sessionId);
             case "TUY_CHINH" -> jdbcTemplate.update("""
-                    insert into public.phieutraloi (ma_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi, ma_phien_kham)
-                    values (?, ?, ?, ?, ?)
-                    """, templateId, record.getMaBenhNhan(), recordId, doctorId, sessionId);
+                                                            insert into public.phieutraloi (ma_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi, ma_phien_kham)
+                                                            values (?, ?, ?, ?, ?)
+                                                            """, templateId, record.getMaBenhNhan(), recordId, doctorId, sessionId);
             default -> throw new InvalidParameterValueException("Unsupported medical record type");
         }
         return new CreateSessionResponse(recordId, sessionId, request.roomId(), date, templateId, sessionType);
@@ -107,6 +108,7 @@ public class SessionService {
 
     @PreAuthorize("hasRole('doctor')")
     @Transactional
+    @SetDoctor
     public FinishSessionResponse finishSession(Long sessionId, FinishSessionRequest request, Long doctorId) {
         if (sessionId == null || sessionId <= 0) {
             throw new InvalidParameterValueException("Invalid session id");
