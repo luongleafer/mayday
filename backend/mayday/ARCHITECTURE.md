@@ -36,12 +36,12 @@ generated object key in `tepdinhkem.duong_dan_luu_tru`; response DTOs include a
 signed URL and its typed `file_url_expires_at` timestamp. Patients may upload,
 list, delete, link, and unlink only their own media. Attachment ownership is
 checked by account ID while the external user ID and JWT subject are person
-IDs. Doctors may only read answer images when assigned to the exact session
-referenced by the answer; a record-level assignment without that session is
-insufficient. Other roles, including admins, do not receive a media
-authorization bypass. Batch and single answer linking lock the answer row in a
-transaction before checking the shared ten-image limit; a failed batch rolls
-back all of its mappings. Removing an answer link leaves its attachment intact;
+IDs. Doctors are read-only for patients assigned to them through a visit
+session on the relevant medical record, across answer images, the attachment
+library, and lesion episode/location/photo reads. Admins and receptionists
+have no clinical media access. Batch and single answer linking lock the answer
+row in a transaction before checking the shared ten-image limit; a failed batch
+rolls back all of its mappings. Removing an answer link leaves its attachment intact;
 attachment deletion checks the lesion-photo foreign key and deletes the GCS
 object only after its database row commits.
 

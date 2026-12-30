@@ -3,16 +3,11 @@ import { navigate } from '../../app/navigation.js'
 import { formatDateTime, formatRecordCode } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
 import { createEmptyMedicineRow, validatePrescriptionForm } from './model/rxLab.js'
-import { eligibleSessions, resolveSessionId } from './model/rxLab.js'
-import { MedicalSessionPicker } from './MedicalSessionPicker.jsx'
 import { RxLabRecordPicker } from './RxLabRecordPicker.jsx'
 
 export function PrescriptionsView({ session, routeRecordId, onExpired }) {
   const [selectedRecordId, setSelectedRecordId] = useState(routeRecordId || '')
   const [recordDetail, setRecordDetail] = useState(null)
-  const [sessionChoice, setSessionChoice] = useState('')
-  const sessions = eligibleSessions(recordDetail, selectedRecordId)
-  const medicalSessionId = resolveSessionId(sessions, sessionChoice)
   const [note, setNote] = useState('')
   const [items, setItems] = useState(() => [createEmptyMedicineRow(1)])
   const [rowCounter, setRowCounter] = useState(2)
@@ -64,7 +59,7 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
     setSubmitError(null)
 
     const check = validatePrescriptionForm({ recordId: selectedRecordId, items })
-    if (!medicalSessionId || !check.valid) {
+    if (!check.valid) {
       setValidationErrors(check.errors)
       return
     }
@@ -74,7 +69,6 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
     try {
       const created = await rxLabApi.createPrescription(session.accessToken, {
         medicalRecordId: check.parsedRecordId,
-        medicalSessionId,
         note,
         items,
       })
@@ -130,7 +124,6 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
         onSelectRecordId={(id) => {
           if (id !== selectedRecordId) {
             setRecordDetail(null)
-            setSessionChoice('')
           }
           setSelectedRecordId(id)
           setCreatedPrescription(null)
@@ -240,10 +233,6 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
               <h2 className="rxlab-card-title">Đơn thuốc</h2>
               <p className="rxlab-card-sub">Nhập danh sách thuốc được kê cho bệnh nhân.</p>
             </div>
-
-            <MedicalSessionPicker sessions={sessions} value={medicalSessionId}
-              onChange={setSessionChoice} recordDetail={recordDetail}
-              hasSessionList={Array.isArray(recordDetail?.sessions)} />
 
             {submitError && (
               <div className="rxlab-banner rxlab-banner-error" role="alert">
@@ -398,7 +387,7 @@ export function PrescriptionsView({ session, routeRecordId, onExpired }) {
                 : 'Chọn bệnh án để lưu đơn thuốc.'}
             </p>
             <div className="rxlab-actions-row">
-              <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId}>
+              <button type="submit" className="rxlab-btn-primary" disabled={submitting}>
                 {submitting ? 'Đang lưu đơn thuốc...' : 'Kê đơn thuốc mới'}
               </button>
               {backRecordId && (

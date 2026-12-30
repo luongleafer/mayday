@@ -16,6 +16,7 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.ViTriTonThuongRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,6 +40,7 @@ public class LesionLocationService {
     private final DotTonThuongDaRepository dotTonThuongDaRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
+    private final PhienKhamRepository phienKhamRepository;
     private final EntityManager entityManager;
 
     @Transactional
@@ -110,24 +112,35 @@ public class LesionLocationService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasAnyRole('patient','doctor')")
     public ApiResponse<List<LesionLocationItemDto>> getLesionLocationsByEpisode(
             String episodeIdValue,
             Authentication authentication
     ) {
-        Long patientId = resolveAuthenticatedPatientId(authentication);
-        if (!benhNhanRepository.existsById(patientId)) {
-            throw new NotFoundException("patient", patientId);
+        boolean patient = hasRole(authentication, "patient");
+        boolean doctor = hasRole(authentication, "doctor");
+        if (!patient && !doctor) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED,
+                    "Only the patient or assigned doctor may read lesion locations");
+        }
+        Long callerId = resolveAuthenticatedPersonId(authentication);
+        if (patient && !benhNhanRepository.existsById(callerId)) {
+            throw new NotFoundException("patient", callerId);
         }
 
         Long episodeId = parsePositiveId(episodeIdValue, "episode_id");
         DotTonThuongDa episode = dotTonThuongDaRepository.findById(episodeId)
                 .orElseThrow(() -> new NotFoundException("lesion episode", episodeId));
 
-        if (episode.getBenhNhan() == null
-                || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
-            throw new ApiException(HttpStatus.FORBIDDEN,
-                    ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
+        if (patient) {
+            if (episode.getBenhNhan() == null
+                    || !callerId.equals(episode.getBenhNhan().getMaBenhNhan())) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
+            }
+        } else {
+            requireDoctorAssignedToEpisode(episode, callerId);
         }
 
         List<LesionLocationItemDto> data = viTriTonThuongRepository
@@ -254,6 +267,34 @@ public class LesionLocationService {
         viTriTonThuongRepository.delete(location);
         viTriTonThuongRepository.flush();
         return ApiResponseEnum.OK.withData(Map.of());
+    }
+
+    private void requireDoctorAssignedToEpisode(DotTonThuongDa episode, Long doctorId) {
+        if (episode.getBenhAnMayDayMan() == null
+                || !phienKhamRepository.existsByMaHoSoAndMaBacSi(
+                        episode.getBenhAnMayDayMan().getMaHoSo(), doctorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Doctor is not assigned to this lesion episode");
+        }
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities() != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
+    }
+
+    private Long resolveAuthenticatedPersonId(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null || authentication.getName().isBlank()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot identify authenticated user");
+        }
+        try {
+            return Long.parseLong(authentication.getName());
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Cannot identify authenticated user");
+        }
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {

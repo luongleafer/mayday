@@ -55,6 +55,12 @@ test('direct URLs preserve role restrictions including nested pages', () => {
   for (const path of ['/my-medical-record/7/answers', '/my-history', '/lab-results/7']) {
     assert.equal(canAccessRoute(patient, getAppRoute(path)), true, path)
   }
+  for (const path of ['/media', '/media/answer-images', '/lesions/7']) {
+    assert.equal(canAccessRoute(staff, getAppRoute(path)), true, path)
+    assert.equal(canAccessRoute(admin, getAppRoute(path)), false, path)
+  }
+  assert.equal(canAccessRoute({ roles: ['admin'] }, getAppRoute('/prescriptions')), false)
+  assert.equal(canAccessRoute({ roles: ['doctor'] }, getAppRoute('/prescriptions')), true)
   assert.equal(canAccessRoute({ roles: [] }, getAppRoute('/dashboard')), false)
 })
 

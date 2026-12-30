@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mediaApi, mediaError } from '../src/features/media/api.js'
+import { canAccess } from '../src/app/permissions.js'
 
 test('batch answer-image linking uses the shared API client route and envelope', async () => {
   const originalFetch = globalThis.fetch
@@ -39,4 +40,11 @@ test('batch answer-image linking uses the shared API client route and envelope',
 
 test('media error messages cover GCS upload failure response code', () => {
   assert.equal(mediaError({ code: '1007' }), 'Không thể tải ảnh lên kho lưu trữ.')
+})
+
+test('media:view is limited to patient and doctor roles without admin access', () => {
+  for (const role of ['patient', 'doctor', 'admin', 'receptionist', 'unknown']) {
+    const allowed = ['patient', 'doctor'].includes(role)
+    assert.equal(canAccess({ roles: [role] }, 'media:view'), allowed, role)
+  }
 })

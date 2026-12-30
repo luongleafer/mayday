@@ -176,7 +176,10 @@ public class ImageAttachmentService {
 
     @Transactional(readOnly = true)
     public List<ImageAttachmentResponse> getUserAttachments(Long userId, Authentication authentication) {
-        TaiKhoan owner = requirePatient(authentication);
+        if (!hasRole(authentication, "patient") && !hasRole(authentication, "doctor")) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Only the patient or assigned doctor may read image attachments");
+        }
         if (userId == null || userId <= 0) {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "user_id must be a positive number");
@@ -184,8 +187,24 @@ public class ImageAttachmentService {
         if (!taiKhoanRepository.existsByMaNguoi(userId)) {
             throw apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "User not found");
         }
-        requireSameOwner(userId, owner.getMaNguoi());
-        return tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(owner.getMaTaiKhoan())
+        TaiKhoan caller = resolveOwner(authentication);
+        Long targetAccountId;
+        if (hasRole(authentication, "patient")) {
+            requireSameOwner(userId, caller.getMaNguoi());
+            targetAccountId = caller.getMaTaiKhoan();
+        } else if (hasRole(authentication, "doctor")) {
+            if (!phienKhamRepository.existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(userId, caller.getMaNguoi())) {
+                throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                        "Doctor is not assigned to this patient");
+            }
+            TaiKhoan target = taiKhoanRepository.findByNguoi_MaNguoi(userId)
+                    .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "User not found"));
+            targetAccountId = target.getMaTaiKhoan();
+        } else {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Only the patient or assigned doctor may read image attachments");
+        }
+        return tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(targetAccountId)
                 .stream()
                 .map(this::toAttachmentResponse)
                 .toList();
@@ -354,15 +373,16 @@ public class ImageAttachmentService {
 
     @Transactional(readOnly = true)
     public List<AnswerImageResponse> getAnswerImages(Long answerId, Authentication authentication) {
+        if (!hasRole(authentication, "patient") && !hasRole(authentication, "doctor")) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Only the patient or assigned doctor may read answer images");
+        }
         TaiKhoan caller = resolveOwner(authentication);
         AnswerImageContext answer = requireAnswer(answerId);
         if (hasRole(authentication, "patient")) {
             requireOwnedAnswer(answer, caller.getMaNguoi());
-        } else if (hasRole(authentication, "doctor")) {
-            requireDoctorAssignedToAnswer(answer, caller.getMaNguoi());
         } else {
-            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
-                    "Only the patient or assigned doctor may read answer images");
+            requireDoctorAssignedToAnswer(answer, caller.getMaNguoi());
         }
         return answerImageRepository.findByMaCauTraLoiOrderByCreatedAtAsc(answerId)
                 .stream()
@@ -465,12 +485,13 @@ public class ImageAttachmentService {
 
     private void requireDoctorAssignedToAnswer(AnswerImageContext answer, Long doctorId) {
         validateAnswerMedicalRecord(answer);
-        boolean assigned = false;
-        if (answer.sessionId() != null && answer.medicalRecordId() != null) {
-            assigned = phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(
-                    answer.sessionId(), answer.medicalRecordId(), doctorId);
+        boolean assigned;
+        if (answer.medicalRecordId() != null) {
+            assigned = phienKhamRepository.existsByMaHoSoAndMaBacSi(answer.medicalRecordId(), doctorId);
         } else if (answer.sessionId() != null) {
             assigned = phienKhamRepository.existsByMaPhienKhamAndMaBacSi(answer.sessionId(), doctorId);
+        } else {
+            assigned = false;
         }
         if (!assigned) {
             throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,

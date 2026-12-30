@@ -64,9 +64,9 @@ test('9994 is an empty patient list; write errors in 2xx responses remain errors
   } finally { globalThis.fetch = original }
 })
 
-test('patient-only backend permissions are reflected in menu and direct URLs', () => {
+test('lesion read permissions are reflected in menu and direct URLs', () => {
   for (const role of ['admin', 'doctor', 'receptionist', 'patient', 'unknown']) {
-    const session = { roles: [role] }, allowed = role === 'patient'
+    const session = { roles: [role] }, allowed = ['patient', 'doctor'].includes(role)
     assert.equal(canAccess(session, 'lesions:view'), allowed)
     assert.equal(getVisibleResourceGroups(session).some(group => group.items.some(item => item.id === 'lesions')), allowed)
     for (const path of ['/lesions', '/lesions/7', '/lesions/7/8']) assert.equal(canAccessRoute(session, getAppRoute(path)), allowed)

@@ -6,7 +6,7 @@ function cleanText(value) {
 
 export const rxLabApi = {
   // rx01: POST /api/v1/prescriptions
-  createPrescription(accessToken, { medicalRecordId, medicalSessionId, note, items }, signal) {
+  createPrescription(accessToken, { medicalRecordId, note, items }, signal) {
     return apiRequest('/v1/prescriptions', {
       method: 'POST',
       accessToken,
@@ -14,7 +14,6 @@ export const rxLabApi = {
       successCodes: ['1000', '1001'],
       body: {
         medical_record_id: String(medicalRecordId ?? '').trim(),
-        ...(medicalSessionId ? { medical_session_id: String(medicalSessionId) } : {}),
         note: cleanText(note),
         items: (Array.isArray(items) ? items : []).map((item) => ({
           medicine_name: cleanText(item?.medicineName ?? item?.medicine_name),
@@ -28,7 +27,7 @@ export const rxLabApi = {
   },
 
   // lab01: POST /api/v1/lab-requests
-  createLabRequest(accessToken, { medicalRecordId, medicalSessionId, note, items }, signal) {
+  createLabRequest(accessToken, { medicalRecordId, note, items }, signal) {
     return apiRequest('/v1/lab-requests', {
       method: 'POST',
       accessToken,
@@ -36,18 +35,13 @@ export const rxLabApi = {
       successCodes: ['1000', '1001'],
       body: {
         medical_record_id: String(medicalRecordId ?? '').trim(),
-        ...(medicalSessionId ? { medical_session_id: String(medicalSessionId) } : {}),
         note: cleanText(note),
         items: (Array.isArray(items) ? items : []).map((item) => ({
-          test_code: cleanText(item?.testCode),
+          test_name: cleanText(item?.testName ?? item?.test_name),
           description: cleanText(item?.description),
         })),
       },
     })
-  },
-
-  getLabCatalog(_id, options) {
-    return apiRequest('/v1/labs', options)
   },
 
   // lab02: GET /api/v1/lab-results/:recordId
@@ -76,7 +70,7 @@ export function rxLabErrorMessage(err, fallback = 'Không thể thực hiện th
     return 'Vui lòng chọn ít nhất một xét nghiệm.'
   }
   if (code === '8102' || /test name required/i.test(msg)) {
-    return 'Vui lòng chọn xét nghiệm.'
+    return 'Vui lòng nhập tên xét nghiệm.'
   }
   if (code === '3105' || /doctor not assigned/i.test(msg)) {
     return 'Bạn không được phân công cho bệnh án này.'

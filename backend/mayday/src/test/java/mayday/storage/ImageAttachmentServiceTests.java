@@ -287,6 +287,63 @@ class ImageAttachmentServiceTests {
     }
 
     @Test
+    void assignedDoctorCanListPatientAttachmentsWithSignedUrls() {
+        long doctorId = 300L;
+        Authentication doctor = new UsernamePasswordAuthenticationToken(
+                String.valueOf(doctorId), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
+        TaiKhoan doctorAccount = new TaiKhoan();
+        doctorAccount.setMaTaiKhoan(301L);
+        doctorAccount.setMaNguoi(doctorId);
+        when(taiKhoanRepository.findByNguoi_MaNguoi(doctorId)).thenReturn(Optional.of(doctorAccount));
+        when(taiKhoanRepository.existsByMaNguoi(PERSON_ID)).thenReturn(true);
+        when(phienKhamRepository.existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(PERSON_ID, doctorId)).thenReturn(true);
+        when(tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(ACCOUNT_ID))
+                .thenReturn(List.of(attachment(null, null)));
+
+        List<ImageAttachmentResponse> attachments = service.getUserAttachments(PERSON_ID, doctor);
+
+        assertEquals(1, attachments.size());
+        assertEquals("https://storage.example/private-signed-url", attachments.getFirst().fileUrl());
+        assertEquals(OffsetDateTime.parse("2026-12-28T01:15:00Z"),
+                attachments.getFirst().fileUrlExpiresAt());
+        verify(phienKhamRepository)
+                .existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(PERSON_ID, doctorId);
+    }
+
+    @Test
+    void unassignedDoctorCannotListPatientAttachments() {
+        long doctorId = 300L;
+        Authentication doctor = new UsernamePasswordAuthenticationToken(
+                String.valueOf(doctorId), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
+        TaiKhoan doctorAccount = new TaiKhoan();
+        doctorAccount.setMaTaiKhoan(301L);
+        doctorAccount.setMaNguoi(doctorId);
+        when(taiKhoanRepository.findByNguoi_MaNguoi(doctorId)).thenReturn(Optional.of(doctorAccount));
+        when(taiKhoanRepository.existsByMaNguoi(PERSON_ID)).thenReturn(true);
+        when(phienKhamRepository.existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(PERSON_ID, doctorId))
+                .thenReturn(false);
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.getUserAttachments(PERSON_ID, doctor));
+
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+        verify(tepDinhKemRepository, never()).findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(any());
+    }
+
+    @Test
+    void adminCannotListUserAttachments() {
+        Authentication admin = new UsernamePasswordAuthenticationToken(
+                String.valueOf(PERSON_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_admin")));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.getUserAttachments(PERSON_ID, admin));
+
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+        verify(taiKhoanRepository, never()).existsByMaNguoi(any());
+        verify(tepDinhKemRepository, never()).findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(any());
+    }
+
+    @Test
     void attachmentManagementRequiresPatientRoleAndHasNoAdminBypass() {
         Authentication admin = new UsernamePasswordAuthenticationToken(
                 String.valueOf(PERSON_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_admin")));
@@ -487,7 +544,7 @@ class ImageAttachmentServiceTests {
         when(answerContextRepository.findAnswerContext(70L))
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, 90L)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
-        when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(90L, 80L, doctorId))
+        when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, doctorId))
                 .thenReturn(true);
         AnswerImage mapping = new AnswerImage();
         mapping.setId(91L);
@@ -504,6 +561,19 @@ class ImageAttachmentServiceTests {
     }
 
     @Test
+    void adminCannotReadAnswerImages() {
+        Authentication admin = new UsernamePasswordAuthenticationToken(
+                String.valueOf(PERSON_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_admin")));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.getAnswerImages(70L, admin));
+
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+        verifyNoInteractions(answerContextRepository);
+        verify(answerImageRepository, never()).findByMaCauTraLoiOrderByCreatedAtAsc(70L);
+    }
+
+    @Test
     void unassignedDoctorCannotReadAnswerImages() {
         long doctorId = 300L;
         Authentication doctor = new UsernamePasswordAuthenticationToken(
@@ -515,7 +585,7 @@ class ImageAttachmentServiceTests {
         when(answerContextRepository.findAnswerContext(70L))
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, 90L)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
-        when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(90L, 80L, doctorId))
+        when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, doctorId))
                 .thenReturn(false);
 
         ApiException exception = assertThrows(ApiException.class, () -> service.getAnswerImages(70L, doctor));
@@ -525,7 +595,7 @@ class ImageAttachmentServiceTests {
     }
 
     @Test
-    void doctorWithOnlyRecordAssignmentCannotReadWhenAnswerHasNoSession() {
+    void recordAssignedDoctorCanReadAnswerImagesWhenAnswerHasNoSession() {
         long doctorId = 300L;
         Authentication doctor = new UsernamePasswordAuthenticationToken(
                 String.valueOf(doctorId), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
@@ -537,12 +607,17 @@ class ImageAttachmentServiceTests {
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, null)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
         when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, doctorId)).thenReturn(true);
+        AnswerImage mapping = new AnswerImage();
+        mapping.setId(91L);
+        mapping.setMaCauTraLoi(70L);
+        mapping.setTepDinhKem(attachment(null, 17L));
+        when(answerImageRepository.findByMaCauTraLoiOrderByCreatedAtAsc(70L)).thenReturn(List.of(mapping));
 
-        ApiException exception = assertThrows(ApiException.class, () -> service.getAnswerImages(70L, doctor));
+        var images = service.getAnswerImages(70L, doctor);
 
-        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
-        verify(phienKhamRepository, never()).existsByMaHoSoAndMaBacSi(80L, doctorId);
-        verify(answerImageRepository, never()).findByMaCauTraLoiOrderByCreatedAtAsc(70L);
+        assertEquals(1, images.size());
+        assertEquals("55", images.getFirst().attachmentId());
+        verify(phienKhamRepository).existsByMaHoSoAndMaBacSi(80L, doctorId);
     }
 
     @Test
@@ -560,7 +635,7 @@ class ImageAttachmentServiceTests {
         when(answerContextRepository.findAnswerContext(70L))
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, 90L)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
-        when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(90L, 80L, doctorId))
+        when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, doctorId))
                 .thenReturn(true);
         AnswerImage mapping = new AnswerImage();
         mapping.setId(91L);

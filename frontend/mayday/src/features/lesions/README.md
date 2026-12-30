@@ -4,7 +4,7 @@
 
 ## Hợp đồng API
 
-Base `/api/v1`. Toàn bộ 13 thao tác dưới đây yêu cầu vai trò `patient` và kiểm tra quyền sở hữu tại backend:
+Base `/api/v1`. Các thao tác đọc (GET danh sách đợt, chi tiết đợt, vị trí, ảnh) cho phép `patient` (chủ sở hữu) và `doctor` được phân công qua phiên khám trên hồ sơ bệnh án; các thao tác ghi yêu cầu `patient` và kiểm tra quyền sở hữu tại backend:
 
 | Nhóm | API |
 | --- | --- |
@@ -12,11 +12,11 @@ Base `/api/v1`. Toàn bộ 13 thao tác dưới đây yêu cầu vai trò `patie
 | Vị trí | POST `/lesion-locations`; GET `/lesion-locations/episode/:episodeId`; PATCH/DELETE `/lesion-locations/:id` |
 | Ảnh tiến triển | POST `/lesion-photos`; GET `/lesion-photos/location/:locationId`; PATCH `/lesion-photos/:id/milestone`; DELETE `/lesion-photos/:id` |
 
-Ghi thành công trả HTTP 200/201 với `code=1000`. Mã `1001` là lỗi database, không phải thành công tạo mới. GET danh sách đợt trả `9994` khi không có đợt phù hợp hoặc không có bệnh án mạn tính đang hoạt động; frontend hiển thị trạng thái rỗng. Các mã lỗi khác, kể cả `1010` trong HTTP 200, vẫn là lỗi nghiệp vụ.
+Ghi thành công trả HTTP 200/201 với `code=1000`. Mã `1001` là lỗi database, không phải thành công tạo mới. GET danh sách đợt trả `9994` khi không có đợt phù hợp hoặc không có bệnh án mạn tính đang hoạt động; frontend hiển thị trạng thái rỗng. Bác sĩ phải truyền `medical_record_id` cho GET danh sách đợt (thiếu trả `1002`) và chỉ xem được đợt thuộc hồ sơ được phân công. Các mã lỗi khác, kể cả `1010` trong HTTP 200, vẫn là lỗi nghiệp vụ.
 
 ## Ràng buộc giao diện
 
-- Ẩn menu/chặn URL tổn thương với vai trò không có `patient`, đúng `@PreAuthorize` của backend. Backend vẫn quyết định quyền sở hữu dữ liệu.
+- Menu/URL tổn thương cho phép `patient` và `doctor`; `doctor` chỉ đọc dữ liệu của bệnh nhân được phân công qua phiên khám và không có nút tạo/sửa/xóa. Vai trò khác bị ẩn/chặn, đúng `@PreAuthorize` của backend. Backend vẫn quyết định quyền sở hữu dữ liệu.
 - Đợt mới thuộc bệnh án mề đay mạn tính của chính bệnh nhân; bệnh án đã hoàn thành/hủy không nhận cập nhật tương ứng.
 - `context_tags` là chuỗi JSON tối đa 255 ký tự. Chọn “Khác” gửi `["Khac"]` và bắt buộc mô tả `context_other`; đổi về bối cảnh thường gửi chuỗi rỗng để xóa mô tả cũ khi sửa. Dữ liệu bối cảnh dạng text cũ vẫn hiển thị/điền vào form.
 - DTO điểm là chuỗi số nguyên 0–10. Không tự biến giá trị chưa ghi nhận thành 0; bệnh nhân chọn “Ghi nhận điểm” trước khi nhập. Giá trị 0 được giữ. API PATCH hiện không cho chuỗi rỗng với các số đã ghi, nên frontend báo lỗi khi xóa trắng chúng.
