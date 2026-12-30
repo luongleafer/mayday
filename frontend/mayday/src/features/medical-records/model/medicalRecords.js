@@ -150,6 +150,25 @@ export function canDeleteRecord(session) {
   return (session?.roles ?? []).some((role) => ['admin', 'doctor'].includes(role))
 }
 
+export function canCreateCustomRecord(session) {
+  return isDoctor(session)
+}
+
+export function buildCustomRecordPayload({ templateId, patientId }) {
+  const parsedTemplateId = Number(templateId)
+  if (!Number.isSafeInteger(parsedTemplateId) || parsedTemplateId <= 0) {
+    throw new Error('Vui lòng chọn mẫu phiếu khám hợp lệ.')
+  }
+  const parsedPatientId = Number(patientId)
+  if (!Number.isSafeInteger(parsedPatientId) || parsedPatientId <= 0) {
+    throw new Error('Thiếu mã bệnh nhân hợp lệ.')
+  }
+  return {
+    template_id: parsedTemplateId,
+    patient_id: parsedPatientId,
+  }
+}
+
 export function extractUnansweredQuestionIds(questions, selectedMap) {
   return (questions ?? [])
     .filter((question) => {

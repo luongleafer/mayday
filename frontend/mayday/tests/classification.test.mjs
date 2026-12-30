@@ -36,5 +36,25 @@ test('medrec retains envelope metadata and never treats database error 1001 as c
     assert.equal((await medicalRecordsApi.getClassifyQuestions()).classification_template_id, 12)
     globalThis.fetch = async () => Response.json({ code: '1001', message: 'Database error' })
     await assert.rejects(medicalRecordsApi.create({ classification_form_id: 25 }), e => e.code === '1001')
+    await assert.rejects(medicalRecordsApi.createCustom({ template_id: 12, patient_id: 7 }), e => e.code === '1001')
+  } finally { globalThis.fetch = original }
+})
+
+test('createCustom posts numerical template_id and patient_id to /api/v1/medical_records/custom', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url, method: options.method, headers: options.headers, body: options.body ? JSON.parse(options.body) : null })
+    return Response.json({ code: '1000', data: { medical_record_id: 88, assigned_doctor_id: 3 } })
+  }
+  try {
+    const created = await medicalRecordsApi.createCustom({ template_id: 12, patient_id: 7 }, { accessToken: 'doc-tok' })
+    assert.equal(created.medical_record_id, 88)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].method, 'POST')
+    assert.equal(calls[0].url, '/api/v1/medical_records/custom')
+    assert.equal(calls[0].headers.Authorization, 'Bearer doc-tok')
+    assert.equal(calls[0].headers['Content-Type'], 'application/json')
+    assert.deepEqual(calls[0].body, { template_id: 12, patient_id: 7 })
   } finally { globalThis.fetch = original }
 })

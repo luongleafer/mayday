@@ -51,6 +51,15 @@ export const medicalRecordsApi = {
     })
   },
 
+  createCustom(payload, options = {}) {
+    return apiRequest(`${basePath}/custom`, {
+      ...options,
+      method: 'POST',
+      body: payload,
+      successCodes: ['1000'],
+    })
+  },
+
   // medrec04
   listAll({ status, patientId, assignedDoctorId, page = 1, limit = 20 } = {}, options = {}) {
     const query = buildQuery({
