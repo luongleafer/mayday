@@ -1,11 +1,14 @@
 package mayday.controllers.hosobenhan;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateSessionRequest;
+import mayday.dto.requests.FinishSessionRequest;
 import mayday.dto.requests.MedicalRecordAnswersRequest;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateSessionResponse;
+import mayday.dto.responses.FinishSessionResponse;
 import mayday.dto.responses.MedicalRecordsAnswersResponse;
 import mayday.services.hosobenhan.MedicalRecordManagementService;
 import mayday.services.hosobenhan.SessionService;
@@ -48,6 +51,15 @@ public class SessionController {
                                               Authentication authentication) {
         return ApiResponse.ok(medicalRecordManagementService.updateSessionAnswers(id,
                 MedicalRecordAnswersRequest.from(body), Long.parseLong(authentication.getName())));
+    }
+
+    @PostMapping({"/api/sessions/{id}/finish", "/api/v1/sessions/{id}/finish"})
+    public ApiResponse<FinishSessionResponse> finishSession(
+            @PathVariable("id") @Positive Long sessionId,
+            Authentication authentication,
+            @RequestBody(required = false) FinishSessionRequest request
+    ) {
+        return ApiResponse.ok(sessionService.finishSession(sessionId, request, Long.parseLong(authentication.getName())));
     }
 
     @PutMapping("/api/v1/sessions/{id}/follow-up")

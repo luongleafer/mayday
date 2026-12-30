@@ -5,9 +5,17 @@
 
 .mr-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.mr-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .mr-heading h1 {
@@ -727,4 +735,9 @@
 .mr-answer-box { white-space: pre-wrap; overflow-wrap: anywhere; }
 .create-visit-fields { border: 0; padding: 0; display: grid; gap: 18px; margin: 20px 0; }
 .create-visit-fields label { display: grid; gap: 8px; }
+.mr-custom-record-fields { border: 0; padding: 0; display: grid; gap: 14px; margin: 18px 0 0; }
+.mr-custom-record-fields label { display: grid; gap: 8px; font-weight: 600; color: var(--ink); }
+.mr-finish-visit-fields { border: 0; padding: 0; display: grid; gap: 16px; margin: 0; }
+.mr-finish-visit-fields label { display: grid; gap: 6px; font-weight: 600; color: var(--ink); }
+.mr-template-desc { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .mr-page .breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

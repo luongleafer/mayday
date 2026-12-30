@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState } from '../../app/navigation.js'
-import { formatDateOnly, formatRecordCode } from './model/medicalRecords.js'
+import { canFinishVisitSession, formatDateOnly, formatRecordCode } from './model/medicalRecords.js'
 import { medicalRecordErrorMessage } from './api/medicalRecords.js'
+import { FinishVisitModal } from './components/FinishVisitModal.jsx'
 import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
 
 const PAGE_LIMIT = 10
@@ -11,6 +12,8 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(PAGE_LIMIT)
   const [version, setVersion] = useState(0)
+  const [finishOpen, setFinishOpen] = useState(false)
+  const [banner, setBanner] = useState(null)
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
 
   useEffect(() => {
@@ -40,6 +43,9 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
 
   const detail = sessionId ? state.data : null
   const items = !sessionId && Array.isArray(state.data) ? state.data : []
+  const showFinishVisit = Boolean(sessionId) && state.status === 'success' && canFinishVisitSession(session, detail, patientSelf)
+  const followUpDate = detail?.follow_up_date || detail?.next_date
+  const instructionsText = detail?.instructions || detail?.instruction || ''
   const routePatient = getRouteState()?.patient
   const detailPatientId = detail?.patient_id || patientId
   const historyPath = patientSelf ? '/my-history' : detailPatientId ? `/medical-history/${detailPatientId}` : '/medical-history'
@@ -80,10 +86,35 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
               : routePatient?.full_name || (patientSelf ? 'Các lần khám đã được ghi nhận, mới nhất trước.' : `Bệnh nhân #${patientId} · Các lần khám mới nhất trước`)}
           </p>
         </div>
-        <RouteLink className="button button-secondary" to={sessionId ? historyPath : recordsPath}>
-          {sessionId ? 'Về lịch sử khám' : 'Xem hồ sơ bệnh án'}
-        </RouteLink>
+        <div className="mr-heading-actions">
+          {showFinishVisit && (
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => setFinishOpen(true)}
+            >
+              Kết thúc phiên khám
+            </button>
+          )}
+          <RouteLink className="button button-secondary" to={sessionId ? historyPath : recordsPath}>
+            {sessionId ? 'Về lịch sử khám' : 'Xem hồ sơ bệnh án'}
+          </RouteLink>
+        </div>
       </header>
+
+      {banner && (
+        <div className={`mr-banner mr-banner-${banner.tone || 'success'}`} role={banner.tone === 'error' ? 'alert' : 'status'}>
+          <span>{banner.text}</span>
+          <button
+            className="mr-banner-close"
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setBanner(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {state.status === 'loading' && (
         <section className="mr-card mr-state-card" role="status">
@@ -170,12 +201,32 @@ export function VisitHistoryView({ session, patientId, patientSelf, sessionId, a
               <div><dt>Bác sĩ</dt><dd>{detail.doctor_name || (detail.doctor_id ? `Bác sĩ #${detail.doctor_id}` : 'Chưa ghi nhận')}</dd></div>
               <div><dt>Loại bệnh án</dt><dd>{detail.record_type === 'CAP' ? 'Cấp tính' : detail.record_type === 'MAN' ? 'Mạn tính' : detail.record_type || 'Chưa ghi nhận'}</dd></div>
               <div><dt>Hồ sơ bệnh án</dt><dd><RouteLink to={`${patientSelf ? '/my-medical-record/' : '/medical-records/'}${detail.medical_record_id}`}>{formatRecordCode(detail.medical_record_id)}</RouteLink></dd></div>
-              <div><dt>Hẹn tái khám</dt><dd>{detail.follow_up_date ? formatDateOnly(detail.follow_up_date) : 'Chưa có lịch hẹn'}</dd></div>
+              <div><dt>Hẹn tái khám</dt><dd>{followUpDate ? formatDateOnly(followUpDate) : 'Chưa có lịch hẹn'}</dd></div>
             </dl>
           </section>
           <section className="mr-card"><h2>Tóm tắt buổi khám</h2><p className="visit-summary">{detail.summary || 'Chưa có tóm tắt buổi khám.'}</p></section>
-          <section className="mr-card"><h2>Chỉ dẫn của bác sĩ</h2><p className="visit-summary">{detail.instructions || 'Chưa có chỉ dẫn được ghi nhận.'}</p></section>
+          {detail.planned && (
+            <section className="mr-card"><h2>Hướng xử trí lần sau</h2><p className="visit-summary">{detail.planned}</p></section>
+          )}
+          <section className="mr-card"><h2>Chỉ dẫn của bác sĩ</h2><p className="visit-summary">{instructionsText || 'Chưa có chỉ dẫn được ghi nhận.'}</p></section>
         </>
+      )}
+
+      {finishOpen && sessionId && detail && (
+        <FinishVisitModal
+          sessionId={sessionId}
+          detail={detail}
+          session={session}
+          api={api}
+          onExpired={onExpired}
+          onDismiss={() => setFinishOpen(false)}
+          onFinished={() => {
+            setFinishOpen(false)
+            setBanner({ tone: 'success', text: `Đã kết thúc phiên khám #${sessionId}.` })
+            setState({ status: 'loading', data: null, error: null })
+            setVersion((current) => current + 1)
+          }}
+        />
       )}
     </div>
   )

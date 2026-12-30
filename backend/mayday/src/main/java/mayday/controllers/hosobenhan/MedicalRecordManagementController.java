@@ -1,12 +1,18 @@
 package mayday.controllers.hosobenhan;
 
+import jakarta.validation.Valid;
+import mayday.dto.requests.CreateCustomMedicalRecordRequestDto;
 import mayday.dto.responses.ApiResponse;
+import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.requests.CreditMedicalRecordsRequestBody;
 import mayday.dto.requests.MedicalRecordAnswersRequest;
+import mayday.dto.responses.CreateMedicalRecordResponseDto;
 import mayday.dto.responses.MedicalRecordsAnswersResponse;
 import mayday.dto.responses.CreditMedicalRecordsResponse;
 import mayday.dto.responses.SetAcceptMedicalRecordsResponse;
+import mayday.exceptions.api.ApiException;
 import mayday.services.hosobenhan.MedicalRecordManagementService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,6 +27,15 @@ public class MedicalRecordManagementController {
 
     public MedicalRecordManagementController(MedicalRecordManagementService service) {
         medicalRecordManagementService = service;
+    }
+
+    @PostMapping("/custom")
+    ApiResponse<CreateMedicalRecordResponseDto.MedicalRecordData> createCustomMedicalRecord(
+            @Valid @RequestBody CreateCustomMedicalRecordRequestDto body,
+            Authentication authentication
+    ) {
+        Long doctorId = resolveDoctorId(authentication);
+        return ApiResponse.ok(medicalRecordManagementService.createCustomMedicalRecord(body, doctorId));
     }
 
     // medrec07
@@ -68,6 +83,18 @@ public class MedicalRecordManagementController {
     ApiResponse<Integer> updateMedicalRecordsAnswers(@PathVariable Long id, @RequestBody JsonNode body, Authentication authentication) {
         return ApiResponse.ok(medicalRecordManagementService.updateMedicalRecordsAnswers(
                 id, MedicalRecordAnswersRequest.from(body), authentication));
+    }
+
+    private Long resolveDoctorId(Authentication authentication) {
+        try {
+            long doctorId = Long.parseLong(authentication.getName());
+            if (doctorId > 0) {
+                return doctorId;
+            }
+        } catch (NumberFormatException ignored) {
+            // Only numeric person IDs can act as doctors.
+        }
+        throw new ApiException(HttpStatus.UNAUTHORIZED, ApiResponseEnum.INVALID_TOKEN, null);
     }
 
     @PostMapping("/{id}/answers/submit")

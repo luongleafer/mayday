@@ -17,6 +17,14 @@ export const medicalRecordsApi = {
   createSession(recordId, payload, options = {}) {
     return apiRequest(`/medical-records/${encodeURIComponent(recordId)}/session`, { ...options, method: 'POST', body: payload })
   },
+  finishSession(sessionId, payload = {}, options = {}) {
+    return apiRequest(`/sessions/${encodeURIComponent(sessionId)}/finish`, {
+      ...options,
+      method: 'POST',
+      body: payload,
+      successCodes: ['1000'],
+    })
+  },
   async visits(patientId, { page = 1, limit = 20 } = {}, options = {}) {
     const data = await apiRequest(`${basePath}/patients/${encodeURIComponent(patientId)}/visits${buildQuery({ page, limit })}`, options)
     if (!Array.isArray(data)) throw new ApiError('Dữ liệu lịch sử khám chưa đúng định dạng. Vui lòng thử lại.')
@@ -44,6 +52,15 @@ export const medicalRecordsApi = {
   // medrec03
   create(payload, options = {}) {
     return apiRequest(basePath, {
+      ...options,
+      method: 'POST',
+      body: payload,
+      successCodes: ['1000'],
+    })
+  },
+
+  createCustom(payload, options = {}) {
+    return apiRequest(`${basePath}/custom`, {
       ...options,
       method: 'POST',
       body: payload,

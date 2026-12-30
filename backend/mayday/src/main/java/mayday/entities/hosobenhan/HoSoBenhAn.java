@@ -80,4 +80,6 @@ public class HoSoBenhAn {
     @JoinColumn(name = "maMauBanDau", referencedColumnName = "maMau")
     private MauBieu mauBanDau;
 
+    private Long maNguoiTao;
+
 }

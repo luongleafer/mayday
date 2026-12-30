@@ -1,13 +1,16 @@
 import { ClassificationQuestion } from './components/ClassificationQuestion.jsx'
+import { CreateCustomRecordModal } from './components/CreateCustomRecordModal.jsx'
 import { missingRequiredQuestions, visibleQuestions, classificationPayload } from './model/classification.js'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
 import { patientsApi, patientErrorMessage } from '../patients/api/patients.js'
+import { templatesApi } from '../templates/api/templates.js'
 import { MatchText } from '../../shared/ui/MatchText.jsx'
 import { formatPatientCode, formatPhoneDisplay } from '../patients/model/patients.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import {
+  canCreateCustomRecord,
   extractTemplatePreviewItems,
   formatRecordCode,
   getTemplateDisplayName,
@@ -21,8 +24,10 @@ export function CreateMedicalRecordView({
   onExpired,
   api = medicalRecordsApi,
   patientApi = patientsApi,
+  templateApi = templatesApi,
 }) {
   const patientSelf = scope === 'patient' || isPatientOnly(session)
+  const canCreateCustom = !patientSelf && canCreateCustomRecord(session)
   const routeState = getRouteState()
   const initialPatient = patientSelf
     ? {
@@ -52,6 +57,7 @@ export function CreateMedicalRecordView({
   const [classifyResult, setClassifyResult] = useState(null)
   const [templateUnavailable, setTemplateUnavailable] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [customModalOpen, setCustomModalOpen] = useState(false)
 
   // Fetch patient info if staff navigated directly via URL without history state
   useEffect(() => {
@@ -234,10 +240,23 @@ export function CreateMedicalRecordView({
           <h1>{step === 1 ? 'Tạo bệnh án' : 'Xác nhận mẫu phiếu'}</h1>
           <p>
             {step === 1
-              ? 'Phân loại để chọn mẫu phiếu phù hợp cho bệnh nhân.'
+              ? canCreateCustom
+                ? 'Phân loại để chọn mẫu phiếu phù hợp hoặc tạo bệnh án tùy chỉnh cho bệnh nhân.'
+                : 'Phân loại để chọn mẫu phiếu phù hợp cho bệnh nhân.'
               : 'Kiểm tra mẫu được chọn trước khi tạo bệnh án.'}
           </p>
         </div>
+        {canCreateCustom && step === 1 && (
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={!selectedPatient?.user_id || classifying}
+            title={!selectedPatient?.user_id ? 'Chọn bệnh nhân trước khi tạo bệnh án tùy chỉnh' : undefined}
+            onClick={() => setCustomModalOpen(true)}
+          >
+            Tạo bệnh án tùy chỉnh
+          </button>
+        )}
       </header>
 
       {stepError && (
@@ -438,6 +457,26 @@ export function CreateMedicalRecordView({
             )}
           </div>
         </>
+      )}
+
+      {customModalOpen && selectedPatient?.user_id && (
+        <CreateCustomRecordModal
+          patient={selectedPatient}
+          session={session}
+          api={api}
+          templateApi={templateApi}
+          onExpired={onExpired}
+          onDismiss={() => setCustomModalOpen(false)}
+          onCreated={(created) => {
+            setCustomModalOpen(false)
+            const newId = created?.medical_record_id ?? created?.id
+            const code = formatRecordCode(newId)
+            const flashText = created?.assigned_doctor_id
+              ? `Đã tạo bệnh án ${code}. Bác sĩ phụ trách: ${session.user?.full_name || `Bác sĩ #${created.assigned_doctor_id}`}.`
+              : `Đã tạo bệnh án ${code}. Hồ sơ đã được khởi tạo thành công.`
+            navigate(`/medical-records/${newId}`, { flash: { tone: 'success', text: flashText } })
+          }}
+        />
       )}
     </div>
   )

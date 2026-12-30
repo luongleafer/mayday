@@ -65,7 +65,8 @@ public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
                 getUniqueName("Template mẫu "),
                 getUniqueName("Template mẫu "),
                 "1",
-                "NHAP"
+                "1",
+                TrangThaiMauType.NHAP
         );
         int newTemplateId = successfullyCreatedTemplate(request);
         var newTemplateOpt = mauBieuRepository.findById((long) newTemplateId);
@@ -87,6 +88,7 @@ public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
         CreateTemplateRequest request = new CreateTemplateRequest(
                 getUniqueName("TMPL_TEST"),
                 getUniqueName("Template mẫu "),
+                null,
                 null,
                 null,
                 null
@@ -112,14 +114,16 @@ public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
                 getUniqueName("Template mẫu "),
                 getUniqueName("Template mẫu "),
                 "1",
-                "NHAP"
+                "1",
+                TrangThaiMauType.NHAP
         );
         CreateTemplateRequest request2 = new CreateTemplateRequest(
                 request1.codeTemplate(),
                 getUniqueName("Template mẫu "),
                 getUniqueName("Template mẫu "),
                 "1",
-                "NHAP"
+                "1",
+                TrangThaiMauType.NHAP
         );
         int template1Id = successfullyCreatedTemplate(request1);
         createTemplate(request2).andExpect(
@@ -135,14 +139,16 @@ public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
                 getUniqueName("Template mẫu "),
                 getUniqueName("Template mẫu "),
                 "1",
-                "NHAP"
+                "1",
+                TrangThaiMauType.NHAP
         );
         CreateTemplateRequest request2 = new CreateTemplateRequest(
                 request1.codeTemplate(),
                 getUniqueName("Template mẫu "),
                 getUniqueName("Template mẫu "),
                 "2",
-                "NHAP"
+                "1",
+                TrangThaiMauType.NHAP
         );
         int template1Id = successfullyCreatedTemplate(request1);
         int template2Id = successfullyCreatedTemplate(request2);
@@ -157,7 +163,8 @@ public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
                 getUniqueName("Template mẫu "),
                 getUniqueName("Template mẫu "),
                 "1",
-                "NHAP"
+                "1",
+                TrangThaiMauType.NHAP
         );
         mockMvc.perform(
                 post("/api/templates")
@@ -174,6 +181,7 @@ public class TemplateControllerTest extends DoctorFunctionalityBaseTest {
         CreateTemplateRequest request = new CreateTemplateRequest(
                 getUniqueName("TMPL_TEST"),
                 getUniqueName("Template mẫu "),
+                null,
                 null,
                 null,
                 null

@@ -10,9 +10,11 @@ import {
 } from '../src/features/patients/model/patients.js'
 import { medicalRecordsApi, medicalRecordErrorMessage } from '../src/features/medical-records/api/medicalRecords.js'
 import {
+  buildCustomRecordPayload,
   buildTemplateQuestionMap,
   canAcceptRecord,
   canCompleteRecord,
+  canCreateCustomRecord,
   canDeleteRecord,
   canEditAnswers,
   compareQuestionVersionPrefixes,
@@ -182,8 +184,20 @@ test('medical record routes, role permissions, session identity, and answer norm
   assert.equal(canAcceptRecord(patient, 'pending'), false)
   assert.equal(canCompleteRecord(doctor, 'in_progress'), true)
   assert.equal(canCompleteRecord(doctor, 'pending'), false)
+  assert.equal(canCreateCustomRecord(doctor), true)
+  assert.equal(canCreateCustomRecord(patient), false)
+  assert.equal(canCreateCustomRecord(admin), false)
+  assert.equal(canCreateCustomRecord({ roles: ['receptionist'] }), false)
   assert.equal(canDeleteRecord(admin), true)
   assert.equal(canDeleteRecord(patient), false)
+
+  assert.deepEqual(buildCustomRecordPayload({ templateId: '15', patientId: '7' }), { template_id: 15, patient_id: 7 })
+  assert.deepEqual(buildCustomRecordPayload({ templateId: 4, patientId: 9 }), { template_id: 4, patient_id: 9 })
+  assert.throws(() => buildCustomRecordPayload({ templateId: '', patientId: 7 }), /mẫu phiếu/)
+  assert.throws(() => buildCustomRecordPayload({ templateId: 'TMPL_URT', patientId: 7 }), /mẫu phiếu/)
+  assert.throws(() => buildCustomRecordPayload({ templateId: 0, patientId: 7 }), /mẫu phiếu/)
+  assert.throws(() => buildCustomRecordPayload({ templateId: 4, patientId: null }), /bệnh nhân/)
+  assert.throws(() => buildCustomRecordPayload({ templateId: 4, patientId: -1 }), /bệnh nhân/)
 
   for (const [status, patientCan, doctorCan] of [['pending', true, false], ['in_progress', false, true], ['completed', false, false]]) {
     assert.equal(canEditAnswers(patient, status), patientCan)
