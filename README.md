@@ -72,7 +72,7 @@ Mở terminal và chạy lệnh tương ứng với hệ điều hành của b�
 #### 1. Linux (Bash / Zsh) & macOS
 ```bash
 gcloud auth login
-gcloud config set project <PROJECT_ID> (PROJECT_ID tuy y, nen dat la mayday-storage-2026)
+gcloud config set project mayday-storage-2026
 gcloud auth application-default login \
   --impersonate-service-account=mayday-storage-signer@https://gserviceaccount.com
 ```
@@ -80,7 +80,7 @@ gcloud auth application-default login \
 #### 2. Linux (Fish shell)
 ```fish
 gcloud auth login
-gcloud config set project <PROJECT_ID>
+gcloud config set project mayday-storage-2026
 gcloud auth application-default login \
   --impersonate-service-account=mayday-storage-signer@https://gserviceaccount.com
 ```
@@ -88,7 +88,7 @@ gcloud auth application-default login \
 #### 3. Windows (PowerShell)
 ```powershell
 gcloud auth login
-gcloud config set project <PROJECT_ID>
+gcloud config set project mayday-storage-2026
 gcloud auth application-default login `
   --impersonate-service-account=mayday-storage-signer@https://gserviceaccount.com
 ```
