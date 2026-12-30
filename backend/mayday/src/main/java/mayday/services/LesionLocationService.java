@@ -17,6 +17,8 @@ import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.ViTriTonThuongRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -40,6 +42,9 @@ public class LesionLocationService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
     private final EntityManager entityManager;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     @Transactional
     @PreAuthorize("hasRole('patient')")
@@ -91,6 +96,19 @@ public class LesionLocationService {
 
         ViTriTonThuong saved = viTriTonThuongRepository.saveAndFlush(location);
         entityManager.refresh(saved);
+
+        if (businessNotificationService != null) {
+            String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
+                    ? " trong đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
+                    : "";
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    episodeId,
+                    "LESION_LOCATION_CREATED",
+                    "Bệnh nhân thêm vị trí tổn thương mới",
+                    "Bệnh nhân vừa thêm vị trí tổn thương mới: " + saved.getViTriCoThe() + episodeLabel + "."
+            );
+        }
 
         CreateLesionLocationResponseDto responseData = CreateLesionLocationResponseDto.builder()
                 .lesionLocationId(String.valueOf(saved.getMaViTriTonThuong()))
@@ -218,6 +236,19 @@ public class LesionLocationService {
 
         ViTriTonThuong saved = viTriTonThuongRepository.saveAndFlush(location);
         entityManager.refresh(saved);
+
+        if (businessNotificationService != null) {
+            String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
+                    ? " trong đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
+                    : "";
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    episode.getMaDotTonThuongDa(),
+                    "LESION_LOCATION_UPDATED",
+                    "Bệnh nhân cập nhật vị trí tổn thương",
+                    "Vị trí tổn thương \"" + saved.getViTriCoThe() + "\"" + episodeLabel + " vừa được chỉnh sửa."
+            );
+        }
         return ApiResponseEnum.OK.withData(toLesionLocationItem(saved));
     }
 
@@ -251,8 +282,21 @@ public class LesionLocationService {
             return ApiResponseEnum.ACTION_DONE.withData(null);
         }
 
+        String bodyPart = location.getViTriCoThe();
         viTriTonThuongRepository.delete(location);
         viTriTonThuongRepository.flush();
+        if (businessNotificationService != null) {
+            String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
+                    ? " trong đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
+                    : "";
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    episode.getMaDotTonThuongDa(),
+                    "LESION_LOCATION_DELETED",
+                    "Bệnh nhân xóa vị trí tổn thương",
+                    "Vị trí tổn thương \"" + bodyPart + "\"" + episodeLabel + " đã bị bệnh nhân xóa."
+            );
+        }
         return ApiResponseEnum.OK.withData(Map.of());
     }
 

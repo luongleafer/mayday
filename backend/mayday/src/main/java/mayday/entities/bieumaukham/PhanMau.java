@@ -58,23 +58,27 @@ public class PhanMau {
         tieuDe = data.title();
         moTa = "";
         try {
-            int order = Integer.parseInt(data.order());
-            if (order < 0 || order >= 10000) {
-                throw new InvalidParameterValueException();
+            int order = Integer.parseInt(data.order().trim());
+            if (order < 1 || order >= 10000) {
+                throw new InvalidParameterValueException("Thứ tự nội dung phải là số nguyên từ 1 đến 9999.");
             }
             thuTu = order;
         } catch (NumberFormatException e) {
-            throw new InvalidParameterValueException();
+            throw new InvalidParameterValueException("Thứ tự nội dung phải là số nguyên hợp lệ.");
         }
         if (data.isRequired() == null || data.isRequired().equals("0")) {
             batBuoc = false;
         } else if (data.isRequired().equals("1")) {
             batBuoc = true;
-        } else throw new InvalidParameterValueException();
+        } else throw new InvalidParameterValueException("Giá trị bắt buộc phải là '0' hoặc '1'.");
         if (data.filledBy() == null)
             nguoiTraLoi = NguoiTraLoiType.BENH_NHAN;
         else {
-            nguoiTraLoi = NguoiTraLoiType.fromString(data.filledBy());
+            try {
+                nguoiTraLoi = NguoiTraLoiType.fromString(data.filledBy());
+            } catch (IllegalArgumentException e) {
+                throw new InvalidParameterValueException("Đối tượng điền nội dung không hợp lệ (chỉ nhận patient, doctor hoặc docpat).");
+            }
         }
     }
 

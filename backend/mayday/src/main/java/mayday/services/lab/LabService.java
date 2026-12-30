@@ -16,6 +16,8 @@ import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.PhieuYeuCauXetNghiemRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -51,6 +53,9 @@ public class LabService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final PhienKhamRepository phienKhamRepository;
     private final NhanVienRepository nhanVienRepository;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public List<Map<String, String>> getLabCatalog() {
         return LAB_CATALOG;
@@ -95,6 +100,10 @@ public class LabService {
         }
 
         PhieuYeuCauXetNghiem saved = phieuYeuCauXetNghiemRepository.save(phieu);
+        if (businessNotificationService != null) {
+            businessNotificationService.onLabRequestCreated(
+                    recordId, saved.getMaPhieuXetNghiem(), record.getMaBenhNhan());
+        }
 
         List<CreateLabResponseDto.LabRequestItemData> itemDataList = new ArrayList<>();
         for (ChiTietPhieuXetNghiem chiTiet : saved.getDanhSachChiTiet()) {
@@ -181,6 +190,103 @@ public class LabService {
         return LabResultsResponseDto.builder()
                 .data(requestDataList)
                 .build();
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyRole('doctor', 'admin', 'receptionist')")
+    public Map<String, Object> updateLabRequestStatus(Long labRequestId, String rawStatus, Authentication user) {
+        PhieuYeuCauXetNghiem request = phieuYeuCauXetNghiemRepository.findById(labRequestId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Lab request not found"));
+        if (isBlank(rawStatus)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, "status is required");
+        }
+        String normalized = rawStatus.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!List.of("pending", "in_progress", "completed", "cancelled").contains(normalized)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, "Invalid lab request status");
+        }
+        request.setTrangThai(normalized);
+        request.setThoiDiemCapNhat(OffsetDateTime.now());
+        phieuYeuCauXetNghiemRepository.save(request);
+
+        Long recordId = request.getMaHoSo();
+        Long patientId = hoSoBenhAnRepository.findById(recordId).map(HoSoBenhAn::getMaBenhNhan).orElse(null);
+        Long orderingDoctorId = request.getBacSi() != null ? request.getBacSi().getMaNhanVien() : null;
+        Long actorId = resolveAuthenticatedId(user);
+        if (businessNotificationService != null) {
+            if ("in_progress".equals(normalized)) {
+                businessNotificationService.onLabRequestInProgress(recordId, labRequestId, patientId);
+            } else if ("cancelled".equals(normalized)) {
+                boolean cancelledByOther = orderingDoctorId != null && !orderingDoctorId.equals(actorId);
+                businessNotificationService.onLabRequestCancelled(recordId, labRequestId, patientId, orderingDoctorId, cancelledByOther);
+            }
+        }
+        return Map.of("lab_request_id", labRequestId, "status", normalized);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyRole('doctor', 'admin')")
+    public Map<String, Object> recordLabResults(
+            Long labRequestId,
+            List<Map<String, Object>> items,
+            Boolean abnormalFlag,
+            Authentication user
+    ) {
+        PhieuYeuCauXetNghiem labRequest = phieuYeuCauXetNghiemRepository.findById(labRequestId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Lab request not found"));
+        if (items == null || items.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, "Lab result items are required");
+        }
+
+        Long actorId = resolveAuthenticatedId(user);
+        NhanVien actor = nhanVienRepository.findById(actorId).orElse(null);
+        boolean hasAbnormal = Boolean.TRUE.equals(abnormalFlag);
+
+        for (Map<String, Object> item : items) {
+            Object rawItemId = item.get("item_id");
+            if (rawItemId == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER, "item_id is required");
+            }
+            Long itemId = Long.parseLong(String.valueOf(rawItemId).strip());
+            ChiTietPhieuXetNghiem chiTiet = labRequest.getDanhSachChiTiet().stream()
+                    .filter(c -> itemId.equals(c.getMaChiTietXn()))
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Lab request item not found"));
+            String resultValue = item.get("result_value") == null ? null : String.valueOf(item.get("result_value"));
+            String resultNote = item.get("result_note") == null ? null : String.valueOf(item.get("result_note"));
+            if (Boolean.TRUE.equals(item.get("abnormal"))) {
+                hasAbnormal = true;
+            }
+            if (resultNote != null && resultNote.toLowerCase(java.util.Locale.ROOT).contains("bất thường")) {
+                hasAbnormal = true;
+            }
+
+            KetQuaXetNghiem ketQua = chiTiet.getKetQua();
+            if (ketQua == null) {
+                ketQua = KetQuaXetNghiem.builder()
+                        .chiTietPhieuXetNghiem(chiTiet)
+                        .thoiDiemTao(OffsetDateTime.now())
+                        .build();
+                chiTiet.setKetQua(ketQua);
+            }
+            ketQua.setGiaTriKetQua(resultValue);
+            ketQua.setGhiChuKetQua(resultNote);
+            ketQua.setBacSiKetLuan(actor);
+            ketQua.setThoiDiemCapNhat(OffsetDateTime.now());
+        }
+
+        boolean completedAll = labRequest.getDanhSachChiTiet().stream().allMatch(c -> c.getKetQua() != null);
+        labRequest.setTrangThai(completedAll ? "completed" : "in_progress");
+        labRequest.setThoiDiemCapNhat(OffsetDateTime.now());
+        phieuYeuCauXetNghiemRepository.save(labRequest);
+
+        Long recordId = labRequest.getMaHoSo();
+        Long patientId = hoSoBenhAnRepository.findById(recordId).map(HoSoBenhAn::getMaBenhNhan).orElse(null);
+        Long orderingDoctorId = labRequest.getBacSi() != null ? labRequest.getBacSi().getMaNhanVien() : null;
+        if (businessNotificationService != null) {
+            businessNotificationService.onLabResultsRecorded(
+                    recordId, labRequestId, patientId, orderingDoctorId, completedAll, hasAbnormal);
+        }
+        return Map.of("lab_request_id", labRequestId, "status", labRequest.getTrangThai(), "abnormal", hasAbnormal);
     }
 
     private Long parseRecordId(String medicalRecordId) {

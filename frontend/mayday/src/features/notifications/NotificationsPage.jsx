@@ -12,6 +12,7 @@ import {
   detectBrowserDeviceType,
   getFcmStorageKey,
   getNotificationReferenceLabel,
+  getNotificationTargetUrl,
   getNotificationTypeMeta,
   isNotificationRead,
 } from './model/notifications.js'
@@ -113,7 +114,6 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
             ? serverUnread
             : list.filter((it) => !isNotificationRead(it)).length,
         )
-        setUnreadCount(Number.isFinite(serverUnread) && serverUnread >= 0 ? serverUnread : 0)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (String(err?.code ?? '') === '9998' || err?.status === 401) {
@@ -275,6 +275,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setPushOverride({ key: fcmStorageKey, registered: true })
       setPushConfirm(null)
       setBanner({ tone: 'success', text: 'Đã bật thông báo đẩy của tài khoản này.' })
+      window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { reload: true, silent: true } }))
     } catch (err) {
       if (String(err?.code ?? '') === '9998' || err?.status === 401) {
         onExpired?.()
@@ -314,6 +315,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setPushOverride({ key: fcmStorageKey, registered: false })
       setPushConfirm(null)
       setBanner({ tone: 'success', text: 'Đã tắt thông báo đẩy của tài khoản này.' })
+      window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { reload: true, silent: true } }))
     } catch (err) {
       if (String(err?.code ?? '') === '9998' || err?.status === 401) {
         onExpired?.()
@@ -517,6 +519,19 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                   <p className="notif-detail-ref">{getNotificationReferenceLabel(selectedNotif)}</p>
                 )}
                 <div className="notif-modal-actions">
+                  {getNotificationTargetUrl(selectedNotif) && (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={async () => {
+                        const targetUrl = getNotificationTargetUrl(selectedNotif)
+                        await handleCloseNotification()
+                        if (targetUrl) navigate(targetUrl)
+                      }}
+                    >
+                      Mở mục liên quan
+                    </button>
+                  )}
                   <button type="button" className="button button-primary" onClick={handleCloseNotification}>
                     Đóng
                   </button>

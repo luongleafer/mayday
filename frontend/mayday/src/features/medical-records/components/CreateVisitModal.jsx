@@ -17,19 +17,26 @@ export function CreateVisitModal({ recordId, session, api, onExpired, onDismiss,
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   useEffect(() => {
     const controller = new AbortController()
-    templatesApi.listAll({ page, limit: 100, isActive: 'DANG_DUNG' }, { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true })
+    templatesApi.listAll({ page, limit: 100, isActive: 'DANG_DUNG', usableOnly: true }, { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true })
       .then(envelope => {
-        const items = Array.isArray(envelope.data) ? envelope.data : envelope.data?.items
+        const rawItems = Array.isArray(envelope.data) ? envelope.data : envelope.data?.items
         if (controller.signal.aborted) return
-        if (!Array.isArray(items)) throw new Error('Invalid template response')
-        setTemplates(current => page === 1 ? items : [...current, ...items]); setHasMore(items.length === 100); setLoading(false)
+        if (!Array.isArray(rawItems)) throw new Error('Invalid template response')
+        const items = rawItems.filter(item => {
+          if (item?.loai_mau && item.loai_mau !== 'BENH_AN') return false
+          if (item?.pham_vi_chia_se === 'RIENG_TU' && item?.ma_nguoi_tao != null) {
+            return String(item.ma_nguoi_tao) === String(session?.userId)
+          }
+          return true
+        })
+        setTemplates(current => page === 1 ? items : [...current, ...items]); setHasMore(rawItems.length === 100); setLoading(false)
       }).catch(failure => {
         if (controller.signal.aborted) return
         if (failure.status === 401) onExpired(session.accessToken)
         else { setLoadError('Không tải được mẫu khám. Vui lòng thử lại.'); setLoading(false) }
       })
     return () => controller.abort()
-  }, [recordId, api, session.accessToken, onExpired, page, version])
+  }, [recordId, api, session.accessToken, session?.userId, onExpired, page, version])
   async function submit(event) {
     event.preventDefault()
     if (lock.current) return
@@ -55,7 +62,7 @@ export function CreateVisitModal({ recordId, session, api, onExpired, onDismiss,
     {loading && <p role="status">Đang tải mẫu khám…</p>}
     {!loading && !loadError && !templates.length && <p role="status">Chưa có mẫu khám đã phát hành. Vui lòng kiểm tra tại trang Mẫu phiếu khám.</p>}
     <form id={formId} onSubmit={submit}><fieldset className="create-visit-fields" disabled={saving}>
-      <label>Mẫu khám<select className="text-input" name="template_id" required defaultValue=""><option value="">Chọn mẫu khám đã phát hành</option>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · phiên bản {item.version}</option>)}</select></label>
+      <label>Mẫu khám<select className="text-input" name="template_id" required defaultValue=""><option value="">Chọn mẫu khám đã phát hành</option>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · phiên bản {item.version}{item.pham_vi_chia_se ? ` (${item.pham_vi_chia_se === 'CONG_KHAI' ? 'Công khai' : 'Riêng tư'})` : ''}</option>)}</select></label>
       {hasMore && <button type="button" className="button button-quiet" disabled={loading} onClick={() => { setLoading(true); setPage(p => p + 1) }}>Tải thêm mẫu khám</button>}
       <label>Ngày khám<input className="text-input" type="date" name="date" defaultValue={today} required /></label>
     </fieldset></form>

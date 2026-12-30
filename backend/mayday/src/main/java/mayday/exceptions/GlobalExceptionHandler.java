@@ -123,12 +123,19 @@ public class GlobalExceptionHandler {
     // Bat loi rang buoc con lai, ke ca khi du lieu bi thay doi boi request dong thoi.
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException exception) {
-        if (PersistenceUtils.isUniqueConstraintViolation(exception)) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
+        String message = PersistenceUtils.resolveConstraintOrTriggerMessage(exception);
+        if (message == null || message.isBlank()) {
+            message = ApiResponseEnum.INVALID_PARAMETER_VALUE.getMessage();
         }
-        return ResponseEntity.badRequest()
-                .body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
+        ApiResponse<Void> body = new ApiResponse<>(
+                ApiResponseEnum.INVALID_PARAMETER_VALUE.getCodeAsString(),
+                message,
+                null
+        );
+        if (PersistenceUtils.isUniqueConstraintViolation(exception)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+        }
+        return ResponseEntity.badRequest().body(body);
     }
 
 
@@ -139,7 +146,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<ApiResponse<Void>> handleDataAccessExeption(DataAccessException exception) {
-        return ResponseEntity.badRequest().body(ApiResponseEnum.INVALID_PARAMETER_VALUE.getResponse());
+        String message = PersistenceUtils.resolveConstraintOrTriggerMessage(exception);
+        if (PersistenceUtils.isInsufficientPrivilegeViolation(exception)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiResponse<>(
+                    ApiResponseEnum.UNAUTHORIZED.getCodeAsString(),
+                    message != null && !message.isBlank() ? message : ApiResponseEnum.UNAUTHORIZED.getMessage(),
+                    null
+            ));
+        }
+        return ResponseEntity.badRequest().body(new ApiResponse<>(
+                ApiResponseEnum.INVALID_PARAMETER_VALUE.getCodeAsString(),
+                message != null && !message.isBlank() ? message : ApiResponseEnum.INVALID_PARAMETER_VALUE.getMessage(),
+                null
+        ));
     }
 
     @ExceptionHandler(Exception.class)

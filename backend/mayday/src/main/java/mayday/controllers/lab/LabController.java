@@ -46,4 +46,28 @@ public class LabController {
         LabResultsResponseDto response = labService.getLabResults(recordId, user);
         return ResponseEntity.ok(ApiResponse.ok(response.getData()));
     }
+
+    @PutMapping("/lab-requests/{id}/status")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateLabRequestStatus(
+            @PathVariable("id") Long labRequestId,
+            @RequestBody Map<String, String> body,
+            Authentication user
+    ) {
+        String status = body != null ? body.get("status") : null;
+        return ResponseEntity.ok(ApiResponse.ok(labService.updateLabRequestStatus(labRequestId, status, user)));
+    }
+
+    @PostMapping("/lab-requests/{id}/results")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> recordLabResults(
+            @PathVariable("id") Long labRequestId,
+            @RequestBody Map<String, Object> body,
+            Authentication user
+    ) {
+        List<Map<String, Object>> items = body != null && body.get("items") instanceof List<?> list
+                ? (List<Map<String, Object>>) list
+                : List.of();
+        Boolean abnormal = body != null && Boolean.TRUE.equals(body.get("abnormal"));
+        return ResponseEntity.ok(ApiResponse.ok(labService.recordLabResults(labRequestId, items, abnormal, user)));
+    }
 }

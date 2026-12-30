@@ -1,5 +1,6 @@
 package mayday.dto.requests;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import mayday.entities.bieumaukham.TrangThaiMauType;
 import org.hibernate.validator.constraints.Length;
@@ -13,6 +14,27 @@ public record CreateTemplateRequest(
         String description,
         String version,
         String isActive,
-        TrangThaiMauType status
+        TrangThaiMauType status,
+        @JsonProperty("pham_vi_chia_se") String phamViChiaSe
 ) {
+    public CreateTemplateRequest(
+            String codeTemplate,
+            String name,
+            String description,
+            String version,
+            String isActive
+    ) {
+        this(codeTemplate, name, description, version, isActive, null, null);
+    }
+
+    public CreateTemplateRequest(
+            String codeTemplate,
+            String name,
+            String description,
+            String version,
+            String isActive,
+            TrangThaiMauType status
+    ) {
+        this(codeTemplate, name, description, version, isActive, status, null);
+    }
 }

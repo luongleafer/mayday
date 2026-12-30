@@ -21,6 +21,8 @@ import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.TepDinhKemRepository;
 import mayday.repositories.ViTriTonThuongRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -48,6 +50,9 @@ public class LesionPhotoService {
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
     private final EntityManager entityManager;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     @Transactional
     @PreAuthorize("hasRole('patient')")
@@ -126,6 +131,23 @@ public class LesionPhotoService {
 
         AnhChupTonThuong saved = anhChupTonThuongRepository.saveAndFlush(photo);
         entityManager.refresh(saved);
+
+        if (businessNotificationService != null) {
+            String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
+                    ? " cho đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
+                    : "";
+            String bodyPartLabel = location.getViTriCoThe() != null && !location.getViTriCoThe().isBlank()
+                    ? " tại vị trí " + location.getViTriCoThe().strip()
+                    : "";
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    episodeId,
+                    "LESION_PHOTO_UPLOADED",
+                    "Bệnh nhân tải ảnh chụp tổn thương",
+                    "Bệnh nhân vừa tải ảnh chụp tổn thương mới" + bodyPartLabel + episodeLabel
+                            + (saved.getMocTienTrien() != null ? " (mốc: " + saved.getMocTienTrien() + ")." : ".")
+            );
+        }
 
         CreateLesionPhotoResponseDto responseData = CreateLesionPhotoResponseDto.builder()
                 .photoId(String.valueOf(saved.getMaAnh()))
@@ -245,6 +267,23 @@ public class LesionPhotoService {
         AnhChupTonThuong saved = anhChupTonThuongRepository.saveAndFlush(photo);
         entityManager.refresh(saved);
 
+        if (businessNotificationService != null) {
+            String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
+                    ? " trong đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
+                    : "";
+            String bodyPart = saved.getViTriTonThuong() != null ? saved.getViTriTonThuong().getViTriCoThe() : null;
+            String bodyPartLabel = bodyPart != null && !bodyPart.isBlank()
+                    ? " tại vị trí " + bodyPart.strip()
+                    : "";
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    episode.getMaDotTonThuongDa(),
+                    "LESION_PHOTO_MILESTONE_UPDATED",
+                    "Bệnh nhân cập nhật mốc tiến triển ảnh tổn thương",
+                    "Ảnh tổn thương" + bodyPartLabel + episodeLabel + " vừa cập nhật mốc tiến triển/điểm triệu chứng."
+            );
+        }
+
         CreateLesionPhotoResponseDto responseData = CreateLesionPhotoResponseDto.builder()
                 .photoId(String.valueOf(saved.getMaAnh()))
                 .episodeId(String.valueOf(episode.getMaDotTonThuongDa()))
@@ -297,8 +336,24 @@ public class LesionPhotoService {
             return ApiResponseEnum.ACTION_DONE.withData(null);
         }
 
+        String bodyPart = photo.getViTriTonThuong() != null ? photo.getViTriTonThuong().getViTriCoThe() : null;
         anhChupTonThuongRepository.delete(photo);
         anhChupTonThuongRepository.flush();
+        if (businessNotificationService != null) {
+            String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
+                    ? " trong đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
+                    : "";
+            String bodyPartLabel = bodyPart != null && !bodyPart.isBlank()
+                    ? " tại vị trí " + bodyPart.strip()
+                    : "";
+            businessNotificationService.onLesionUpdateForRecord(
+                    medicalRecordId,
+                    episode.getMaDotTonThuongDa(),
+                    "LESION_PHOTO_DELETED",
+                    "Bệnh nhân xóa ảnh chụp tổn thương",
+                    "Ảnh tổn thương" + bodyPartLabel + episodeLabel + " đã bị bệnh nhân xóa."
+            );
+        }
         return ApiResponseEnum.OK.withData(Map.of());
     }
 

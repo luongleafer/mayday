@@ -42,10 +42,38 @@ export const templatesApi = {
       ...options, method: 'POST', successCodes: ['1000'],
     })
   },
+  nextVersionInfo(id, options = {}) {
+    return apiRequest(`/v1/templates/${encodeURIComponent(id)}/next-version`, {
+      ...options,
+      method: 'GET',
+      successCodes: ['1000'],
+    })
+  },
+  createNewVersion(sourceId, { description, version, phamViChiaSe } = {}, options = {}) {
+    const body = {}
+    if (description !== undefined) body.description = clean(description)
+    const parsedVersion = toIntOrUndefined(version)
+    if (parsedVersion !== undefined) body.version = String(parsedVersion)
+    if (phamViChiaSe != null && String(phamViChiaSe).trim() !== '') {
+      body.pham_vi_chia_se = clean(phamViChiaSe).toUpperCase()
+    }
+    return apiRequest(`/v1/templates/${encodeURIComponent(sourceId)}/new-version`, {
+      ...options,
+      method: 'POST',
+      successCodes: ['1000'],
+      body,
+    })
+  },
   // tmpl02: GET /api/v1/templates/all (backend uses 0-indexed page)
-  listAll({ page = 1, limit = 20, isActive } = {}, options = {}) {
+  listAll({ page = 1, limit = 20, isActive, phamViChiaSe, usableOnly } = {}, options = {}) {
     const zeroBasedPage = Math.max(0, Number(page || 1) - 1)
-    const query = buildQuery({ page: zeroBasedPage, limit, is_active: isActive })
+    const query = buildQuery({
+      page: zeroBasedPage,
+      limit,
+      is_active: isActive,
+      pham_vi_chia_se: phamViChiaSe,
+      usable_only: usableOnly ? 'true' : undefined,
+    })
     return apiRequest(`/v1/templates/all${query}`, {
       ...options,
       method: 'GET',
@@ -54,19 +82,23 @@ export const templatesApi = {
   },
 
   // tmpl01: POST /api/v1/templates
-  create({ codeTemplate, name, description, version = '1', isActive = 'NHAP' } = {}, options = {}) {
+  create({ codeTemplate, name, description, version = '1', isActive = 'NHAP', phamViChiaSe } = {}, options = {}) {
     const parsedVersion = parseInt(String(version ?? '1'), 10)
+    const body = {
+      code_template: clean(codeTemplate).toUpperCase(),
+      name: clean(name),
+      description: clean(description),
+      version: String(Number.isFinite(parsedVersion) && parsedVersion > 0 ? parsedVersion : 1),
+      is_active: templateWriteStatus(isActive),
+    }
+    if (phamViChiaSe != null && String(phamViChiaSe).trim() !== '') {
+      body.pham_vi_chia_se = clean(phamViChiaSe).toUpperCase()
+    }
     return apiRequest('/v1/templates', {
       ...options,
       method: 'POST',
       successCodes: ['1000'],
-      body: {
-        code_template: clean(codeTemplate),
-        name: clean(name),
-        description: clean(description),
-        version: String(Number.isFinite(parsedVersion) && parsedVersion > 0 ? parsedVersion : 1),
-        is_active: templateWriteStatus(isActive),
-      },
+      body,
     })
   },
 
@@ -80,13 +112,17 @@ export const templatesApi = {
   },
 
   // tmpl04: PUT /api/v1/templates/:id
-  update(id, { name, description, version, isActive } = {}, options = {}) {
+  update(id, { codeTemplate, name, description, version, isActive, phamViChiaSe } = {}, options = {}) {
     const body = {}
+    if (codeTemplate !== undefined) body.code_template = clean(codeTemplate).toUpperCase()
     if (name !== undefined) body.name = clean(name)
     if (description !== undefined) body.description = clean(description)
     const parsedVersion = toIntOrUndefined(version)
     if (parsedVersion !== undefined) body.version = parsedVersion
     if (isActive != null && String(isActive).trim() !== '') body.is_active = templateWriteStatus(isActive)
+    if (phamViChiaSe != null && String(phamViChiaSe).trim() !== '') {
+      body.pham_vi_chia_se = clean(phamViChiaSe).toUpperCase()
+    }
     return apiRequest(`/v1/templates/${encodeURIComponent(id)}`, {
       ...options,
       method: 'PUT',
@@ -146,17 +182,29 @@ export const templatesApi = {
 
   // ques01: POST /api/v1/templates/sections/:section_id/questions
   createQuestion(sectionId, payload = {}, options = {}) {
+    const type = clean(payload.typeQuestion ?? payload.type_question) || 'text'
+    const minRaw = payload.minValue ?? payload.min_value
+    const maxRaw = payload.maxValue ?? payload.max_value
     const body = {
-      question_id: clean(payload.questionId ?? payload.question_id),
+      question_id: clean(payload.questionId ?? payload.question_id).toUpperCase(),
       question_text: clean(payload.questionText ?? payload.question_text),
-      type_question: clean(payload.typeQuestion ?? payload.type_question) || 'text',
-      placeholder: clean(payload.placeholder) || undefined,
+      type_question: type,
       order: String(toIntOrUndefined(payload.order) ?? 1),
       is_required: toBool(payload.isRequired ?? payload.is_required, false) ? '1' : '0',
       parent_question_id: toIntOrUndefined(payload.parentQuestionId ?? payload.parent_question_id),
       show_if_answer: parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer),
       help_text: clean(payload.helpText ?? payload.help_text) || undefined,
       allow_image: toBool(payload.allowImage ?? payload.allow_image, false),
+    }
+    if (type === 'number') {
+      const unitVal = clean(payload.unit)
+      if (unitVal) body.unit = unitVal
+      if (minRaw !== undefined && minRaw !== null && String(minRaw).trim() !== '') {
+        body.min_value = Number(minRaw)
+      }
+      if (maxRaw !== undefined && maxRaw !== null && String(maxRaw).trim() !== '') {
+        body.max_value = Number(maxRaw)
+      }
     }
     if (Array.isArray(payload.options) && payload.options.length > 0) {
       body.options = payload.options.map((opt, idx) => ({
@@ -180,20 +228,43 @@ export const templatesApi = {
     if (payload.questionText !== undefined || payload.question_text !== undefined) {
       body.question_text = clean(payload.questionText ?? payload.question_text)
     }
-    if (payload.typeQuestion !== undefined || payload.type_question !== undefined) {
-      body.type_question = clean(payload.typeQuestion ?? payload.type_question)
+    const type = payload.typeQuestion !== undefined || payload.type_question !== undefined
+      ? clean(payload.typeQuestion ?? payload.type_question)
+      : undefined
+    if (type !== undefined) {
+      body.type_question = type
     }
-    if (payload.placeholder !== undefined) body.placeholder = clean(payload.placeholder)
+    if (type === undefined || type === 'number') {
+      if (payload.unit !== undefined) body.unit = clean(payload.unit)
+      const minRaw = payload.minValue ?? payload.min_value
+      const maxRaw = payload.maxValue ?? payload.max_value
+      if (minRaw !== undefined && minRaw !== null && String(minRaw).trim() !== '') {
+        body.min_value = Number(minRaw)
+      }
+      if (maxRaw !== undefined && maxRaw !== null && String(maxRaw).trim() !== '') {
+        body.max_value = Number(maxRaw)
+      }
+    }
     const parsedOrder = toIntOrUndefined(payload.order)
     if (parsedOrder !== undefined) body.order = parsedOrder
     if (payload.isRequired !== undefined || payload.is_required !== undefined) {
       body.is_required = toBool(payload.isRequired ?? payload.is_required, false)
     }
-    const parsedParent = toIntOrUndefined(payload.parentQuestionId ?? payload.parent_question_id)
-    if (parsedParent !== undefined) body.parent_question_id = parsedParent
+    if (payload.parentQuestionId !== undefined || payload.parent_question_id !== undefined) {
+      const parsedParent = toIntOrUndefined(payload.parentQuestionId ?? payload.parent_question_id)
+      if (parsedParent !== undefined) {
+        body.parent_question_id = parsedParent
+      } else {
+        body.clear_parent = true
+      }
+    }
     if (payload.showIfAnswer !== undefined || payload.show_if_answer !== undefined) {
       const cond = parseDisplayCondition(payload.showIfAnswer ?? payload.show_if_answer)
-      if (cond !== undefined) body.show_if_answer = cond
+      if (cond !== undefined) {
+        body.show_if_answer = cond
+      } else {
+        body.clear_show_if_answer = true
+      }
     }
     if (Array.isArray(payload.options)) {
       body.options = payload.options.map((opt, idx) => ({
@@ -243,11 +314,25 @@ export function templateErrorMessage(err, fallback = 'Không thể thực hiện
   if (code === '9992') {
     return 'Không tìm thấy dữ liệu mẫu phiếu.'
   }
+  if (code === '1002') {
+    return msg && !/^parameter is not enough\.?$/i.test(msg.trim())
+      ? msg
+      : 'Vui lòng nhập đầy đủ các trường bắt buộc.'
+  }
+  if (code === '1003') {
+    return msg && !/^parameter type is invalid\.?$/i.test(msg.trim())
+      ? msg
+      : 'Kiểu dữ liệu gửi lên không hợp lệ.'
+  }
   if (code === '1004') {
-    return 'Giá trị tham số không hợp lệ.'
+    return msg && !/^parameter value is invalid\.?$/i.test(msg.trim())
+      ? msg
+      : 'Giá trị tham số không hợp lệ.'
   }
   if (code === '3101' || code === '1009' || err?.status === 403) {
-    return 'Bạn không có quyền quản lý mẫu phiếu khám.'
+    return msg && !/^(not access\.?|không thể hoàn tất yêu cầu\.?|unauthorized|forbidden)$/i.test(msg.trim())
+      ? msg
+      : 'Bạn không có quyền quản lý mẫu phiếu khám.'
   }
   return msg || fallback
 }

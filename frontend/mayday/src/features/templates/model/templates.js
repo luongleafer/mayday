@@ -28,8 +28,13 @@ export const TEMPLATE_STATUS_LABELS = {
   NGUNG_DUNG: 'Ngừng dùng',
 }
 
+export const TEMPLATE_SHARE_SCOPE_LABELS = {
+  RIENG_TU: 'Riêng tư',
+  CONG_KHAI: 'Công khai',
+}
+
 export function templateEditChanges(values, initial) {
-  return Object.fromEntries(['name', 'description', 'version', 'isActive']
+  return Object.fromEntries(['codeTemplate', 'name', 'description', 'version', 'isActive', 'phamViChiaSe']
     .filter(key => String(values[key] ?? '') !== String(initial[key] ?? ''))
     .map(key => [key, values[key]]))
 }
@@ -63,6 +68,42 @@ export function templateStatusTone(tmpl) {
   if (isTemplateActive(tmpl)) return 'ok'
   if (isTemplateDraft(tmpl)) return 'draft'
   return 'muted'
+}
+
+export function isSystemSharedTemplate(tmpl) {
+  const type = String(tmpl?.loai_mau ?? tmpl?.loaiMau ?? '').trim().toUpperCase()
+  return Boolean(type && type !== 'BENH_AN')
+}
+
+export function canManageTemplate(tmpl, session) {
+  if (!tmpl || !session) return false
+  const isAdmin = (session.roles ?? []).includes('admin')
+  if (isSystemSharedTemplate(tmpl)) {
+    return isAdmin
+  }
+  if (tmpl.ma_nguoi_tao == null || session.userId == null) {
+    return false
+  }
+  return String(tmpl.ma_nguoi_tao) === String(session.userId)
+}
+
+export function templateShareScope(tmpl) {
+  const raw = String(tmpl?.pham_vi_chia_se ?? tmpl?.phamViChiaSe ?? '').trim().toUpperCase()
+  if (TEMPLATE_SHARE_SCOPE_LABELS[raw]) return raw
+  if (isSystemSharedTemplate(tmpl)) return 'CONG_KHAI'
+  return ''
+}
+
+export function templateShareScopeLabel(tmpl) {
+  const scope = templateShareScope(tmpl)
+  return TEMPLATE_SHARE_SCOPE_LABELS[scope] || '—'
+}
+
+export function templateShareScopeTone(tmpl) {
+  const scope = templateShareScope(tmpl)
+  if (scope === 'CONG_KHAI') return 'info'
+  if (scope === 'RIENG_TU') return 'muted'
+  return 'draft'
 }
 
 export function formatDisplayCondition(rule) {
@@ -176,7 +217,12 @@ export function shouldShowQuestion(question, answersByQuestionId = {}) {
 
 export function validateTemplateForm({ codeTemplate, name }) {
   const errors = {}
-  if (!String(codeTemplate ?? '').trim()) errors.codeTemplate = 'Vui lòng nhập mã mẫu phiếu.'
+  const code = String(codeTemplate ?? '').trim()
+  if (!code) {
+    errors.codeTemplate = 'Vui lòng nhập mã mẫu phiếu.'
+  } else if (!/^[A-Z0-9_]+$/.test(code)) {
+    errors.codeTemplate = 'Mã mẫu chỉ gồm chữ in hoa (A-Z), số (0-9) và dấu gạch dưới (_), VD: TMPL_URT.'
+  }
   if (!String(name ?? '').trim()) errors.name = 'Vui lòng nhập tên mẫu phiếu.'
   return { valid: Object.keys(errors).length === 0, errors }
 }
@@ -187,10 +233,25 @@ export function validateSectionForm({ title }) {
   return { valid: Object.keys(errors).length === 0, errors }
 }
 
-export function validateQuestionForm({ questionId, questionText, typeQuestion, options }) {
+export function validateQuestionForm({ questionId, questionText, typeQuestion, options, minValue, maxValue }) {
   const errors = {}
   if (!String(questionId ?? '').trim()) errors.questionId = 'Vui lòng nhập mã câu hỏi.'
   if (!String(questionText ?? '').trim()) errors.questionText = 'Vui lòng nhập nội dung câu hỏi.'
+  if (typeQuestion === 'number') {
+    const hasMin = minValue !== undefined && minValue !== null && String(minValue).trim() !== ''
+    const hasMax = maxValue !== undefined && maxValue !== null && String(maxValue).trim() !== ''
+    const numMin = hasMin ? Number(minValue) : null
+    const numMax = hasMax ? Number(maxValue) : null
+    if (hasMin && !Number.isFinite(numMin)) {
+      errors.minValue = 'Giá trị nhỏ nhất phải là số hợp lệ.'
+    }
+    if (hasMax && !Number.isFinite(numMax)) {
+      errors.maxValue = 'Giá trị lớn nhất phải là số hợp lệ.'
+    }
+    if (hasMin && hasMax && Number.isFinite(numMin) && Number.isFinite(numMax) && numMin > numMax) {
+      errors.maxValue = 'Giá trị lớn nhất phải lớn hơn hoặc bằng giá trị nhỏ nhất.'
+    }
+  }
   if (typeQuestion === 'radio' || typeQuestion === 'checkbox') {
     const validOptions = (Array.isArray(options) ? options : []).filter(
       (opt) => String(opt?.optionText ?? opt?.option_text ?? '').trim() !== '',

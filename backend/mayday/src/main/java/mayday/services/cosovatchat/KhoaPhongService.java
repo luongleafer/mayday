@@ -14,6 +14,7 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.ChiNhanhRepository;
 import mayday.repositories.KhoaPhongRepository;
 import mayday.repositories.PhongKhamRepository;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,9 @@ public class KhoaPhongService {
     private final ChiNhanhRepository branchRepository;
     private final PhongKhamRepository roomRepository;
     private final TopologyMapper mapper;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public KhoaPhongService(KhoaPhongRepository repository, ChiNhanhRepository branchRepository, TopologyMapper mapper) {
         this(repository, branchRepository, null, mapper);
@@ -93,12 +97,20 @@ public class KhoaPhongService {
                                  department.getLoaiKhoa(),
                                  request.description() == null ? department.getMoTa()
                                          : TextUtils.normalizeWhitespace(request.description()), branch);
-        return mapper.toResponse(save(department));
+        DepartmentResponse response = mapper.toResponse(save(department));
+        if (businessNotificationService != null) {
+            businessNotificationService.onDepartmentChanged(id, name, false, null);
+        }
+        return response;
     }
 
     @Transactional
     public void deleteDepartment(Long id) {
         KhoaPhong department = get(id);
+        String departmentName = department.getTenKhoaPhong();
+        java.util.Set<Long> affectedStaffIds = businessNotificationService != null
+                ? businessNotificationService.findStaffIdsByDepartment(id)
+                : java.util.Set.of();
         try {
             if (roomRepository != null) {
                 roomRepository.detachDepartment(id);
@@ -106,6 +118,9 @@ public class KhoaPhongService {
             repository.delete(department);
             // Day lenh DELETE xuong DB ngay de bat loi khoa ngoai trong request nay.
             repository.flush();
+            if (businessNotificationService != null) {
+                businessNotificationService.onDepartmentChanged(id, departmentName, true, affectedStaffIds);
+            }
         } catch (DataIntegrityViolationException exception) {
             throw ConflictException.inUse("Department cannot be deleted because it is in use");
         }

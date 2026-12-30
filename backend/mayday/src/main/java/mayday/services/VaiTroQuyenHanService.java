@@ -4,6 +4,8 @@ import mayday.dto.responses.RolePermissionDetail;
 import mayday.entities.nguoi.*;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.*;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,9 @@ public class VaiTroQuyenHanService {
     private final QuyenHanRepository quyenHanRepository;
     private final VaiTroQuyenHanRepository vaiTroQuyenHanRepository;
     private final TaiKhoanRepository taiKhoanRepository;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public VaiTroQuyenHanService(VaiTroRepository vaiTroRepository, QuyenHanRepository quyenHanRepository, VaiTroQuyenHanRepository vaiTroQuyenHanRepository, NguoiRepository nguoiRepository, TaiKhoanRepository taiKhoanRepository) {
         this.vaiTroRepository = vaiTroRepository;
@@ -54,6 +59,13 @@ public class VaiTroQuyenHanService {
                 }
         );
         vaiTroQuyenHanRepository.saveAll(newRolePerms);
+        if (!newRolePerms.isEmpty() && businessNotificationService != null) {
+            businessNotificationService.onRolePermissionsChanged(
+                    roleId,
+                    role.getTenHienThi() != null ? role.getTenHienThi() : role.getTenVaiTro(),
+                    true
+            );
+        }
     }
 
     public List<RolePermissionDetail> getRolePermissions(Long roleId) {
@@ -65,6 +77,12 @@ public class VaiTroQuyenHanService {
 
     public void deleteRolePermission(Long roleId, Long permissionId) {
         vaiTroQuyenHanRepository.deleteById(new VaiTroQuyenHanId(roleId, permissionId));
+        if (businessNotificationService != null) {
+            String roleName = vaiTroRepository.findById(roleId)
+                    .map(r -> r.getTenHienThi() != null ? r.getTenHienThi() : r.getTenVaiTro())
+                    .orElse(String.valueOf(roleId));
+            businessNotificationService.onRolePermissionsChanged(roleId, roleName, false);
+        }
     }
 
 

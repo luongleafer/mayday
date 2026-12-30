@@ -7,7 +7,8 @@ import { RouteLink } from './RouteLink.jsx'
 import { canAccess, dashboardLink, notificationsLink } from './permissions.js'
 import { getRoleLabel } from '../features/auth/session.js'
 import { notificationsApi } from '../features/notifications/api/notifications.js'
-import { getNotificationReferenceLabel, getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
+import { getNotificationReferenceLabel, getNotificationTargetUrl, getNotificationTypeMeta, isNotificationRead } from '../features/notifications/model/notifications.js'
+import { navigate } from './navigation.js'
 import { subscribeForegroundPush } from '../shared/firebase/messaging.js'
 import { formatDateTime } from '../features/medical-records/model/medicalRecords.js'
 import './header-notifications.css'
@@ -354,6 +355,19 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
               <p className="header-notif-detail-ref">{getNotificationReferenceLabel(selectedNotif)}</p>
             )}
             <div className="header-notif-detail-actions">
+              {getNotificationTargetUrl(selectedNotif) && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => {
+                    const targetUrl = getNotificationTargetUrl(selectedNotif)
+                    handleCloseSelectedNotif()
+                    if (targetUrl) navigate(targetUrl)
+                  }}
+                >
+                  Mở mục liên quan
+                </button>
+              )}
               <button type="button" className="button button-primary" onClick={handleCloseSelectedNotif}>
                 Đóng
               </button>

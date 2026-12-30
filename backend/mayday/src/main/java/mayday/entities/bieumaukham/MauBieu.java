@@ -10,6 +10,7 @@ import org.hibernate.annotations.SourceType;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -31,6 +32,7 @@ public class MauBieu {
     private Long maMau;
 
     @Column(length = 50)
+    @Setter
     private String maCode;
 
     @Setter
@@ -67,15 +69,43 @@ public class MauBieu {
     private OffsetDateTime thoiDiemPhatHanh;
 
     @Enumerated(EnumType.STRING)
+    @Setter
     private PhamViChiaSeType phamViChiaSe;
 
+    public String effectiveShareScopeName() {
+        if (phamViChiaSe != null) {
+            return phamViChiaSe.name();
+        }
+        return "BENH_AN".equals(loaiMau)
+                ? PhamViChiaSeType.RIENG_TU.name()
+                : PhamViChiaSeType.CONG_KHAI.name();
+    }
+
     public static MauBieu fromRequest(CreateTemplateRequest request, Long doctorId) {
+        return fromRequest(request, doctorId, PhamViChiaSeType.RIENG_TU);
+    }
+
+    public static MauBieu fromRequest(
+            CreateTemplateRequest request,
+            Long doctorId,
+            PhamViChiaSeType defaultShareScope
+    ) {
         MauBieu newTemplate = new MauBieu();
-        newTemplate.maCode = request.codeTemplate().trim();
+        newTemplate.maCode = request.codeTemplate().trim().toUpperCase(Locale.ROOT);
         newTemplate.tenMau = request.name().trim();
         newTemplate.moTa = request.description();
         newTemplate.maNguoiTao = doctorId;
-        newTemplate.phamViChiaSe = PhamViChiaSeType.RIENG_TU;
+        if (request.phamViChiaSe() == null || request.phamViChiaSe().isBlank()) {
+            newTemplate.phamViChiaSe = defaultShareScope != null ? defaultShareScope : PhamViChiaSeType.RIENG_TU;
+        } else {
+            try {
+                newTemplate.phamViChiaSe = PhamViChiaSeType.valueOf(
+                        request.phamViChiaSe().trim().toUpperCase(Locale.ROOT)
+                );
+            } catch (IllegalArgumentException _) {
+                throw new InvalidParameterValueException("Chế độ chia sẻ mẫu chỉ nhận RIENG_TU hoặc CONG_KHAI.");
+            }
+        }
         try {
             if (request.version() == null || request.version().isBlank()) {
                 newTemplate.phienBan = 1;
@@ -90,10 +120,12 @@ public class MauBieu {
                     newTemplate.trangThai = TrangThaiMauType.NGUNG_DUNG;
                 } else if (request.isActive().equals("1")) {
                     newTemplate.trangThai = TrangThaiMauType.NHAP;
-                } else throw new InvalidParameterValueException();
+                } else throw new InvalidParameterValueException(
+                        "Trạng thái khởi tạo mẫu chỉ nhận '1' (Bản nháp) hoặc '0' (Ngừng dùng)."
+                );
             }
         } catch (IllegalArgumentException _) {
-            throw new InvalidParameterValueException();
+            throw new InvalidParameterValueException("Phiên bản hoặc trạng thái mẫu không hợp lệ.");
         }
         return newTemplate;
     }
@@ -101,4 +133,23 @@ public class MauBieu {
     @OneToMany(mappedBy = "template")
     @OrderBy("thuTu ASC")
     private List<PhanMau> sections;
+
+    public static MauBieu newVersionFrom(
+            MauBieu source,
+            int version,
+            String description,
+            PhamViChiaSeType shareScope,
+            Long authorId
+    ) {
+        MauBieu copy = new MauBieu();
+        copy.maCode = source.getMaCode();
+        copy.tenMau = source.getTenMau();
+        copy.moTa = description;
+        copy.phienBan = version;
+        copy.trangThai = TrangThaiMauType.NHAP;
+        copy.maNguoiTao = authorId;
+        copy.phamViChiaSe = shareScope;
+        copy.loaiMauTheoDanhMuc = source.getLoaiMauTheoDanhMuc();
+        return copy;
+    }
 }
