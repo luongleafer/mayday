@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppShell } from '../../app/AppShell.jsx'
 import { canAccess } from '../../app/permissions.js'
 import { navigate } from '../../app/navigation.js'
@@ -15,8 +15,8 @@ import {
   getNotificationTypeMeta,
   isNotificationRead,
 } from './model/notifications.js'
+import { deleteRealFcmToken, isWebPushSupported, requestRealFcmToken } from '../../shared/firebase/messaging.js'
 import './notifications.css'
-import { requestRealFcmToken } from '../../shared/firebase/messaging.js'
 
 const PAGE_LIMIT = 10
 
@@ -51,6 +51,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   const [totalRecords, setTotalRecords] = useState(0)
   const [unreadCount, setUnreadCount] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
+  const silentNextLoadRef = useRef(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
@@ -61,16 +62,19 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
   const [deleting, setDeleting] = useState(false)
   const fcmStorageKey = getFcmStorageKey(session)
   const [pushOverride, setPushOverride] = useState(null)
+  const permissionGranted =
+    typeof Notification === 'undefined' ? true : Notification.permission === 'granted'
   const pushRegistered =
-    pushOverride?.key === fcmStorageKey
+    permissionGranted &&
+    (pushOverride?.key === fcmStorageKey
       ? pushOverride.registered
       : (() => {
-          try {
-            return Boolean(localStorage.getItem(fcmStorageKey))
-          } catch {
-            return false
-          }
-        })()
+        try {
+          return Boolean(localStorage.getItem(fcmStorageKey))
+        } catch {
+          return false
+        }
+      })())
   const [pushBusy, setPushBusy] = useState(false)
   const [pushError, setPushError] = useState('')
   const [pushConfirm, setPushConfirm] = useState(null) // 'enable' | 'disable' | null
@@ -79,10 +83,14 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     if (!allowed) return
     const controller = new AbortController()
     let active = true
+    const silent = silentNextLoadRef.current
+    silentNextLoadRef.current = false
 
     async function load() {
-      setLoading(true)
-      setError('')
+      if (!silent) {
+        setLoading(true)
+        setError('')
+      }
       try {
         const {
           items: list,
@@ -96,7 +104,14 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
 
         setItems(list)
         setTotalRecords(
-          Number.isFinite(total) && total >= 0 ? total : (page - 1) * pageSize + list.length,
+          Number.isFinite(total) && total >= 0
+            ? total
+            : (page - 1) * pageSize + list.length,
+        )
+        setUnreadCount(
+          Number.isFinite(serverUnread) && serverUnread >= 0
+            ? serverUnread
+            : list.filter((it) => !isNotificationRead(it)).length,
         )
         setUnreadCount(Number.isFinite(serverUnread) && serverUnread >= 0 ? serverUnread : 0)
       } catch (err) {
@@ -105,7 +120,9 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
           onExpired?.()
           return
         }
-        setError(notificationErrorMessage(err, 'Không thể tải danh sách thông báo.'))
+        if (!silent) {
+          setError(notificationErrorMessage(err, 'Không thể tải danh sách thông báo.'))
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -120,11 +137,30 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
+      if (event?.detail?.reload) {
+        if (event?.detail?.silent) {
+          silentNextLoadRef.current = true
+        }
+        setReloadTick((t) => t + 1)
+        return
+      }
       const updatedItem = event?.detail?.item
       if (updatedItem?.ma_thong_bao !== undefined) {
+        let becameRead = false
         setItems((prev) =>
-          prev.map((it) => (String(it.ma_thong_bao) === String(updatedItem.ma_thong_bao) ? updatedItem : it)),
+          prev.map((it) => {
+            if (String(it.ma_thong_bao) !== String(updatedItem.ma_thong_bao)) return it
+            if (!isNotificationRead(it) && isNotificationRead(updatedItem)) {
+              becameRead = true
+            }
+            return updatedItem
+          }),
         )
+        if (typeof event?.detail?.unreadCount === 'number') {
+          setUnreadCount(event.detail.unreadCount)
+        } else if (becameRead) {
+          setUnreadCount((c) => Math.max(0, c - 1))
+        }
       }
       if (typeof event?.detail?.unreadCount === 'number') {
         setUnreadCount(event.detail.unreadCount)
@@ -150,10 +186,15 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       })
       const nextItem = updated?.ma_thong_bao
         ? updated
-        : { ...current, thoi_diem_doc: new Date().toISOString(), read_at: new Date().toISOString(), is_read: true }
+        : { ...current, thoi_diem_doc: new Date().toISOString(), is_read: true }
+      const nextUnread = Math.max(0, unreadCount - 1)
       setItems((prev) => prev.map((it) => (String(it.ma_thong_bao) === String(current.ma_thong_bao) ? nextItem : it)))
-      setUnreadCount((c) => Math.max(0, c - 1))
-      window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
+      setUnreadCount(nextUnread)
+      window.dispatchEvent(
+        new CustomEvent('mayday:notifications-updated', {
+          detail: { item: nextItem, unreadCount: nextUnread, skipSelfRefetch: true },
+        }),
+      )
     } catch (err) {
       if (String(err?.code ?? '') === '9998' || err?.status === 401) {
         onExpired?.()
@@ -194,7 +235,6 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     }
   }
 
-
   async function handleEnablePush() {
     if (pushBusy) return
     setPushBusy(true)
@@ -204,10 +244,14 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       if (typeof Notification === 'undefined') {
         throw new Error('Trình duyệt không hỗ trợ thông báo đẩy.')
       }
+      const supported = await isWebPushSupported()
+      if (!supported) {
+        throw new Error('Trình duyệt hiện tại không hỗ trợ Web Push (FCM).')
+      }
       const permission =
-          Notification.permission === 'default'
-              ? await Notification.requestPermission()
-              : Notification.permission
+        Notification.permission === 'default'
+          ? await Notification.requestPermission()
+          : Notification.permission
 
       if (permission !== 'granted') {
         setPushError('Trình duyệt đang chặn quyền thông báo. Vui lòng bật lại trong cài đặt trình duyệt.')
@@ -243,18 +287,43 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     }
   }
 
-  function handleDisablePush() {
+  async function handleDisablePush() {
     if (pushBusy) return
+    setPushBusy(true)
     setPushError('')
     setBanner(null)
     try {
-      localStorage.removeItem(fcmStorageKey)
-    } catch {
-      // ignore storage restrictions
+      let existingToken = ''
+      try {
+        existingToken = localStorage.getItem(fcmStorageKey) || ''
+      } catch {
+        existingToken = ''
+      }
+      if (existingToken) {
+        await notificationsApi.unregisterDeviceToken(
+          { fcmToken: existingToken },
+          { accessToken: session.accessToken },
+        )
+      }
+      await deleteRealFcmToken()
+      try {
+        localStorage.removeItem(fcmStorageKey)
+      } catch {
+        // ignore storage restrictions
+      }
+      setPushOverride({ key: fcmStorageKey, registered: false })
+      setPushConfirm(null)
+      setBanner({ tone: 'success', text: 'Đã tắt thông báo đẩy của tài khoản này.' })
+    } catch (err) {
+      if (String(err?.code ?? '') === '9998' || err?.status === 401) {
+        onExpired?.()
+        return
+      }
+      setPushConfirm(null)
+      setPushError(notificationErrorMessage(err, 'Không tắt được thông báo đẩy.'))
+    } finally {
+      setPushBusy(false)
     }
-    setPushOverride({ key: fcmStorageKey, registered: false })
-    setPushConfirm(null)
-    setBanner({ tone: 'success', text: 'Đã tắt thông báo đẩy của tài khoản này.' })
   }
 
   const bounds = paginationBounds(page, pageSize, totalRecords, items.length)
@@ -346,47 +415,49 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                 </div>
               )}
 
-              <footer className="notif-inbox-footer">
-                <PageSizeSelect
-                  label="Số thông báo mỗi trang"
-                  value={pageSize}
-                  disabled={loading}
-                  onChange={(nextSize) => {
-                    setPage(1)
-                    setPageSize(nextSize)
-                  }}
-                />
-                <span className="notif-pagination-summary">
-                  Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} thông báo
-                </span>
-                <div className="notif-pagination-controls">
-                  <button
-                    type="button"
-                    className="button button-secondary notif-page-btn"
-                    disabled={page <= 1 || loading}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Trang trước
-                  </button>
-                  <div className="notif-page-numbers">
-                    <PaginationNumbers
-                      currentPage={page}
-                      totalPages={bounds.totalPages}
-                      buttonClass="notif-page-num"
-                      disabled={loading}
-                      onPageChange={setPage}
-                    />
+              {!loading && !error && items.length > 0 && (
+                <footer className="notif-inbox-footer">
+                  <PageSizeSelect
+                    label="Số thông báo mỗi trang"
+                    value={pageSize}
+                    disabled={loading}
+                    onChange={(nextSize) => {
+                      setPage(1)
+                      setPageSize(nextSize)
+                    }}
+                  />
+                  <span className="notif-pagination-summary">
+                    Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} thông báo
+                  </span>
+                  <div className="notif-pagination-controls">
+                    <button
+                      type="button"
+                      className="button button-secondary notif-page-btn"
+                      disabled={page <= 1 || loading}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Trang trước
+                    </button>
+                    <div className="notif-page-numbers">
+                      <PaginationNumbers
+                        currentPage={page}
+                        totalPages={bounds.totalPages}
+                        buttonClass="notif-page-num"
+                        disabled={loading}
+                        onPageChange={setPage}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="button button-secondary notif-page-btn"
+                      disabled={page >= bounds.totalPages || loading}
+                      onClick={() => setPage((p) => Math.min(bounds.totalPages, p + 1))}
+                    >
+                      Trang sau
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="button button-secondary notif-page-btn"
-                    disabled={page >= bounds.totalPages || loading}
-                    onClick={() => setPage((p) => Math.min(bounds.totalPages, p + 1))}
-                  >
-                    Trang sau
-                  </button>
-                </div>
-              </footer>
+                </footer>
+              )}
             </section>
 
             <aside className="notif-card notif-push-card" aria-labelledby="notif-push-title">
@@ -420,7 +491,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                   disabled={pushBusy}
                   onClick={() => setPushConfirm('disable')}
                 >
-                  Tắt thông báo
+                  {pushBusy ? 'Đang tắt...' : 'Tắt thông báo'}
                 </button>
               ) : (
                 <button
@@ -517,7 +588,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
                       disabled={pushBusy}
                       onClick={handleDisablePush}
                     >
-                      Tắt thông báo
+                      {pushBusy ? 'Đang tắt...' : 'Tắt thông báo'}
                     </button>
                   )}
                 </div>

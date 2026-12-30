@@ -18,9 +18,17 @@ export function NumberInput({ type = 'number', className = '', onChange, onBlur,
     onChange?.({ target: input, currentTarget: input, type: 'change' })
   }
 
+  function handleChange(event) {
+    const input = event.currentTarget
+    if (input.value !== '' && input.min !== '' && Number(input.value) < Number(input.min)) {
+      input.value = input.min
+    }
+    onChange?.(event)
+  }
+
   return <span className={'number-input' + (disabled ? ' is-disabled' : '')}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.(event) }}>
-    <input ref={inputRef} type="number" className={className} onChange={onChange} disabled={disabled} readOnly={readOnly} {...props} />
+    <input ref={inputRef} type="number" className={className} onChange={handleChange} disabled={disabled} readOnly={readOnly} {...props} />
     <span className="number-input-controls">
       <button type="button" aria-label="Tăng giá trị" title="Tăng giá trị" disabled={disabled || readOnly}
         onPointerDown={event => event.preventDefault()} onClick={() => step(1)}>

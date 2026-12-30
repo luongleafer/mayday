@@ -5,6 +5,7 @@ import { rxLabApi, rxLabErrorMessage } from '../src/features/rx-lab/api/rxLab.js
 import {
   eligibleSessions, evaluateRecordWriteEligibility, resolveSessionId,
   formatLabStatusLabel,
+  formatRecordPickerOptionLabel,
   parseRecordIdInput,
   parseRxLabRoute,
   validateLabRequestForm,
@@ -160,5 +161,36 @@ test('only the currently assigned doctor on an in_progress record can prescribe 
   assert.equal(
     rxLabErrorMessage({ code: '1009', message: 'Doctor not assigned' }),
     'Bạn không được phân công cho bệnh án này.',
+  )
+})
+
+test('record picker formats option labels cleanly per role without MR noise', () => {
+  assert.equal(
+    formatRecordPickerOptionLabel({
+      medical_record_id: 645,
+      created_at: '2026-12-29T09:00:00+07:00',
+      template_id: 'TMPL_URT_ACUTE',
+      assigned_doctor_name: 'Bác sĩ 01',
+      status: 'in_progress',
+    }, { patientOnly: true }),
+    '29/12/2026 • Mề đay Cấp tính • BS. Bác sĩ 01 • Đang khám',
+  )
+  assert.equal(
+    formatRecordPickerOptionLabel({
+      medical_record_id: 5,
+      template_id: 'TMPL_URT_ACUTE',
+      status: 'pending',
+    }, { patientOnly: true }),
+    'Mề đay Cấp tính • Chờ tiếp nhận',
+  )
+  assert.equal(
+    formatRecordPickerOptionLabel({
+      medical_record_id: 674,
+      patient_name: 'Đỗ Thanh Bình 030',
+      created_at: '2026-12-29T09:00:00+07:00',
+      template_id: 'TMPL_URT_CHRONIC',
+      status: 'in_progress',
+    }, { patientOnly: false }),
+    'Đỗ Thanh Bình 030 • 29/12/2026 • Mạn tính • Đang khám',
   )
 })

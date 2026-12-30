@@ -115,10 +115,10 @@ Quay lại thư mục `backend/mayday`, thiết lập biến môi trường và 
 * **Windows (PowerShell):**
   ```powershell
   cd backend\mayday
-  \$env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/mayday_dev"
-  \$env:SPRING_DATASOURCE_USERNAME="postgres"
-  \$env:SPRING_DATASOURCE_PASSWORD="your_db_password"
-  \(env:FIREBASE_CREDENTIALS_PATH="\)env:USERPROFILE\.config\mayday\firebase-adminsdk.json"
+  $env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/mayday_dev"
+  $env:SPRING_DATASOURCE_USERNAME="postgres"
+  $env:SPRING_DATASOURCE_PASSWORD="your_db_password"
+  $env:FIREBASE_CREDENTIALS_PATH="$env:USERPROFILE\.config\mayday\firebase-adminsdk.json"
   .\gradlew.bat bootRun
   ```
 
@@ -137,10 +137,10 @@ cd frontend/mayday
 npm ci
 ```
 
-Tạo file `frontend/mayday/.env` (lấy các giá trị thật từ nhóm, **không** commit file `.env` lên Git):
+Tạo file `frontend/mayday/.env.local` (lấy các giá trị thật từ nhóm, **không** commit file `.env.local` lên Git):
 ```env
 VITE_FIREBASE_API_KEY=your_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_https://firebaseapp.com
+VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=mayday-notifications
 VITE_FIREBASE_STORAGE_BUCKET=your_project.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id

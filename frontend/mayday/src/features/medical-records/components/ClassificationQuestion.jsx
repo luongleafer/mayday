@@ -14,7 +14,7 @@ export function ClassificationQuestion({ question: q, value, onChange, disabled,
       </label>
     })}</div> : <label htmlFor={id}>
       {q.unit && <span>Đơn vị: {q.unit} </span>}
-      <NumberInput id={id} className="text-input" type={['number', 'date'].includes(type) ? type : 'text'} step={type === 'number' ? 'any' : undefined} min={q.min_value ?? undefined} max={q.max_value ?? undefined} required={q.is_required} aria-invalid={invalid || undefined} value={value ?? ''} onChange={e => onChange(e.target.value)} />
+      <NumberInput id={id} className="text-input" type={['number', 'date'].includes(type) ? type : 'text'} step={type === 'number' ? 'any' : undefined} min={type === 'number' ? q.min_value ?? 0 : undefined} max={q.max_value ?? undefined} required={q.is_required} aria-invalid={invalid || undefined} value={value ?? ''} onChange={e => onChange(e.target.value)} />
       {type === 'number' && (q.min_value != null || q.max_value != null) && <small>Giới hạn: {q.min_value ?? 'không giới hạn'} – {q.max_value ?? 'không giới hạn'}</small>}
     </label>}
     {invalid && <p className="field-error">Vui lòng trả lời câu hỏi này.</p>}

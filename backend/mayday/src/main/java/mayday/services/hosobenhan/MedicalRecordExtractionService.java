@@ -96,7 +96,18 @@ public class MedicalRecordExtractionService {
 
     public List<MedicalRecord> history(MedicalRecordQuery query, Authentication user) {
         requirePatientAccess(query.patientId(), user);
-        return repository.findHistory(query.status(), query.patientId(), query.limit(), query.offset());
+        return repository.findHistory(query.status(), query.patientId(), query.limit(), query.offset()).stream()
+                .map(row -> new MedicalRecord(
+                        row.getMedicalRecordId(),
+                        row.getPatientId(),
+                        row.getPatientName(),
+                        row.getStatus(),
+                        row.getAssignedDoctorId(),
+                        row.getAssignedDoctorName(),
+                        templateId(row),
+                        createdAt(row),
+                        row.getInstructions()))
+                .toList();
     }
 
     public List<PatientVisitResponse> patientVisits(long patientId, int page, int limit, Authentication user) {
