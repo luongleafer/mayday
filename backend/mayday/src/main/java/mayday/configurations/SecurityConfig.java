@@ -12,11 +12,14 @@ import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.TokenHetHanRepository;
 import mayday.security.*;
 import mayday.services.JwtService;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -60,12 +63,22 @@ public class SecurityConfig {
     private final TokenHetHanRepository tokenHetHanRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<JdbcTemplate> jdbcTemplateProvider;
+    private final ObjectProvider<BusinessNotificationService> businessNotificationServiceProvider;
 
-    public SecurityConfig(AccountManager accountManager, TokenHetHanRepository tokenHetHanRepository, TaiKhoanRepository taiKhoanRepository, ObjectMapper objectMapper) {
+    public SecurityConfig(
+            AccountManager accountManager,
+            TokenHetHanRepository tokenHetHanRepository,
+            TaiKhoanRepository taiKhoanRepository,
+            ObjectMapper objectMapper,
+            ObjectProvider<JdbcTemplate> jdbcTemplateProvider,
+            ObjectProvider<BusinessNotificationService> businessNotificationServiceProvider) {
         this.accountManager = accountManager;
         this.tokenHetHanRepository = tokenHetHanRepository;
         this.taiKhoanRepository = taiKhoanRepository;
         this.objectMapper = objectMapper;
+        this.jdbcTemplateProvider = jdbcTemplateProvider;
+        this.businessNotificationServiceProvider = businessNotificationServiceProvider;
     }
 
 
@@ -87,6 +100,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(
                         request -> request
                                 .requestMatchers("/api/v1/auth/login", "/api/auth/login", "/api/auth/change-password").permitAll()
+                                .requestMatchers("/api/v1/auth/forgot-password/**", "/api/auth/forgot-password/**").permitAll()
+                                .requestMatchers("/api/v1/auth/refresh", "/api/auth/refresh").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/emergency/red-flag-screening", "/api/emergency/red-flag-screening").permitAll()
                                 .requestMatchers("/internal/test-adapter/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/auth/signup").permitAll()
                                 .requestMatchers("/api/v1/auth/admin/**", "/api/admin/**", "/api/v1/admin/**").hasRole("admin")
@@ -140,7 +156,11 @@ public class SecurityConfig {
 
     @Bean
     public LoginSuccessHandler loginSuccessHandler() {
-        return new LoginSuccessHandler(jwtService());
+        return new LoginSuccessHandler(
+                jwtService(),
+                jdbcTemplateProvider.getIfAvailable(),
+                businessNotificationServiceProvider.getIfAvailable()
+        );
     }
 
     @Bean

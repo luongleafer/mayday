@@ -15,6 +15,8 @@ import mayday.exceptions.PasswordMismatchException;
 import mayday.exceptions.api.UserExistsException;
 import mayday.services.AccountService;
 import mayday.services.JwtService;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -28,6 +30,12 @@ public class AccountController {
     private final AccountService accountService;
     private final JwtService jwtService;
 
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
+
+    @Autowired(required = false)
+    private mayday.services.DeviceTokenService deviceTokenService;
+
     public AccountController(AccountService accountService, JwtService jwtService) {
         this.accountService = accountService;
         this.jwtService = jwtService;
@@ -36,14 +44,29 @@ public class AccountController {
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<SignUpResponseData>> signUp(@RequestBody @Valid SignUpRequest signUpRequest) {
         TaiKhoan newAccount = accountService.signUp(signUpRequest, (VaiTro) null);
+        if (businessNotificationService != null && newAccount != null) {
+            String fullName = newAccount.getNguoi() != null ? newAccount.getNguoi().getHoTen() : null;
+            businessNotificationService.onPatientSelfSignedUp(newAccount.getMaTaiKhoan(), fullName);
+        }
         return ResponseEntity.ok(ApiResponse.ok(new SignUpResponseData(newAccount.getNguoi(), newAccount)));
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Object>> logOut(Authentication authentication) {
+    public ResponseEntity<ApiResponse<Object>> logOut(
+            Authentication authentication,
+            @RequestParam(name = "fcm_token", required = false) String fcmTokenParam,
+            @RequestBody(required = false) java.util.Map<String, String> body) {
         Jwt token = (Jwt) authentication.getCredentials();
         assert token != null;
         jwtService.addTokenToBlacklist(token.getTokenValue());
+        String fcmToken = fcmTokenParam != null ? fcmTokenParam : (body != null ? body.get("fcm_token") : null);
+        if (fcmToken != null && !fcmToken.isBlank() && deviceTokenService != null) {
+            try {
+                Long maNguoi = Long.parseLong(authentication.getName());
+                deviceTokenService.unregisterToken(maNguoi, fcmToken, "DANG_XUAT");
+            } catch (Exception ignored) {
+            }
+        }
         return ResponseEntity.ok(ApiResponse.ok(new Object()));
     }
 
@@ -62,6 +85,11 @@ public class AccountController {
     @PostMapping({"/admin/create-staff", "/create-staff"})
     public ResponseEntity<ApiResponse<StaffCreationResponse>> createStaff(@Valid @RequestBody StaffCreationRequest staffCreationRequest) {
         TaiKhoan newAccount = accountService.createStaff(staffCreationRequest);
+        if (businessNotificationService != null && newAccount != null) {
+            String fullName = newAccount.getNguoi() != null ? newAccount.getNguoi().getHoTen() : null;
+            String roleName = newAccount.getVaiTro() != null ? newAccount.getVaiTro().getTenHienThi() : null;
+            businessNotificationService.onAdminCreatedAccount(newAccount.getMaTaiKhoan(), fullName, roleName);
+        }
         return ResponseEntity.ok(ApiResponse.ok(new StaffCreationResponse(newAccount.getMaTaiKhoan(), staffCreationRequest)));
     }
 

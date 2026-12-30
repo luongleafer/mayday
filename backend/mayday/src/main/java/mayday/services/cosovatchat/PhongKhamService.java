@@ -13,8 +13,10 @@ import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.KhoaPhongRepository;
 import mayday.repositories.PhongKhamRepository;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.PersistenceUtils;
 import mayday.utils.TextUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,9 @@ public class PhongKhamService {
     private final KhoaPhongRepository departmentRepository;
 
     private final TopologyMapper mapper;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public PhongKhamService(PhongKhamRepository repository, KhoaPhongRepository departmentRepository, TopologyMapper mapper) {
         this.repository = repository;
@@ -91,16 +96,33 @@ public class PhongKhamService {
             throw ConflictException.duplicate("Room name already exists in this branch");
         }
         room.updateDetails(name, description, department);
-        return mapper.toResponse(save(room));
+        RoomResponse response = mapper.toResponse(save(room));
+        if (businessNotificationService != null) {
+            businessNotificationService.onRoomChanged(
+                    id, name, false, null,
+                    businessNotificationService.findPatientsWithUpcomingFollowUpsAtRoom(id)
+            );
+        }
+        return response;
     }
 
     @Transactional
     public void deleteRoom(Long id) {
         PhongKham room = get(id);
+        String roomName = room.getTenPhongKham();
+        java.util.Set<Long> affectedStaffIds = businessNotificationService != null
+                ? businessNotificationService.findStaffIdsByRoom(id)
+                : java.util.Set.of();
+        java.util.Set<Long> affectedPatientIds = businessNotificationService != null
+                ? businessNotificationService.findPatientsWithUpcomingFollowUpsAtRoom(id)
+                : java.util.Set.of();
         try {
             repository.delete(room);
             // Day lenh DELETE xuong DB ngay de bat loi khoa ngoai trong request nay.
             repository.flush();
+            if (businessNotificationService != null) {
+                businessNotificationService.onRoomChanged(id, roomName, true, affectedStaffIds, affectedPatientIds);
+            }
         } catch (DataIntegrityViolationException exception) {
             throw ConflictException.inUse("Room cannot be deleted because it is in use");
         }

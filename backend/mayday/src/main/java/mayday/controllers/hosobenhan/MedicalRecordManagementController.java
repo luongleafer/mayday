@@ -49,13 +49,28 @@ public class MedicalRecordManagementController {
     @PutMapping("/{id}")
     ApiResponse<CreditMedicalRecordsResponse> creditMedicalRecords(@PathVariable Long id, @RequestBody CreditMedicalRecordsRequestBody body, Authentication authentication) {
         Long doctorId = Long.parseLong(authentication.getName());
-        return ApiResponse.ok(medicalRecordManagementService.creditMedicalRecords(id, body.trangThai(), body.danDo(), doctorId));
+        return ApiResponse.ok(medicalRecordManagementService.creditMedicalRecords(
+                id, body.trangThai(), body.danDo(), body.ngayHenTaiKham(), doctorId));
+    }
+
+    @PostMapping("/{id}/confirm-classification")
+    ApiResponse<Void> confirmClassification(
+            @PathVariable Long id,
+            @RequestBody(required = false) java.util.Map<String, String> body,
+            Authentication authentication) {
+        Long doctorId = Long.parseLong(authentication.getName());
+        String recordType = body != null ? body.get("record_type") : null;
+        medicalRecordManagementService.confirmClassification(id, recordType, doctorId);
+        return ApiResponse.ok(null);
     }
 
     //medrec14
     @DeleteMapping("/{id}")
-    ApiResponse<Void> deleteMedicalRecords(@PathVariable Long id) {
-        return medicalRecordManagementService.deleteMedicalRecord(id);
+    ApiResponse<Void> deleteMedicalRecords(
+            @PathVariable Long id,
+            @RequestParam(name = "reason", required = false) String reason,
+            Authentication authentication) {
+        return medicalRecordManagementService.deleteMedicalRecord(id, reason, authentication);
     }
 
     //medrec08
@@ -80,5 +95,10 @@ public class MedicalRecordManagementController {
             // Only numeric person IDs can act as doctors.
         }
         throw new ApiException(HttpStatus.UNAUTHORIZED, ApiResponseEnum.INVALID_TOKEN, null);
+    }
+
+    @PostMapping("/{id}/answers/submit")
+    ApiResponse<Long> submitPreVisitForm(@PathVariable Long id, Authentication authentication) {
+        return ApiResponse.ok(medicalRecordManagementService.submitPreVisitForm(id, authentication));
     }
 }

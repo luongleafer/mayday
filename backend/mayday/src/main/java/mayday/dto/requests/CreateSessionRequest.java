@@ -12,6 +12,10 @@ public record CreateSessionRequest(
         @Positive Long roomId, // Mã phòng, nếu có
         LocalDate date, // Ngày khám, để trống sẽ là ngày tạo
         @Positive Long templateId, // Mã mẫu cho phiên khám tùy chỉnh
-        String sessionType // Loại phiên khám, nếu trống sẽ là loại của bệnh án CAP hoặc MAN
+        String sessionType, // Loại phiên khám, nếu trống sẽ là loại của bệnh án CAP hoặc MAN
+        LocalDate followUpDate // Ngày hẹn tái khám, nếu đặt ngay khi tạo phiên
 ) {
+    public CreateSessionRequest(Long assignedDoctorId, Long roomId, LocalDate date, Long templateId, String sessionType) {
+        this(assignedDoctorId, roomId, date, templateId, sessionType, null);
+    }
 }

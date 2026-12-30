@@ -7,7 +7,10 @@ import mayday.entities.nguoi.TaiKhoan;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.NguoiRepository;
 import mayday.repositories.TaiKhoanRepository;
+import mayday.repositories.VaiTroRepository;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.TextUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +26,12 @@ public class UserService {
     private final TaiKhoanRepository accountsRepository;
     private final NguoiRepository peopleRepository;
     private final AccountService accountService;
+
+    @Autowired(required = false)
+    private VaiTroRepository vaiTroRepository;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     public UserService(TaiKhoanRepository accountsRepository, NguoiRepository peopleRepository, AccountService accountService) {
         this.accountsRepository = accountsRepository;
@@ -50,6 +59,11 @@ public class UserService {
         TaiKhoan newAccount = accountService.signUp(request, request.getRoleId());
         if (request.getIsActive() != null && request.getIsActive() == 0) newAccount.setTrangThaiHoatDong(false);
         accountsRepository.save(newAccount);
+        if (businessNotificationService != null) {
+            String fullName = newAccount.getNguoi() != null ? newAccount.getNguoi().getHoTen() : null;
+            String roleName = newAccount.getVaiTro() != null ? newAccount.getVaiTro().getTenHienThi() : null;
+            businessNotificationService.onAdminCreatedAccount(newAccount.getMaTaiKhoan(), fullName, roleName);
+        }
         return new UserDetailResponse(newAccount);
     }
 
@@ -58,6 +72,8 @@ public class UserService {
         TaiKhoan account = accountsRepository.findById(userId).orElseThrow(
                 () -> new NotFoundException("user", userId)
         );
+        Long previousRoleId = account.getMaVaiTro();
+        boolean previousActive = Boolean.TRUE.equals(account.getTrangThaiHoatDong());
         UserCreationRequest newData = request.getUserCreationRequest();
         if (TextUtils.validString(newData.getFullName())) {
             account.getNguoi().setHoTen(newData.getFullName().strip());
@@ -73,17 +89,37 @@ public class UserService {
         }
         peopleRepository.save(account.getNguoi());
         accountsRepository.save(account);
+        if (businessNotificationService != null) {
+            boolean currentActive = Boolean.TRUE.equals(account.getTrangThaiHoatDong());
+            if (newData.getIsActive() != null && previousActive != currentActive) {
+                businessNotificationService.onAccountActiveStatusChanged(
+                        account.getMaTaiKhoan(), currentActive);
+            }
+            if (newData.getRoleId() != null && !newData.getRoleId().equals(previousRoleId)) {
+                String newRoleName = vaiTroRepository == null ? null : vaiTroRepository.findById(newData.getRoleId())
+                        .map(r -> r.getTenHienThi() != null ? r.getTenHienThi() : r.getTenVaiTro())
+                        .orElse(null);
+                businessNotificationService.onAccountRoleChanged(account.getMaTaiKhoan(), newRoleName);
+            }
+        }
         return new UserDetailResponse(account);
     }
 
     public void deleteUser(Long userId) {
-        if (!accountsRepository.existsById(userId))
-            throw new NotFoundException("user", userId);
+        TaiKhoan account = accountsRepository.findById(userId).orElseThrow(
+                () -> new NotFoundException("user", userId)
+        );
+        String username = account.getTenDangNhap();
+        String fullName = account.getNguoi() != null && TextUtils.validString(account.getNguoi().getHoTen())
+                ? account.getNguoi().getHoTen().strip()
+                : null;
+        String displayName = fullName != null
+                ? (TextUtils.validString(username) ? fullName + " (" + username + ")" : fullName)
+                : username;
         accountsRepository.deleteById(userId);
-//        TaiKhoan account = accountsRepository.findById(userId).orElseThrow(
-//                () -> new NotFoundException("user", userId)
-//        );
-//        accountsRepository.delete(account);
+        if (businessNotificationService != null) {
+            businessNotificationService.onAdminDeletedUser(userId, displayName);
+        }
     }
 
 

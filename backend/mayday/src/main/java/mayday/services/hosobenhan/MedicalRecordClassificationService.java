@@ -8,6 +8,7 @@ import mayday.dto.responses.ApiResponseEnum;
 import mayday.dto.responses.ClassifyQuestionsResponseDto;
 import mayday.dto.responses.ClassifyRecordResponseDto;
 import mayday.dto.responses.CreateMedicalRecordResponseDto;
+import mayday.entities.bieumaukham.PhamViChiaSeType;
 import mayday.entities.bieumaukham.TrangThaiMauType;
 import mayday.exceptions.api.ApiException;
 import mayday.exceptions.api.InvalidRequestException;
@@ -16,6 +17,8 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.CauHoiRepository;
 import mayday.repositories.MauBieuRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -42,6 +45,9 @@ public class MedicalRecordClassificationService {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
 
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
+
     private static final String CLASSIFICATION_RULE_VERSION = "legacy-v1";
     private static final Set<String> STAFF_ROLES = Set.of("ROLE_ADMIN", "ROLE_DOCTOR", "ROLE_RECEPTIONIST");
     private static final BigDecimal CHRONIC_DURATION_WEEKS = BigDecimal.valueOf(6);
@@ -56,6 +62,7 @@ public class MedicalRecordClassificationService {
     @Transactional(readOnly = true)
     public ClassifyQuestionsResponseDto getClassifyQuestions() {
         var template = mauBieuRepository.findByLoaiMauAndTrangThai("PHAN_LOAI", TrangThaiMauType.DANG_DUNG)
+                .filter(t -> t.getPhamViChiaSe() != PhamViChiaSeType.RIENG_TU)
                 .orElseThrow(() -> new NotFoundException("Published classification template", "PHAN_LOAI"));
         List<ClassifyQuestionDto> questions = cauHoiRepository.findQuestionsWithOptionsByTemplateId(template.getMaMau())
                 .stream()
@@ -117,6 +124,7 @@ public class MedicalRecordClassificationService {
         var activeTemplates = jdbcTemplate.queryForList("""
                                                                 select ma_mau from public.maubieu
                                                                 where loai_mau = 'PHAN_LOAI' and trang_thai = 'DANG_DUNG'
+                                                                  and (pham_vi_chia_se is null or pham_vi_chia_se = 'CONG_KHAI')
                                                                 for share
                                                                 """, Long.class);
         if (activeTemplates.isEmpty()) {
@@ -253,7 +261,9 @@ public class MedicalRecordClassificationService {
         }
 
         Long recordId = form.recordId();
+        boolean newlyCreated = false;
         if (recordId == null) {
+            newlyCreated = true;
             recordId = jdbcTemplate.queryForObject("""
                                                            insert into public.hosobenhan (ma_benh_nhan, loai_benh_an, trang_thai)
                                                            values (?, ?, 'pending')
@@ -266,6 +276,11 @@ public class MedicalRecordClassificationService {
                         throw new IllegalStateException("Unsupported classification result: " + form.suggestedType());
             }
             jdbcTemplate.update("update public.phieutraloi set ma_ho_so = ? where ma_phieu = ?", recordId, formId);
+        }
+
+        if (newlyCreated && businessNotificationService != null) {
+            businessNotificationService.onMedicalRecordCreatedPending(recordId, patientId, form.suggestedType());
+            businessNotificationService.checkAndNotifyInsuranceForReception(patientId, recordId);
         }
 
         var record = jdbcTemplate.queryForObject("""

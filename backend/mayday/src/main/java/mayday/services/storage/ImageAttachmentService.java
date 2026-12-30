@@ -21,7 +21,9 @@ import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.repositories.TepDinhKemRepository;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.PersistenceUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,6 +67,9 @@ public class ImageAttachmentService {
     private final PhienKhamRepository phienKhamRepository;
     private final JdbcTemplate jdbcTemplate;
     private final EntityManager entityManager;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     @Transactional
     public ImageAttachmentResponse upload(
@@ -267,6 +272,10 @@ public class ImageAttachmentService {
             }
             throw exception;
         }
+        if (businessNotificationService != null) {
+            businessNotificationService.onAnswerImageChanged(
+                    answer.medicalRecordId(), answer.sessionId(), request.answerId(), true, 1);
+        }
         return toAnswerImageResponse(saved, attachment);
     }
 
@@ -349,6 +358,10 @@ public class ImageAttachmentService {
                         String.valueOf(mapping.getMaCauTraLoi()),
                         String.valueOf(mapping.getTepDinhKem().getMaTepDinhKem())))
                 .toList();
+        if (businessNotificationService != null) {
+            businessNotificationService.onAnswerImageChanged(
+                    answer.medicalRecordId(), answer.sessionId(), request.answerId(), true, responses.size());
+        }
         return new AnswerImagesBatchResponse(String.valueOf(responses.size()), responses);
     }
 
@@ -383,9 +396,13 @@ public class ImageAttachmentService {
         requirePositiveId(answerImageId, "id");
         AnswerImage mapping = answerImageRepository.findById(answerImageId)
                 .orElseThrow(this::attachmentNotFound);
-        requireOwnedAnswer(mapping.getMaCauTraLoi(), owner.getMaNguoi(), false);
+        AnswerImageContext answer = requireOwnedAnswer(mapping.getMaCauTraLoi(), owner.getMaNguoi(), false);
         requireAttachmentOwner(mapping.getTepDinhKem(), owner);
         answerImageRepository.delete(mapping);
+        if (businessNotificationService != null) {
+            businessNotificationService.onAnswerImageChanged(
+                    answer.medicalRecordId(), answer.sessionId(), mapping.getMaCauTraLoi(), false, 1);
+        }
     }
 
     private TaiKhoan resolveOwner(Authentication authentication) {

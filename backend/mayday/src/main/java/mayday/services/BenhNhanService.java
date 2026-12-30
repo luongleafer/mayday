@@ -12,7 +12,9 @@ import mayday.entities.nguoi.*;
 import mayday.exceptions.api.InvalidRequestException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.*;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.TextUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,6 +39,9 @@ public class BenhNhanService {
     private final TaiKhoanRepository taiKhoanRepository;
     private final VaiTroRepository vaiTroRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     @Transactional(readOnly = true)
     public PatientSearchResponseDto searchPatients(
@@ -181,6 +186,10 @@ public class BenhNhanService {
             taikhoan.setTrangThaiHoatDong(true);
 
             taikhoanDaLuu = taiKhoanRepository.save(taikhoan);
+            if (businessNotificationService != null && taikhoanDaLuu != null) {
+                businessNotificationService.onDoctorCreatedPatientAccount(
+                        taikhoanDaLuu.getMaTaiKhoan(), req.getPhone());
+            }
         }
 
         // 6. Đóng gói dữ liệu trả về
@@ -304,8 +313,13 @@ public class BenhNhanService {
                 throw new InvalidRequestException("Invalid next kin phone number");
             patient.setNguoiNhaSoDienThoai(editProfileRequest.nextOfKinPhone().strip());
         }
+        boolean insuranceUpdated = TextUtils.validString(editProfileRequest.healthInsuranceNumber())
+                || TextUtils.validString(editProfileRequest.healthInsuranceValidate());
         nguoiRepository.save(person);
         benhNhanRepository.save(patient);
+        if (businessNotificationService != null) {
+            businessNotificationService.onPatientProfileUpdated(patientId, insuranceUpdated);
+        }
         return getPatientProfile(patientId);
     }
 }

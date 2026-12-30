@@ -17,7 +17,9 @@ import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.ChuKyTheoDoiUAS7Repository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhatKyUASHangNgayRepository;
+import mayday.services.notifications.BusinessNotificationService;
 import mayday.utils.PersistenceUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -42,6 +44,9 @@ public class UAS7Service {
     private final NhatKyUASHangNgayRepository nhatKyUASHangNgayRepository;
     private final ChuKyTheoDoiUAS7Repository chuKyTheoDoiUAS7Repository;
     private final BenhNhanRepository benhNhanRepository;
+
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
 
     // UAS701: Kiểm tra điều kiện chấm điểm
     @Transactional(readOnly = true)
@@ -118,6 +123,9 @@ public class UAS7Service {
         }
 
         int dailyScore = iss7 + hss7;
+        if (businessNotificationService != null) {
+            businessNotificationService.onUas7DailyScoreRecorded(maBenhNhan, maHoSoMan, scoreDate, dailyScore);
+        }
         String nowStr = OffsetDateTime.now().toString();
         String updatedAtStr = saved.getThoiDiemCapNhat() != null
                 ? saved.getThoiDiemCapNhat().toString()
@@ -331,6 +339,9 @@ public class UAS7Service {
                 .build();
 
         ChuKyTheoDoiUAS7 saved = chuKyTheoDoiUAS7Repository.save(cycle);
+        if (businessNotificationService != null) {
+            businessNotificationService.onUas7CycleCreated(maBenhNhan, saved.getMaChuKy(), startDate, endDate);
+        }
         return ApiResponse.created(toCycleItemDto(saved, 0, 0));
     }
 

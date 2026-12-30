@@ -80,6 +80,22 @@ export const notificationsApi = {
       successCodes: ['1000'],
     })
   },
+
+  // 4.9.4: POST /api/v1/notifications/broadcast
+  broadcast({ title, body, roles = [], appCode, sendPush = true } = {}, options = {}) {
+    return apiRequest('/v1/notifications/broadcast', {
+      ...options,
+      method: 'POST',
+      successCodes: ['1000'],
+      body: {
+        title: String(title ?? '').trim(),
+        body: String(body ?? '').trim(),
+        roles: Array.isArray(roles) ? roles : [],
+        ...(appCode ? { app_code: String(appCode).trim() } : {}),
+        send_push: Boolean(sendPush),
+      },
+    })
+  },
 }
 
 export function notificationErrorMessage(err, fallback = 'Không thể thực hiện thao tác thông báo.') {

@@ -1,5 +1,6 @@
 package mayday.dto.responses;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.bieumaukham.NguoiTraLoiType;
 import mayday.entities.bieumaukham.TrangThaiMauType;
@@ -18,6 +19,9 @@ public record TemplateDetailResponse(
         String version,
         String isActive,
         String status,
+        @JsonProperty("loai_mau") String loaiMau,
+        @JsonProperty("pham_vi_chia_se") String phamViChiaSe,
+        @JsonProperty("ma_nguoi_tao") Long maNguoiTao,
         String createdAt,
         String updatedAt,
         List<SectionDetailDTO> sections
@@ -35,6 +39,9 @@ public record TemplateDetailResponse(
                 template.getPhienBan().toString(),
                 template.getTrangThai() == TrangThaiMauType.NGUNG_DUNG ? "0" : "1",
                 template.getTrangThai().toString(),
+                template.getLoaiMau(),
+                template.effectiveShareScopeName(),
+                template.getMaNguoiTao(),
                 template.getThoiDiemTao() != null ? template.getThoiDiemTao().toString() : null,
                 template.getThoiDiemCapNhat() != null ? template.getThoiDiemCapNhat().toString() : null,
                 template.getSections() != null

@@ -17,6 +17,8 @@ import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.PhieuTraLoiRepository;
+import mayday.services.notifications.BusinessNotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,9 @@ public class SessionService {
     private final PhieuTraLoiRepository answerFormRepository;
     private final JdbcTemplate jdbcTemplate;
 
+    @Autowired(required = false)
+    private BusinessNotificationService businessNotificationService;
+
     @PreAuthorize("hasRole('doctor')")
     @Transactional
     public CreateSessionResponse createSession(Long recordId, CreateSessionRequest request, Long doctorId) {
@@ -51,7 +56,49 @@ public class SessionService {
                 || request.assignedDoctorId() != null && !doctorId.equals(request.assignedDoctorId())) {
             throw MedicalRecordException.forbidden();
         }
-        return insertSession(record, request, doctorId);
+        CreateSessionResponse response = insertSession(record, request, doctorId);
+        if (businessNotificationService != null) {
+            int visitNumber = sessionRepository.findById(response.sessionId())
+                    .map(PhienKham::getLanKhamThu)
+                    .orElse(1);
+            businessNotificationService.onSessionCreated(recordId, response.sessionId(), record.getMaBenhNhan(), visitNumber);
+            if (request.followUpDate() != null) {
+                businessNotificationService.onFollowUpDateChanged(
+                        recordId, response.sessionId(), record.getMaBenhNhan(), request.followUpDate(), false);
+            }
+        }
+        return response;
+    }
+
+    @PreAuthorize("hasRole('doctor')")
+    @Transactional
+    public LocalDate updateFollowUpDate(Long sessionId, LocalDate followUpDate, Long doctorId) {
+        if (followUpDate == null) {
+            throw new InvalidParameterValueException("follow_up_date is required");
+        }
+        PhienKham session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("medical session", sessionId));
+        if (!doctorId.equals(session.getMaBacSi())) {
+            throw MedicalRecordException.forbidden();
+        }
+        if (session.getNgayKham() != null && followUpDate.isBefore(session.getNgayKham())) {
+            throw new InvalidParameterValueException("follow_up_date cannot be before visit date");
+        }
+        boolean existed = session.getNgayHenTaiKham() != null;
+        if (!followUpDate.equals(session.getNgayHenTaiKham())) {
+            session.setNgayHenTaiKham(followUpDate);
+            sessionRepository.save(session);
+            if (businessNotificationService != null && session.getHoSoBenhAn() != null) {
+                businessNotificationService.onFollowUpDateChanged(
+                        session.getMaHoSo(),
+                        sessionId,
+                        session.getHoSoBenhAn().getMaBenhNhan(),
+                        followUpDate,
+                        existed
+                );
+            }
+        }
+        return followUpDate;
     }
 
     // The caller holds the medical record lock and owns the surrounding transaction.
@@ -91,9 +138,9 @@ public class SessionService {
                 ? type : request.sessionType();
         Long sessionId = jdbcTemplate.queryForObject("""
                                                              insert into public.phienkham
-                                                                 (ma_ho_so, ma_bac_si, ma_phong_kham, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham, ma_mau)
-                                                             values (?, ?, ?, ?, ?, ?, ?, ?) returning ma_phien_kham
-                                                             """, Long.class, recordId, doctorId, request.roomId(), type, date, visitNumber, sessionType, templateId);
+                                                                 (ma_ho_so, ma_bac_si, ma_phong_kham, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham, ma_mau, ngay_hen_tai_kham)
+                                                             values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning ma_phien_kham
+                                                             """, Long.class, recordId, doctorId, request.roomId(), type, date, visitNumber, sessionType, templateId, request.followUpDate());
         switch (type) {
             case "CAP" -> jdbcTemplate.update("insert into public.phienkhamcap (ma_phien_kham) values (?)", sessionId);
             case "MAN" -> jdbcTemplate.update("insert into public.phienkhamman (ma_phien_kham) values (?)", sessionId);
