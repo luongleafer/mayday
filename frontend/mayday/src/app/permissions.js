@@ -2,19 +2,16 @@
 const grants = {
   admin: [
     'dashboard:view', 'branches:view', 'departments:view', 'rooms:view',
-    'patients:view', 'medical-records:view', 'medical-history:view',
-    'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'templates:view', 'notifications:view',
-    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'media:view',
+    'notifications:view',
+    'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view',
   ],
   doctor: [
     'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
     'uas7:view', 'prescriptions:view', 'lab-requests:view', 'lab-results:view',
-    'templates:view', 'notifications:view', 'media:view',
+    'templates:view', 'notifications:view', 'media:view', 'lesions:view',
   ],
   receptionist: [
-    'dashboard:view', 'patients:view', 'medical-records:view', 'medical-history:view',
-    'notifications:view',
+    'dashboard:view', 'notifications:view',
   ],
   patient: [
     'dashboard:view', 'my-medical-record:view', 'my-history:view',

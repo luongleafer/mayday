@@ -8,6 +8,7 @@ const labels = {
   link: ['Gắn ảnh vào câu trả lời', 'Gắn ảnh', 'Đã gắn ảnh vào câu trả lời.'],
   remove: ['Xóa ảnh khỏi kho?', 'Xóa ảnh', 'Đã xóa ảnh khỏi kho.'],
   unlink: ['Gỡ ảnh khỏi câu trả lời?', 'Gỡ liên kết', 'Đã gỡ liên kết ảnh.'],
+  void: ['Hủy ảnh lâm sàng?', 'Void ảnh', 'Đã hủy ảnh.'],
 }
 
 export function MediaDialog({ action, session, answerId, onExpired, onDismiss, onSaved }) {
@@ -17,7 +18,7 @@ export function MediaDialog({ action, session, answerId, onExpired, onDismiss, o
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const destructive = mode === 'remove' || mode === 'unlink'
+  const destructive = mode === 'remove' || mode === 'unlink' || mode === 'void'
 
   async function submit(event) {
     event.preventDefault()
@@ -48,6 +49,11 @@ export function MediaDialog({ action, session, answerId, onExpired, onDismiss, o
         if (![target, attachment].every(value => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)))) throw new Error('Mã câu trả lời và mã ảnh phải là số nguyên dương hợp lệ.')
         const option = text('option_value')
         await mediaApi.link({ answer_id: Number(target), attachment_id: Number(attachment), ...(option && { option_value: option }) }, options)
+      } else if (mode === 'void') {
+        const reason = text('reason')
+        if (!reason) throw new Error('Vui lòng nhập lý do hủy ảnh.')
+        if (reason.length > 500) throw new Error('Lý do hủy không được vượt quá 500 ký tự.')
+        await mediaApi.void(item.attachment_id ?? item.id, reason, options)
       } else {
         await mediaApi[mode](item.id, options)
       }
@@ -82,6 +88,10 @@ export function MediaDialog({ action, session, answerId, onExpired, onDismiss, o
           <label>Mã câu trả lời<input className="text-input" name="answer_id" defaultValue={answerId} readOnly={Boolean(answerId)} required /></label>
           <label>Mã ảnh trong kho<input className="text-input" name="attachment_id" defaultValue={item?.id} readOnly={Boolean(item)} required /></label>
           <label>Giá trị lựa chọn (nếu có)<input className="text-input" name="option_value" placeholder="Ví dụ: front_view" /></label>
+        </>}
+        {mode === 'void' && <>
+          <p>Hủy ảnh <strong>{item.file_name || item.attachment_id || item.id}</strong>? Ảnh sẽ bị ẩn; tải ảnh mới thay thế nếu cần.</p>
+          <label>Lý do hủy (bắt buộc)<textarea className="text-input" name="reason" rows="3" maxLength={500} required placeholder="Nhập lý do hủy ảnh" /></label>
         </>}
         {mode === 'remove' && <p>Ảnh <strong>{item.file_name || item.id}</strong> sẽ bị xóa vĩnh viễn khỏi kho.</p>}
         {mode === 'unlink' && <p>Gỡ <strong>{item.attachment?.file_name || 'ảnh đã chọn'}</strong> khỏi câu trả lời {answerId}. Ảnh gốc vẫn nằm trong kho.</p>}

@@ -24,6 +24,7 @@ export const lesionsApi = {
   createPhoto: (body, options) => apiRequest(base + '/lesion-photos', { ...options, ...created, body }),
   updatePhoto: (photo, body, options) => apiRequest(base + '/lesion-photos/' + id(photo) + '/milestone', { ...options, method: 'PATCH', body }),
   deletePhoto: (photo, options) => apiRequest(base + '/lesion-photos/' + id(photo), { ...options, method: 'DELETE' }),
+  voidPhoto: (photo, reason, options) => apiRequest(base + '/lesion-photos/' + id(photo) + '/void', { ...options, ...created, body: { reason } }),
 }
 
 export const milestones = { start: 'Khởi phát', peak: 'Cao điểm', normal: 'Trở lại bình thường' }

@@ -186,7 +186,7 @@ test('conditional branching, template validators, error codes, routes, and permi
   )
 
   for (const role of ['admin', 'doctor', 'patient', 'receptionist', 'unknown']) {
-    assert.equal(canAccess({ roles: [role] }, 'templates:view'), role === 'admin' || role === 'doctor')
+    assert.equal(canAccess({ roles: [role] }, 'templates:view'), role === 'doctor')
   }
 
   assert.equal(canManageTemplate({ loai_mau: 'BENH_AN', ma_nguoi_tao: 10 }, { userId: 10, roles: ['doctor'] }), true)

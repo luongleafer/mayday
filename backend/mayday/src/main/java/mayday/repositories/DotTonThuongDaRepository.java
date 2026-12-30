@@ -17,4 +17,8 @@ public interface DotTonThuongDaRepository extends JpaRepository<DotTonThuongDa, 
             Long maBenhNhan,
             Long maHoSo
     );
+
+    List<DotTonThuongDa> findByBenhAnMayDayMan_MaHoSoOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(
+            Long maHoSo
+    );
 }

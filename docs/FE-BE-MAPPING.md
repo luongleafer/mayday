@@ -1,12 +1,18 @@
 # Mapping Frontend và Backend
 
+## Backlog — quyết định team-lead (chưa triển khai)
+
+- Ảnh lâm sàng là bệnh nhân-ghi/bác sĩ-chỉ-đọc (xem ARCHITECTURE/GCS_STORAGE). Receptionist trên FE chỉ còn dashboard + notifications; admin FE thu hẹp còn dashboard, cơ sở vật chất (branches/departments/rooms), users/roles/permissions/roles-permissions, notifications (không còn patients/medical-records/medical-history/uas7/templates). Backend classification API không đổi.
+- Thông báo nhắc hẹn/theo lịch (scheduled reminders) bị HOÃN — chưa có scheduler. Các sự kiện trong Google Doc §4 chưa triển khai: follow-up approaching/overdue (§4.2/4.4), nhắc UAS/AAS hằng ngày (§4.5), ngày bắt đầu ngừng thuốc (§4.6), thuốc sắp hết (§4.6), bệnh án pending quá lâu (§4.1/4.4), phiếu khám tiền-visit chưa điền (§4.1), yêu cầu xét nghiệm quá hạn (§4.2).
+
+
 ## Cập nhật FE sau đối chiếu
 
 - Đã bổ sung `/account/profile` cho bệnh nhân: tải và lưu hồ sơ qua GET/PUT `/api/v1/profile`. Menu tài khoản có liên kết mở trang. Đã xác nhận lưu trên giao diện và API local.
 - Đã bổ sung `/account/password` cho tài khoản đăng nhập: gửi đúng `old_password`, `new_password`, `confirm_password`. Đã kiểm tra đổi mật khẩu, đăng nhập với mật khẩu mới và khôi phục mật khẩu trên tài khoản seed local.
 - Đã nối thao tác đăng xuất với POST `/api/v1/auth/logout`. BE hiện trả `1004`, token chưa bị thu hồi. FE vẫn xóa phiên thiết bị và báo rõ việc máy chủ chưa xác nhận thu hồi; chưa coi tích hợp logout hoàn thành.
 - Đã sửa ID JSON gắn ảnh thành số nguyên dương hợp lệ và giới hạn chọn ảnh thành 5 MB. Chưa xác nhận upload thật do local chưa có GCS.
-- Danh mục `/api/v1/labs` vẫn thiếu phía BE. Không tạo danh mục giả để ghi nhận hoàn thành chức năng xét nghiệm.
+- Danh mục `/api/v1/labs` và `/api/v1/medicines` đã có phía BE, chỉ dành cho bác sĩ (doctor).
 - `work_place` chưa mở sửa riêng: BE hiện ghi trường này vào cùng thuộc tính nghề nghiệp (`setNgheNghiep`), cần BE tách dữ liệu trước.
 - Build đạt, 12 test tài khoản/route/phân quyền/media đạt, lint các file sửa đạt. Lint toàn repo còn 8 lỗi ngoài các file sửa. Bảng bên dưới là snapshot trước đợt bổ sung này.
 
@@ -132,7 +138,7 @@ Các điểm cần ưu tiên khi map FE
 
 - `App.jsx` hiện đăng xuất bằng cách xóa phiên local, chưa gọi `POST /api/auth/logout` để thu hồi token trên BE.
 - `GET/PUT /api/profile` và `POST /api/auth/change-password` chưa tìm thấy adapter tương ứng. Dialog quên mật khẩu hiện thông báo liên hệ cơ sở y tế, chưa phải form đổi mật khẩu.
-- FE gọi `GET /api/v1/labs` từ `rx-lab/api/rxLab.js`, nhưng API này chưa có trong Swagger hiện tại.
+- FE gọi `GET /api/v1/labs` từ `rx-lab/api/rxLab.js`; API này đã có phía BE và chỉ dành cho bác sĩ.
 - JSON của `POST /api/v1/answer-images` yêu cầu `answer_id`, `attachment_id` kiểu integer/int64. FE media hiện lấy chuỗi từ FormData và gửi thẳng JSON. Thử trên database test với ID không tồn tại nhận `1003` khi gửi chuỗi và `1004` khi gửi số. Cần chuyển ID JSON sang số hợp lệ trước khi gọi. Không áp dụng quy tắc này cho mọi API vì một số DTO khác dùng ID kiểu string.
 - Biểu mẫu dùng `code_template`, `version` dạng string số nguyên và `is_active` enum `NHAP/DANG_DUNG/NGUNG_DUNG`. Trang danh sách biểu mẫu dùng page bắt đầu 0, trong khi FE hiển thị bắt đầu 1 và cần giữ phép chuyển đổi hiện có.
 - Upload multipart dùng field `file`, giới hạn dịch vụ GCS hiện là 5 MiB. FE cũ vẫn hiển thị 10 MB, cần ghi nhận là chưa đồng bộ. Tên bucket local là placeholder, chưa kiểm tra GCS thật.

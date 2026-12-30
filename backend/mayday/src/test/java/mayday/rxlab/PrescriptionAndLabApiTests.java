@@ -615,6 +615,27 @@ class PrescriptionAndLabApiTests {
                 .andExpect(jsonPath("$.data", hasSize(1)));
     }
 
+    @Test
+    void catalogs_doctorCanRead_patientAndAdminDenied() throws Exception {
+        mockMvc.perform(get("/api/v1/medicines").with(actor(doctorId, "doctor")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("1000"));
+        mockMvc.perform(get("/api/v1/labs").with(actor(doctorId, "doctor")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("1000"));
+
+        mockMvc.perform(get("/api/v1/medicines").with(actor(patientId, "patient")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1009"));
+        mockMvc.perform(get("/api/v1/labs").with(actor(patientId, "patient")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1009"));
+        mockMvc.perform(get("/api/v1/medicines").with(actor(99999L, "admin")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/labs").with(actor(99999L, "admin")))
+                .andExpect(status().isForbidden());
+    }
+
     private void seedLabResult() {
         NhanVien doctor = nhanVienRepository.findById(doctorId).orElseThrow();
         PhieuYeuCauXetNghiem phieu = PhieuYeuCauXetNghiem.builder()

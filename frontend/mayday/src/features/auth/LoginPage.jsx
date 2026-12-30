@@ -76,6 +76,7 @@ export function LoginPage({ notice, onSignIn }) {
     } catch (error) {
       const accountNotFound = error.status === 404 && error.code === '9992'
       const accountLocked =
+        error.code === '9995' ||
         error.status === 403 ||
         error.code === '1009' ||
         /locked|khóa/i.test(error.message ?? '')
@@ -86,7 +87,7 @@ export function LoginPage({ notice, onSignIn }) {
         error: accountNotFound
           ? 'Tài khoản không tồn tại hoặc đã bị quản trị viên xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
           : accountLocked
-            ? 'Quản trị viên đã khóa tài khoản của bạn. Vui lòng liên hệ quản trị viên để được hỗ trợ mở khóa.'
+            ? 'Tài khoản đã bị khóa hoặc chưa được kích hoạt. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
             : invalidCredentials
               ? 'Số điện thoại hoặc mật khẩu chưa đúng.'
               : error.status === 404

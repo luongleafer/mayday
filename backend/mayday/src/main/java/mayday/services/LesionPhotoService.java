@@ -20,6 +20,8 @@ import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.TepDinhKemRepository;
+import mayday.repositories.PhienKhamRepository;
+import mayday.dto.requests.VoidLesionPhotoRequestDto;
 import mayday.repositories.ViTriTonThuongRepository;
 import mayday.services.notifications.BusinessNotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,7 @@ public class LesionPhotoService {
     private final TepDinhKemRepository tepDinhKemRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
+    private final PhienKhamRepository phienKhamRepository;
     private final EntityManager entityManager;
 
     @Autowired(required = false)
@@ -90,10 +93,23 @@ public class LesionPhotoService {
         Long attachmentId = parsePositiveId(request.getAttachmentId(), "attachment_id");
         TepDinhKem attachment = tepDinhKemRepository.findById(attachmentId)
                 .orElseThrow(() -> new NotFoundException("attachment", attachmentId));
-        if (attachment.getHoSoBenhAn() == null
-                || !medicalRecordId.equals(attachment.getHoSoBenhAn().getMaHoSo())) {
+        Long attachmentRecordId = attachment.getMaHoSo();
+        if (attachmentRecordId == null && attachment.getHoSoBenhAn() != null) {
+            attachmentRecordId = attachment.getHoSoBenhAn().getMaHoSo();
+        }
+        if (attachmentRecordId == null || !medicalRecordId.equals(attachmentRecordId)) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     ApiResponseEnum.UNAUTHORIZED, "Attachment does not belong to this medical record");
+        }
+        Long episodePatientId = episode.getBenhNhan() == null ? null : episode.getBenhNhan().getMaBenhNhan();
+        if (attachment.getTaiKhoan() == null || attachment.getTaiKhoan().getMaNguoi() == null
+                || !attachment.getTaiKhoan().getMaNguoi().equals(episodePatientId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    ApiResponseEnum.UNAUTHORIZED, "Attachment does not belong to the episode patient");
+        }
+        if (isVoided(attachment)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE, "Attachment has been voided");
         }
 
         ViTriTonThuong location = null;
@@ -170,21 +186,19 @@ public class LesionPhotoService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasAnyRole('patient','doctor')")
     public ApiResponse<List<LesionPhotoItemDto>> getLesionPhotosByLocation(
             String locationIdValue,
             Authentication authentication
     ) {
         Long patientId = resolveAuthenticatedPatientId(authentication);
-        if (!benhNhanRepository.existsById(patientId)) {
-            throw new NotFoundException("patient", patientId);
-        }
-
         Long locationId = parsePositiveId(locationIdValue, "location_id");
         ViTriTonThuong location = viTriTonThuongRepository.findById(locationId)
                 .orElseThrow(() -> new NotFoundException("lesion location", locationId));
         DotTonThuongDa episode = location.getDotTonThuongDa();
-        if (episode == null || episode.getBenhNhan() == null
+        if (hasRole(authentication, "doctor")) {
+            requireDoctorAssignedForEpisode(episode, patientId);
+        } else if (episode == null || episode.getBenhNhan() == null
                 || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion photos");
@@ -193,6 +207,7 @@ public class LesionPhotoService {
         List<LesionPhotoItemDto> data = anhChupTonThuongRepository
                 .findByViTriTonThuong_MaViTriTonThuongOrderByThoiDiemChupAscMaAnhAsc(locationId)
                 .stream()
+                .filter(photo -> !isVoided(photo.getTepDinhKem()))
                 .map(this::toLesionPhotoItem)
                 .toList();
         return ApiResponseEnum.OK.withData(data);
@@ -228,6 +243,10 @@ public class LesionPhotoService {
         if ("completed".equalsIgnoreCase(medicalRecord.getTrangThai())
                 || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
             return ApiResponseEnum.ACTION_DONE.withData(null);
+        }
+        if (isVoided(photo.getTepDinhKem())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    ApiResponseEnum.INVALID_PARAMETER_VALUE, "Attachment has been voided");
         }
 
         boolean hasUpdate = request.getMilestone() != null
@@ -309,25 +328,46 @@ public class LesionPhotoService {
     @PreAuthorize("hasRole('patient')")
     public ApiResponse<Map<String, Object>> deleteLesionPhoto(
             String photoIdValue,
+            String reason,
             Authentication authentication
     ) {
+        return voidLesionPhotoInternal(photoIdValue, reason, authentication);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('patient')")
+    public ApiResponse<Map<String, Object>> voidLesionPhoto(
+            String photoIdValue,
+            VoidLesionPhotoRequestDto request,
+            Authentication authentication
+    ) {
+        return voidLesionPhotoInternal(photoIdValue, request == null ? null : request.getReason(), authentication);
+    }
+
+    private ApiResponse<Map<String, Object>> voidLesionPhotoInternal(
+            String photoIdValue, String reason, Authentication authentication
+    ) {
         Long patientId = resolveAuthenticatedPatientId(authentication);
+        String validatedReason = validateVoidReason(reason);
         Long photoId = parsePositiveId(photoIdValue, "id");
         AnhChupTonThuong photo = anhChupTonThuongRepository.findById(photoId)
                 .orElseThrow(() -> new NotFoundException("lesion photo", photoId));
-
         DotTonThuongDa episode = photo.getDotTonThuongDa();
         if (episode == null || episode.getBenhNhan() == null
                 || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion photo");
         }
+        TepDinhKem attachment = photo.getTepDinhKem();
+        if (attachment == null) throw new NotFoundException("attachment", photoId);
+        if (isVoided(attachment)) {
+            throw new ApiException(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE, "Attachment has been voided");
+        }
         if (episode.getBenhAnMayDayMan() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "Lesion episode must belong to a chronic medical record");
         }
-
         Long medicalRecordId = episode.getBenhAnMayDayMan().getMaHoSo();
         HoSoBenhAn medicalRecord = hoSoBenhAnRepository.findById(medicalRecordId)
                 .orElseThrow(() -> new NotFoundException("medical record", medicalRecordId));
@@ -335,26 +375,56 @@ public class LesionPhotoService {
                 || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
             return ApiResponseEnum.ACTION_DONE.withData(null);
         }
-
-        String bodyPart = photo.getViTriTonThuong() != null ? photo.getViTriTonThuong().getViTriCoThe() : null;
-        anhChupTonThuongRepository.delete(photo);
-        anhChupTonThuongRepository.flush();
+        attachment.setTrangThaiAnh("VOIDED");
+        attachment.setLyDoHuyAnh(validatedReason);
+        attachment.setMaNguoiHuyAnh(patientId);
+        attachment.setThoiDiemHuyAnh(OffsetDateTime.now());
+        tepDinhKemRepository.saveAndFlush(attachment);
         if (businessNotificationService != null) {
             String episodeLabel = episode.getTenDotTonThuongDa() != null && !episode.getTenDotTonThuongDa().isBlank()
                     ? " trong đợt \"" + episode.getTenDotTonThuongDa().strip() + "\""
                     : "";
-            String bodyPartLabel = bodyPart != null && !bodyPart.isBlank()
-                    ? " tại vị trí " + bodyPart.strip()
-                    : "";
+            String bodyPart = photo.getViTriTonThuong() != null ? photo.getViTriTonThuong().getViTriCoThe() : null;
+            String bodyPartLabel = bodyPart != null && !bodyPart.isBlank() ? " tại vị trí " + bodyPart.strip() : "";
             businessNotificationService.onLesionUpdateForRecord(
-                    medicalRecordId,
-                    episode.getMaDotTonThuongDa(),
-                    "LESION_PHOTO_DELETED",
-                    "Bệnh nhân xóa ảnh chụp tổn thương",
-                    "Ảnh tổn thương" + bodyPartLabel + episodeLabel + " đã bị bệnh nhân xóa."
-            );
+                    medicalRecordId, episode.getMaDotTonThuongDa(), "LESION_PHOTO_DELETED",
+                    "Bệnh nhân hủy ảnh chụp tổn thương",
+                    "Ảnh tổn thương" + bodyPartLabel + episodeLabel + " đã bị bệnh nhân hủy.");
         }
         return ApiResponseEnum.OK.withData(Map.of());
+    }
+
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
+    }
+    private void requireDoctorAssigned(Long recordId, Long doctorId) {
+        if (recordId == null || !phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Doctor is not assigned to this medical record");
+        }
+    }
+    private Long chronicRecordId(DotTonThuongDa episode) {
+        return episode == null || episode.getBenhAnMayDayMan() == null ? null : episode.getBenhAnMayDayMan().getMaHoSo();
+    }
+    private void requireDoctorAssignedForEpisode(DotTonThuongDa episode, Long doctorId) {
+        requireDoctorAssigned(chronicRecordId(episode), doctorId);
+    }
+    private boolean isVoided(TepDinhKem attachment) {
+        return attachment != null && "VOIDED".equalsIgnoreCase(attachment.getTrangThaiAnh());
+    }
+    private String validateVoidReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
+                    "Void reason is required");
+        }
+        String trimmed = reason.strip();
+        if (trimmed.length() > 500) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Void reason must not exceed 500 characters");
+        }
+        return trimmed;
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {

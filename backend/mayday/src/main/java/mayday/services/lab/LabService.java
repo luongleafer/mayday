@@ -57,6 +57,7 @@ public class LabService {
     @Autowired(required = false)
     private BusinessNotificationService businessNotificationService;
 
+    @PreAuthorize("hasRole('doctor')")
     public List<Map<String, String>> getLabCatalog() {
         return LAB_CATALOG;
     }
@@ -193,7 +194,7 @@ public class LabService {
     }
 
     @Transactional
-    @PreAuthorize("hasAnyRole('doctor', 'admin', 'receptionist')")
+    @PreAuthorize("hasRole('doctor')")
     public Map<String, Object> updateLabRequestStatus(Long labRequestId, String rawStatus, Authentication user) {
         PhieuYeuCauXetNghiem request = phieuYeuCauXetNghiemRepository.findById(labRequestId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "Lab request not found"));
@@ -224,7 +225,7 @@ public class LabService {
     }
 
     @Transactional
-    @PreAuthorize("hasAnyRole('doctor', 'admin')")
+    @PreAuthorize("hasRole('doctor')")
     public Map<String, Object> recordLabResults(
             Long labRequestId,
             List<Map<String, Object>> items,

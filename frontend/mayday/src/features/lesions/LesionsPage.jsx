@@ -42,13 +42,13 @@ function Actions({ kind, record, onAction }) {
   </div>
 }
 
-function Photos({ locationId, episodeId, version, session, onExpired, onAction, retry }) {
+function Photos({ locationId, episodeId, version, session, onExpired, onAction, retry, canWrite }) {
   const request = useFacilityRequest(lesionsApi.photos, { id: locationId, version, accessToken: session.accessToken, onExpired })
   const [preview, setPreview] = useState(null)
   const rows = Array.isArray(request.data) ? request.data : []
   return <section className="lesion-panel">
     <div className="lesion-section-heading"><div><h2>Ảnh tiến triển</h2><p>Ghi nhận thay đổi tại từng mốc tổn thương.</p></div>
-      <button className="button button-primary" onClick={() => onAction({ kind: 'Photo' })}>Thêm ảnh</button></div>
+      {canWrite && <button className="button button-primary" onClick={() => onAction({ kind: 'Photo' })}>Thêm ảnh</button>}</div>
     <RequestState request={request} retry={retry}>
       {!rows.length ? <div className="lesion-empty"><Icon name="card-photo" /><h3>Chưa có ảnh tiến triển</h3><p>Thêm ảnh tại mốc khởi phát, cao điểm hoặc trở lại bình thường.</p></div>
         : <div className="lesion-photo-grid">{rows.map((row) => {
@@ -64,7 +64,7 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
               <dl className="lesion-scores">{[['Ngứa', 'itch_score'], ['Đau', 'pain_score'], ['Rát', 'burn_score']].map(([label, key]) =>
                 <div key={key}><dt>{label}</dt><dd>{row[key] ?? '—'}<small>/10</small></dd></div>)}</dl>
               <p>Số sẩn <strong>{row.hives_count ?? '—'}</strong> · AUAS <strong>{row.local_auas ?? '—'}</strong></p>
-              <Actions kind="Photo" record={row} onAction={onAction} />
+              {canWrite && <div className="lesion-actions"><button className="row-action" onClick={() => onAction({ kind: 'Photo', record: row })}>Chỉnh sửa</button><button className="row-action row-delete" onClick={() => onAction({ kind: 'Photo', record: row, voidPhoto: true })}>Void ảnh</button></div>}
             </div>
           </article>
         })}</div>}
@@ -78,7 +78,7 @@ function Photos({ locationId, episodeId, version, session, onExpired, onAction, 
   </section>
 }
 
-function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onAction, retry }) {
+function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onAction, retry, canWrite }) {
   const options = { id: episodeId, version, accessToken: session.accessToken, onExpired }
   const detail = useFacilityRequest(lesionsApi.detail, options)
   const locations = useFacilityRequest(lesionsApi.locations, options)
@@ -88,13 +88,13 @@ function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onA
   return <RequestState request={detail} retry={retry}>{record && <>
     <section className="lesion-panel lesion-episode-header">
       <div className="lesion-section-heading"><div><span className="lesion-eyebrow">Đợt tổn thương</span><h1>{record.name}</h1>
-        <p>Hồ sơ bệnh án {record.medical_record_id}</p></div><Actions kind="Episode" record={record} onAction={onAction} /></div>
+        <p>Hồ sơ bệnh án {record.medical_record_id}</p></div>{canWrite && <Actions kind="Episode" record={record} onAction={onAction} />}</div>
       {record.description && <p className="lesion-description">{record.description}</p>}
       <Metadata record={record} />
     </section>
     <div className="lesion-detail-layout">
       <section className="lesion-panel lesion-locations">
-        <div className="lesion-section-heading"><h2>Vị trí tổn thương</h2><button className="row-action" onClick={() => onAction({ kind: 'Location' })}>+ Thêm vị trí</button></div>
+        <div className="lesion-section-heading"><h2>Vị trí tổn thương</h2>{canWrite && <button className="row-action" onClick={() => onAction({ kind: 'Location' })}>+ Thêm vị trí</button>}</div>
         <RequestState request={locations} retry={retry}>
           {!rows.length && <div className="lesion-empty"><Icon name="room-name-input" /><p>Chưa có vị trí tổn thương.</p></div>}
           <div className="lesion-location-list">{rows.map((row) => <RouteLink key={entityId(row, 'lesion_location_id')}
@@ -105,13 +105,42 @@ function EpisodeDetail({ episodeId, locationId, version, session, onExpired, onA
         </RequestState>
       </section>
       <div className="lesion-location-content">{selected ? <>
-        <section className="lesion-panel"><div className="lesion-section-heading"><h2>{selected.body_part}</h2>
-          <Actions kind="Location" record={selected} onAction={onAction} /></div><Metadata record={selected} /></section>
-        <Photos key={locationId} {...{ episodeId, locationId, version, session, onExpired, onAction, retry }} />
+        <section className="lesion-panel"><div className="lesion-section-heading"><h2>{selected.body_part}</h2>{canWrite && <Actions kind="Location" record={selected} onAction={onAction} />}</div><Metadata record={selected} /></section>
+        <Photos key={locationId} {...{ episodeId, locationId, version, session, onExpired, onAction, retry, canWrite }} />
       </> : <div className="lesion-panel lesion-empty"><Icon name="card-photo" /><h2>{locationId ? 'Vị trí không khả dụng' : 'Chọn vị trí để xem tiến triển'}</h2>
         <p>{locationId ? 'Vị trí có thể đã bị xóa. Hãy chọn lại từ danh sách.' : 'Mỗi vị trí có bộ ảnh và điểm triệu chứng riêng.'}</p></div>}</div>
     </div>
   </>}</RequestState>
+}
+
+function VoidPhotoDialog({ action, session, onExpired, onDismiss, onSaved }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(event) {
+    event.preventDefault()
+    const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
+    if (!reason) { setError('Vui lòng nhập lý do hủy ảnh.'); return }
+    if (reason.length > 500) { setError('Lý do hủy không được vượt quá 500 ký tự.'); return }
+    setBusy(true); setError('')
+    try {
+      await lesionsApi.voidPhoto(action.record.photo_id ?? action.record.id, reason, { accessToken: session.accessToken })
+      onSaved('Đã hủy ảnh tổn thương.')
+    } catch (failure) {
+      if (failure.status === 401) onExpired?.(session.accessToken)
+      else setError(lesionError(failure))
+      setBusy(false)
+    }
+  }
+  return <Modal title="Void ảnh tổn thương?" busy={busy} onDismiss={onDismiss} compact danger
+    footer={(close, closing) => <>
+      <button className="button button-quiet" disabled={busy || closing} onClick={close}>Hủy</button>
+      <button form="void-photo-form" type="submit" className="button button-danger" disabled={busy || closing}>{busy ? 'Đang xử lý…' : 'Void ảnh'}</button>
+    </>}>
+    <form id="void-photo-form" onSubmit={submit}>
+      <label>Lý do hủy (bắt buộc)<textarea className="text-input" name="reason" rows={3} maxLength={500} required placeholder="Nhập lý do hủy ảnh" /></label>
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+    </form>
+  </Modal>
 }
 
 export function LesionsPage({ route, session, sections, onExpired, onSignOut }) {
@@ -121,7 +150,9 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
   const [notice, setNotice] = useState('')
   const { episodeId, locationId } = route
   const patient = session.roles.includes('patient')
-  const request = useFacilityRequest(!episodeId && patient ? lesionsApi.list : null, { id: filter, version, accessToken: session.accessToken, onExpired })
+  const doctor = session.roles.includes('doctor')
+  const canWrite = patient
+  const request = useFacilityRequest(!episodeId && (patient || (doctor && filter)) ? lesionsApi.list : null, { id: filter, version, accessToken: session.accessToken, onExpired })
   const retry = () => setVersion((value) => value + 1)
   const rows = Array.isArray(request.data) ? request.data : []
   function saved(message) {
@@ -139,11 +170,13 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
         {episodeId ? <><RouteLink to="/lesions">Tổn thương da</RouteLink><span aria-hidden="true">›</span><strong>Chi tiết đợt</strong></> : <strong>Tổn thương da</strong>}
       </nav>
       {!episodeId && <header className="page-heading"><div><h1>Theo dõi tổn thương da</h1><p>Ghi lại đợt bùng phát và quan sát sự thay đổi theo thời gian.</p></div>
-        {patient && <button className="button button-primary" onClick={() => setAction({ kind: 'Episode' })}><Icon name="add" />Tạo đợt tổn thương</button>}</header>}
+        {canWrite && <button className="button button-primary" onClick={() => setAction({ kind: 'Episode' })}><Icon name="add" />Tạo đợt tổn thương</button>}</header>}
       {episodeId && <RouteLink className="lesion-back" to="/lesions">← Danh sách đợt tổn thương</RouteLink>}
       {notice && <p className="notice" role="status">{notice}</p>}
-      {episodeId ? <EpisodeDetail {...{ episodeId, locationId, version, session, onExpired, retry }} onAction={setAction} /> : <>
+      {episodeId ? <EpisodeDetail {...{ episodeId, locationId, version, session, onExpired, retry, canWrite }} onAction={setAction} /> : <>
         <div className="lesion-panel lesion-toolbar">
+          {doctor && <form onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get('record')).trim(); if (value) { setFilter(value); retry() } }}>
+            <label>Mã hồ sơ bệnh án (bắt buộc)<input className="text-input" name="record" inputMode="numeric" pattern="[1-9][0-9]*" required placeholder="Nhập mã hồ sơ" /></label><button className="button button-secondary">Tải đợt</button></form>}
           {patient && <form onSubmit={(event) => { event.preventDefault(); setFilter(String(new FormData(event.currentTarget).get('record')).trim()); retry() }}>
             <label>Lọc theo hồ sơ bệnh án<input className="text-input" name="record" inputMode="numeric" pattern="[1-9][0-9]*" placeholder="Tất cả hồ sơ" /></label><button className="button button-secondary">Lọc</button></form>}
           <form onSubmit={(event) => { event.preventDefault(); const id = String(new FormData(event.currentTarget).get('episode')).trim(); if (id) navigate(path(id)) }}>
@@ -159,7 +192,8 @@ export function LesionsPage({ route, session, sections, onExpired, onSignOut }) 
         </RequestState>
       </>}
     </section>
-    {action && <LesionEditor key={action.kind + (action.record?.photo_id ?? action.record?.episode_id ?? '')} {...{ action, episodeId, locationId, session, onExpired }}
+    {action?.voidPhoto ? <VoidPhotoDialog action={action} session={session} onExpired={onExpired} onDismiss={() => setAction(null)} onSaved={saved} />
+      : action && <LesionEditor key={action.kind + (action.record?.photo_id ?? action.record?.episode_id ?? '')} {...{ action, episodeId, locationId, session, onExpired }}
       onDismiss={() => setAction(null)} onSaved={saved} />}
   </AppShell>
 }

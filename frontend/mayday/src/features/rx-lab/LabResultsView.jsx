@@ -91,6 +91,7 @@ export function LabResultsView({ session, routeRecordId, onExpired }) {
         recordDetail={recordDetail}
         onRecordLoaded={setRecordDetail}
         onExpired={onExpired}
+        doctorScope="participated"
       />
 
       {loading && (

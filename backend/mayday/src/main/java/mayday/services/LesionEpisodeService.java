@@ -16,6 +16,7 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.PhienKhamRepository;
 import mayday.services.notifications.BusinessNotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,7 @@ public class LesionEpisodeService {
     private final DotTonThuongDaRepository dotTonThuongDaRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
+    private final PhienKhamRepository phienKhamRepository;
     private final EntityManager entityManager;
 
     @Autowired(required = false)
@@ -125,12 +127,28 @@ public class LesionEpisodeService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasAnyRole('patient','doctor')")
     public ApiResponse<List<LesionEpisodeItemDto>> getMyLesionEpisodes(
             String medicalRecordId,
             Authentication authentication
     ) {
         Long patientId = resolveAuthenticatedPatientId(authentication);
+        if (hasRole(authentication, "doctor")) {
+            if (medicalRecordId == null || medicalRecordId.isBlank()) {
+                return ApiResponseEnum.NO_DATA.withData(null);
+            }
+            Long doctorRecordId = parseMedicalRecordId(medicalRecordId);
+            HoSoBenhAn doctorRecord = hoSoBenhAnRepository.findById(doctorRecordId)
+                    .orElseThrow(() -> new NotFoundException("medical record", doctorRecordId));
+            requireDoctorAssigned(doctorRecordId, patientId);
+            if (doctorRecord.getBenhAnMayDayMan() == null) {
+                return ApiResponseEnum.NO_DATA.withData(null);
+            }
+            List<DotTonThuongDa> doctorEpisodes = dotTonThuongDaRepository
+                    .findByBenhAnMayDayMan_MaHoSoOrderByThoiDiemTaoDescMaDotTonThuongDaDesc(doctorRecordId);
+            if (doctorEpisodes.isEmpty()) return ApiResponseEnum.NO_DATA.withData(null);
+            return ApiResponse.ok(doctorEpisodes.stream().map(this::toLesionEpisodeItem).toList());
+        }
         if (!benhNhanRepository.existsById(patientId)) {
             throw new NotFoundException("patient", patientId);
         }
@@ -146,7 +164,7 @@ public class LesionEpisodeService {
                         ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's record");
             }
 
-            if (medicalRecord.getBenhAnMayDayMan() == null || isClosed(medicalRecord)) {
+            if (medicalRecord.getBenhAnMayDayMan() == null) {
                 return ApiResponseEnum.NO_DATA.withData(null);
             }
 
@@ -155,7 +173,7 @@ public class LesionEpisodeService {
                             patientId, recordId);
         } else {
             boolean hasActiveChronicRecord = hoSoBenhAnRepository.findByBenhNhan_MaBenhNhan(patientId).stream()
-                    .anyMatch(record -> record.getBenhAnMayDayMan() != null && !isClosed(record));
+                    .anyMatch(record -> record.getBenhAnMayDayMan() != null);
             if (!hasActiveChronicRecord) {
                 return ApiResponseEnum.NO_DATA.withData(null);
             }
@@ -175,7 +193,7 @@ public class LesionEpisodeService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasAnyRole('patient','doctor')")
     public ApiResponse<LesionEpisodeItemDto> getLesionEpisode(
             String episodeId,
             Authentication authentication
@@ -186,7 +204,9 @@ public class LesionEpisodeService {
         DotTonThuongDa episode = dotTonThuongDaRepository.findById(parsedEpisodeId)
                 .orElseThrow(() -> new NotFoundException("lesion episode", parsedEpisodeId));
 
-        if (episode.getBenhNhan() == null
+        if (hasRole(authentication, "doctor")) {
+            requireDoctorAssignedForEpisode(episode, patientId);
+        } else if (episode.getBenhNhan() == null
                 || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
@@ -308,6 +328,12 @@ public class LesionEpisodeService {
                     ApiResponseEnum.UNAUTHORIZED, "Cannot delete another patient's lesion episode");
         }
 
+        if (episode.getBenhAnMayDayMan() != null) {
+            HoSoBenhAn deleteRecord = hoSoBenhAnRepository.findById(episode.getBenhAnMayDayMan().getMaHoSo()).orElse(null);
+            if (deleteRecord != null && isClosed(deleteRecord)) {
+                return ApiResponseEnum.ACTION_DONE.withData(null);
+            }
+        }
         Long recordId = episode.getBenhAnMayDayMan() != null ? episode.getBenhAnMayDayMan().getMaHoSo() : null;
         String episodeName = episode.getTenDotTonThuongDa();
         dotTonThuongDaRepository.delete(episode);
@@ -322,6 +348,23 @@ public class LesionEpisodeService {
             );
         }
         return ApiResponseEnum.OK.withData(Map.of());
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
+    }
+    private void requireDoctorAssigned(Long recordId, Long doctorId) {
+        if (recordId == null || !phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Doctor is not assigned to this medical record");
+        }
+    }
+    private Long chronicRecordId(DotTonThuongDa episode) {
+        return episode == null || episode.getBenhAnMayDayMan() == null ? null : episode.getBenhAnMayDayMan().getMaHoSo();
+    }
+    private void requireDoctorAssignedForEpisode(DotTonThuongDa episode, Long doctorId) {
+        requireDoctorAssigned(chronicRecordId(episode), doctorId);
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {

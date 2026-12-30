@@ -11,9 +11,18 @@ test('admin, doctor and patient receive only their resource grants', () => {
   for (const role of ['admin', 'doctor', 'patient', 'unknown']) {
     const session = sessionFromToken(token({ roles: ['ROLE_' + role.toUpperCase()] }))
     assert.equal(canAccess(session, 'branches:view'), role === 'admin')
-    assert.equal(canAccess(session, 'medical-records:view'), ['admin', 'doctor'].includes(role))
+    assert.equal(canAccess(session, 'medical-records:view'), role === 'doctor')
     assert.equal(canAccess(session, 'my-medical-record:view'), role === 'patient')
   }
+  const receptionist = { roles: ['receptionist'] }
+  assert.equal(canAccess(receptionist, 'dashboard:view'), true)
+  assert.equal(canAccess(receptionist, 'notifications:view'), true)
+  assert.equal(canAccess(receptionist, 'patients:view'), false)
+  assert.equal(canAccess(receptionist, 'medical-records:view'), false)
+  assert.equal(canAccess(receptionist, 'medical-history:view'), false)
+  const adminSession = { roles: ['admin'] }
+  for (const perm of ['patients:view', 'medical-records:view', 'medical-history:view', 'uas7:view', 'templates:view']) assert.equal(canAccess(adminSession, perm), false, perm)
+  for (const perm of ['dashboard:view', 'branches:view', 'departments:view', 'rooms:view', 'users:view', 'roles:view', 'permissions:view', 'roles-permissions:view', 'notifications:view']) assert.equal(canAccess(adminSession, perm), true, perm)
   assert.equal(canAccess(sessionFromToken(token({ scope: 'admin' })), 'users:view'), true)
   assert.equal(canAccess(sessionFromToken('malformed'), 'branches:view'), false)
 })

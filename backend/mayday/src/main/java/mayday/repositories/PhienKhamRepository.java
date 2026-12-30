@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface PhienKhamRepository extends CrudRepository<PhienKham, Long> {
     boolean existsByMaHoSoAndMaBacSi(Long maHoSo, Long maBacSi);
 
+    boolean existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(Long patientId, Long doctorId);
+
     boolean existsByMaHoSo(Long maHoSo);
 
     List<PhienKham> findByMaHoSo(Long maHoSo);

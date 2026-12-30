@@ -13,6 +13,7 @@ import mayday.entities.hosobenhan.HoSoBenhAn;
 import mayday.entities.lesion.AnswerImage;
 import mayday.entities.lesion.TepDinhKem;
 import mayday.entities.nguoi.TaiKhoan;
+import mayday.entities.phienkham.PhienKham;
 import mayday.exceptions.api.ApiException;
 import mayday.repositories.AnswerContextRepository;
 import mayday.repositories.AnswerImageRepository;
@@ -67,6 +68,7 @@ import static org.mockito.Mockito.when;
 class ImageAttachmentServiceTests {
 
     private static final long PERSON_ID = 100L;
+    private static final long DOCTOR_ID = 300L;
     private static final long ACCOUNT_ID = 200L;
     private static final long ATTACHMENT_ID = 55L;
     private static final String OBJECT_KEY = "images/123e4567-e89b-12d3-a456-426614174000";
@@ -94,16 +96,32 @@ class ImageAttachmentServiceTests {
     private ImageAttachmentService service;
 
     private TaiKhoan account;
+    private TaiKhoan doctorAccount;
     private Authentication authentication;
+    private Authentication patientAuthentication;
+    private Authentication doctorAuthentication;
 
     @BeforeEach
     void setUp() throws Exception {
         account = new TaiKhoan();
         account.setMaTaiKhoan(ACCOUNT_ID);
         account.setMaNguoi(PERSON_ID);
-        authentication = new UsernamePasswordAuthenticationToken(
+        doctorAccount = new TaiKhoan();
+        doctorAccount.setMaTaiKhoan(301L);
+        doctorAccount.setMaNguoi(DOCTOR_ID);
+        patientAuthentication = new UsernamePasswordAuthenticationToken(
                 String.valueOf(PERSON_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_patient")));
+        doctorAuthentication = new UsernamePasswordAuthenticationToken(
+                String.valueOf(DOCTOR_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
+        authentication = patientAuthentication;
         lenient().when(taiKhoanRepository.findByNguoi_MaNguoi(PERSON_ID)).thenReturn(Optional.of(account));
+        lenient().when(taiKhoanRepository.findByNguoi_MaNguoi(DOCTOR_ID)).thenReturn(Optional.of(doctorAccount));
+        lenient().when(taiKhoanRepository.existsByMaNguoi(PERSON_ID)).thenReturn(true);
+        lenient().when(phienKhamRepository.existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(any(), any())).thenReturn(true);
+        lenient().when(phienKhamRepository.existsByMaHoSoAndMaBacSi(any(), any())).thenReturn(true);
+        lenient().when(phienKhamRepository.existsByMaPhienKhamAndMaBacSi(any(), any())).thenReturn(true);
+        lenient().when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(any(), any(), any())).thenReturn(true);
+        lenient().when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
         lenient().when(gcsStorageService.createSignedReadUrl(OBJECT_KEY))
                 .thenReturn(new SignedReadUrl(new URL("https://storage.example/private-signed-url"),
                         OffsetDateTime.parse("2026-12-28T01:15:00Z")));
@@ -129,6 +147,7 @@ class ImageAttachmentServiceTests {
                 null,
                 "progress",
                 "photo note",
+                PERSON_ID,
                 authentication
         );
 
@@ -152,13 +171,13 @@ class ImageAttachmentServiceTests {
     @Test
     void missingAndOversizedUploadFilesReturnMergedCodesWithoutCallingStorage() {
         ApiException missing = assertThrows(ApiException.class,
-                () -> service.upload(null, null, null, null, null, null, authentication));
+                () -> service.upload(null, null, null, null, null, null, PERSON_ID, authentication));
         assertEquals(ApiResponseEnum.NOT_ENOUGH_PARAMETER, missing.getApiResponse());
 
         byte[] oversized = new byte[GcsStorageService.MAX_IMAGE_SIZE_BYTES + 1];
         ApiException tooLarge = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "large.png", "image/png", oversized),
-                null, null, null, null, null, authentication));
+                null, null, null, null, null, PERSON_ID, authentication));
         assertEquals(ApiResponseEnum.FILE_TOO_BIG, tooLarge.getApiResponse());
         verifyNoInteractions(gcsStorageService);
         verifyNoInteractions(tepDinhKemRepository);
@@ -168,7 +187,7 @@ class ImageAttachmentServiceTests {
     void uploadRejectsNonImageMediaTypeBeforeCallingStorage() {
         ApiException exception = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "clip.png", "image/png", new byte[]{1}),
-                null, null, "video", null, null, authentication));
+                null, null, "video", null, null, PERSON_ID, authentication));
 
         assertEquals(ApiResponseEnum.INVALID_PARAMETER_VALUE, exception.getApiResponse());
         verifyNoInteractions(gcsStorageService);
@@ -181,7 +200,7 @@ class ImageAttachmentServiceTests {
 
         ApiException exception = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "patient.tiff", "image/tiff", new byte[]{1, 2, 3}),
-                null, null, null, null, null, authentication));
+                null, null, null, null, null, PERSON_ID, authentication));
 
         assertEquals(ApiResponseEnum.INVALID_PARAMETER_TYPE, exception.getApiResponse());
         assertEquals(400, exception.getStatus().value());
@@ -195,7 +214,7 @@ class ImageAttachmentServiceTests {
 
         ApiException exception = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1, 2, 3}),
-                null, null, null, null, null, authentication));
+                null, null, null, null, null, PERSON_ID, authentication));
 
         assertEquals(ApiResponseEnum.INVALID_PARAMETER_TYPE, exception.getApiResponse());
         assertEquals(ApiResponseEnum.INVALID_PARAMETER_TYPE.getMessage(), exception.getMessage());
@@ -205,7 +224,7 @@ class ImageAttachmentServiceTests {
     void missingImageContentTypeUsesInvalidTypeCode() {
         ApiException exception = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "patient.png", null, new byte[]{1, 2, 3}),
-                null, null, null, null, null, authentication));
+                null, null, null, null, null, PERSON_ID, authentication));
 
         assertEquals(ApiResponseEnum.INVALID_PARAMETER_TYPE, exception.getApiResponse());
         verifyNoInteractions(gcsStorageService);
@@ -218,7 +237,7 @@ class ImageAttachmentServiceTests {
 
         ApiException exception = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1, 2, 3}),
-                null, null, null, null, null, authentication));
+                null, null, null, null, null, PERSON_ID, authentication));
 
         assertEquals(ApiResponseEnum.FILE_UPLOAD_FAILED, exception.getApiResponse());
         assertEquals(ApiResponseEnum.FILE_UPLOAD_FAILED.getMessage(), exception.getMessage());
@@ -233,7 +252,7 @@ class ImageAttachmentServiceTests {
 
         ApiException exception = assertThrows(ApiException.class, () -> service.upload(
                 new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1, 2, 3}),
-                null, null, null, null, null, authentication));
+                null, null, null, null, null, PERSON_ID, authentication));
 
         assertEquals(ApiResponseEnum.FILE_UPLOAD_FAILED, exception.getApiResponse());
         assertEquals(ApiResponseEnum.FILE_UPLOAD_FAILED.getMessage(), exception.getMessage());
@@ -251,7 +270,7 @@ class ImageAttachmentServiceTests {
         try {
             RuntimeException actual = assertThrows(RuntimeException.class, () -> service.upload(
                     new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1, 2, 3}),
-                    null, null, null, null, null, authentication));
+                    null, null, null, null, null, PERSON_ID, authentication));
             assertSame(databaseFailure, actual);
             verify(gcsStorageService, never()).deleteImage(OBJECT_KEY);
 
@@ -267,9 +286,9 @@ class ImageAttachmentServiceTests {
 
     @Test
     void userAttachmentListingRejectsOtherOwners() {
-        when(taiKhoanRepository.existsByMaNguoi(999L)).thenReturn(true);
+        lenient().when(taiKhoanRepository.existsByMaNguoi(999L)).thenReturn(true);
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.getUserAttachments(999L, authentication));
+                () -> service.getUserAttachments(999L, patientAuthentication));
 
         assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
         verify(tepDinhKemRepository, never()).findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(any());
@@ -277,13 +296,168 @@ class ImageAttachmentServiceTests {
 
     @Test
     void attachmentListReportsMissingUserBeforeOwnerMismatch() {
-        when(taiKhoanRepository.existsByMaNguoi(999L)).thenReturn(false);
+        lenient().when(taiKhoanRepository.existsByMaNguoi(999L)).thenReturn(false);
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.getUserAttachments(999L, authentication));
+                () -> service.getUserAttachments(999L, patientAuthentication));
 
-        assertEquals(ApiResponseEnum.NOT_FOUND, exception.getApiResponse());
-        assertEquals("Post is not existed.", exception.getMessage());
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+    }
+
+    @Test
+    void adminAttachmentListIsDeniedBeforeExistenceChecks() {
+        Authentication admin = new UsernamePasswordAuthenticationToken(
+                String.valueOf(PERSON_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_admin")));
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.getUserAttachments(999L, admin));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+        verify(taiKhoanRepository, never()).existsByMaNguoi(999L);
+    }
+
+    @Test
+    void doctorWritesAreDenied() {
+        ApiException upload = assertThrows(ApiException.class,
+                () -> service.upload(null, null, null, null, null, null, PERSON_ID, doctorAuthentication));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, upload.getApiResponse());
+        ApiException link = assertThrows(ApiException.class,
+                () -> service.linkAnswerImage(new LinkAnswerImageRequest(70L, ATTACHMENT_ID, null), doctorAuthentication));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, link.getApiResponse());
+        ApiException del = assertThrows(ApiException.class,
+                () -> service.deleteAttachment(ATTACHMENT_ID, doctorAuthentication));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, del.getApiResponse());
+        ApiException unlink = assertThrows(ApiException.class,
+                () -> service.unlinkAnswerImage(91L, doctorAuthentication));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, unlink.getApiResponse());
+        ApiException voidEx = assertThrows(ApiException.class,
+                () -> service.voidAttachment(ATTACHMENT_ID, "x", doctorAuthentication));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, voidEx.getApiResponse());
+    }
+
+    @Test
+    void patientAttachmentListIncludesAllStatusesExceptVoided() {
+        TepDinhKem completedAttachment = attachment(80L, null);
+        TepDinhKem pendingAttachment = attachment(81L, null);
+        pendingAttachment.setMaTepDinhKem(56L);
+        TepDinhKem voidedAttachment = attachment(80L, null);
+        voidedAttachment.setMaTepDinhKem(57L);
+        voidedAttachment.setTrangThaiAnh("VOIDED");
+        when(tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(ACCOUNT_ID))
+                .thenReturn(List.of(completedAttachment, pendingAttachment, voidedAttachment));
+        var result = service.getUserAttachments(PERSON_ID, patientAuthentication);
+        assertEquals(2, result.size());
+        assertTrue(!result.getFirst().isVoided());
+    }
+
+    @Test
+    void patientOwnerCanVoidAttachmentAndVoidedCannotBeLinked() {
+        TepDinhKem attachment = attachment(null, 17L);
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID)).thenReturn(Optional.of(attachment));
+        when(tepDinhKemRepository.saveAndFlush(any(TepDinhKem.class))).thenAnswer(inv -> inv.getArgument(0));
+        var response = service.voidAttachment(ATTACHMENT_ID, "wrong image", patientAuthentication);
+        assertTrue(response.isVoided());
+        assertEquals("wrong image", response.voidReason());
+        assertNull(response.fileUrl());
+        assertNull(response.fileUrlExpiresAt());
+        verify(gcsStorageService, never()).createSignedReadUrl(anyString());
+        assertEquals("VOIDED", attachment.getTrangThaiAnh());
+        assertEquals(PERSON_ID, attachment.getMaNguoiHuyAnh());
+
+        ApiException again = assertThrows(ApiException.class,
+                () -> service.voidAttachment(ATTACHMENT_ID, "again", patientAuthentication));
+        assertEquals(ApiResponseEnum.ACTION_DONE, again.getApiResponse());
+
+        when(answerContextRepository.findAnswerContextForUpdate(70L))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, 90L)));
+        ApiException link = assertThrows(ApiException.class,
+                () -> service.linkAnswerImage(new LinkAnswerImageRequest(70L, ATTACHMENT_ID, null), patientAuthentication));
+        assertEquals(ApiResponseEnum.INVALID_PARAMETER_VALUE, link.getApiResponse());
+    }
+
+    @Test
+    void patientCanReadSessionOnlyAnswerImagesInAnyStatus() {
+        when(answerContextRepository.findAnswerContext(70L))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L, 90L)));
+        AnswerImage mapping = new AnswerImage();
+        mapping.setId(91L);
+        mapping.setMaCauTraLoi(70L);
+        mapping.setTepDinhKem(attachment(null, 17L));
+        when(answerImageRepository.findByMaCauTraLoiOrderByCreatedAtAsc(70L)).thenReturn(List.of(mapping));
+
+        assertEquals(1, service.getAnswerImages(70L, patientAuthentication).size());
+    }
+
+    @Test
+    void patientLibraryIncludesNullRecordAttachment() {
+        TepDinhKem attachment = attachment(null, 17L);
+        when(tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(ACCOUNT_ID))
+                .thenReturn(List.of(attachment));
+
+        var result = service.getUserAttachments(PERSON_ID, patientAuthentication);
+
+        assertEquals(1, result.size());
+        assertEquals(String.valueOf(ATTACHMENT_ID), result.getFirst().attachmentId());
+    }
+
+    @Test
+    void doctorLibraryOnlyReturnsAttachmentsFromAssignedRecords() {
+        TepDinhKem assigned = attachment(80L, null);
+        TepDinhKem otherRecord = attachment(81L, null);
+        otherRecord.setMaTepDinhKem(56L);
+        TepDinhKem noRecord = attachment(null, null);
+        noRecord.setMaTepDinhKem(57L);
+        when(tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(ACCOUNT_ID))
+                .thenReturn(List.of(assigned, otherRecord, noRecord));
+        when(phienKhamRepository.existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(PERSON_ID, DOCTOR_ID)).thenReturn(true);
+        when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, DOCTOR_ID)).thenReturn(true);
+        when(phienKhamRepository.existsByMaHoSoAndMaBacSi(81L, DOCTOR_ID)).thenReturn(false);
+
+        var result = service.getUserAttachments(PERSON_ID, doctorAuthentication);
+
+        assertEquals(1, result.size());
+        assertEquals(String.valueOf(ATTACHMENT_ID), result.getFirst().attachmentId());
+        assertEquals("80", result.getFirst().medicalRecordId());
+    }
+
+    @Test
+    void uploadRejectsNonPositivePatientId() {
+        ApiException zero = assertThrows(ApiException.class, () -> service.upload(
+                new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1}),
+                null, null, null, null, null, 0L, authentication));
+        assertEquals(ApiResponseEnum.INVALID_PARAMETER_VALUE, zero.getApiResponse());
+        ApiException negative = assertThrows(ApiException.class, () -> service.upload(
+                new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1}),
+                null, null, null, null, null, -1L, authentication));
+        assertEquals(ApiResponseEnum.INVALID_PARAMETER_VALUE, negative.getApiResponse());
+        verifyNoInteractions(gcsStorageService);
+    }
+
+    @Test
+    void hardDeleteRejectsVoidedAttachment() {
+        TepDinhKem voided = attachment(null, null);
+        voided.setTrangThaiAnh("VOIDED");
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID)).thenReturn(Optional.of(voided));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.deleteAttachment(ATTACHMENT_ID, authentication));
+
+        assertEquals(ApiResponseEnum.ACTION_DONE, exception.getApiResponse());
+        assertEquals(409, exception.getStatus().value());
+        verify(tepDinhKemRepository, never()).delete(any(TepDinhKem.class));
+        verify(gcsStorageService, never()).deleteImage(anyString());
+    }
+
+    @Test
+    void repeatedVoidReturnsActionDoneEvenWhenRecordIsClosed() {
+        TepDinhKem voided = attachment(80L, null);
+        voided.setTrangThaiAnh("VOIDED");
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID)).thenReturn(Optional.of(voided));
+        lenient().when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "completed")));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.voidAttachment(ATTACHMENT_ID, "again", patientAuthentication));
+
+        assertEquals(ApiResponseEnum.ACTION_DONE, exception.getApiResponse());
+        assertEquals(409, exception.getStatus().value());
     }
 
     @Test
@@ -292,7 +466,7 @@ class ImageAttachmentServiceTests {
                 String.valueOf(PERSON_ID), "ignored", List.of(new SimpleGrantedAuthority("ROLE_admin")));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.upload(null, null, null, null, null, null, admin));
+                () -> service.upload(null, null, null, null, null, null, PERSON_ID, admin));
 
         assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
         verifyNoInteractions(gcsStorageService);
@@ -301,8 +475,8 @@ class ImageAttachmentServiceTests {
     @Test
     void duplicateAnswerImageIsRejectedBeforeSaving() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, 17L)));
         when(answerImageRepository.existsByMaCauTraLoiAndTepDinhKem_MaTepDinhKem(70L, ATTACHMENT_ID))
                 .thenReturn(true);
@@ -318,8 +492,8 @@ class ImageAttachmentServiceTests {
     @Test
     void singleLinkLocksAnswerAndEnforcesTenImageLimit() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, 17L)));
         when(answerImageRepository.countByMaCauTraLoi(70L)).thenReturn(10L);
 
@@ -334,13 +508,13 @@ class ImageAttachmentServiceTests {
     @Test
     void batchLinkCreatesLinksAndReturnsSheetDataWithStringTotal() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
         TepDinhKem first = attachment(null, 17L);
         TepDinhKem second = attachment(null, 17L);
         second.setMaTepDinhKem(56L);
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(55L, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(55L))
                 .thenReturn(Optional.of(first));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(56L, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(56L))
                 .thenReturn(Optional.of(second));
         when(answerImageRepository.countByMaCauTraLoi(70L)).thenReturn(8L);
         when(answerImageRepository.saveAllAndFlush(any())).thenAnswer(invocation -> {
@@ -368,10 +542,10 @@ class ImageAttachmentServiceTests {
     @Test
     void batchLinkFailureDoesNotSaveAnyEarlierValidAttachment() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(55L, ACCOUNT_ID))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
+        when(tepDinhKemRepository.findById(55L))
                 .thenReturn(Optional.of(attachment(null, 17L)));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(56L, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(56L))
                 .thenReturn(Optional.empty());
         LinkAnswerImagesBatchRequest request = new LinkAnswerImagesBatchRequest(70L, List.of(
                 new LinkAnswerImagesBatchRequest.AttachmentReference(55L),
@@ -387,7 +561,7 @@ class ImageAttachmentServiceTests {
     @Test
     void batchLinkRejectsDuplicateAttachmentIdsWithDuplicateCode() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
         LinkAnswerImagesBatchRequest request = new LinkAnswerImagesBatchRequest(70L, List.of(
                 new LinkAnswerImagesBatchRequest.AttachmentReference(55L),
                 new LinkAnswerImagesBatchRequest.AttachmentReference(55L)));
@@ -397,20 +571,20 @@ class ImageAttachmentServiceTests {
 
         assertEquals(ApiResponseEnum.ACTION_DONE, exception.getApiResponse());
         verify(tepDinhKemRepository, never())
-                .findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(any(), any());
+                .findById(any());
         verify(answerImageRepository, never()).saveAllAndFlush(any());
     }
 
     @Test
     void batchLinkRejectsRequestThatWouldExceedTenImages() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
         TepDinhKem first = attachment(null, 17L);
         TepDinhKem second = attachment(null, 17L);
         second.setMaTepDinhKem(56L);
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(55L, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(55L))
                 .thenReturn(Optional.of(first));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(56L, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(56L))
                 .thenReturn(Optional.of(second));
         when(answerImageRepository.countByMaCauTraLoi(70L)).thenReturn(9L);
         LinkAnswerImagesBatchRequest request = new LinkAnswerImagesBatchRequest(70L, List.of(
@@ -427,8 +601,8 @@ class ImageAttachmentServiceTests {
     @Test
     void answerImageLinkPersistsTheAnswerAttachmentMapping() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, 17L)));
         when(answerImageRepository.existsByMaCauTraLoiAndTepDinhKem_MaTepDinhKem(70L, ATTACHMENT_ID))
                 .thenReturn(false);
@@ -459,7 +633,7 @@ class ImageAttachmentServiceTests {
     @Test
     void answerImageListReturnsPersistedOptionValue() {
         when(answerContextRepository.findAnswerContext(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
         AnswerImage mapping = new AnswerImage();
         mapping.setId(91L);
         mapping.setMaCauTraLoi(70L);
@@ -476,7 +650,30 @@ class ImageAttachmentServiceTests {
     }
 
     @Test
-    void assignedDoctorCanReadAnswerImagesButCannotManageAttachments() {
+    void recordAssignedDoctorOnOtherSessionCannotReadAnswerImagesWhenSessionPresent() {
+        long doctorId = 300L;
+        Authentication doctor = new UsernamePasswordAuthenticationToken(
+                String.valueOf(doctorId), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
+        TaiKhoan doctorAccount = new TaiKhoan();
+        doctorAccount.setMaTaiKhoan(301L);
+        doctorAccount.setMaNguoi(doctorId);
+        when(taiKhoanRepository.findByNguoi_MaNguoi(doctorId)).thenReturn(Optional.of(doctorAccount));
+        when(answerContextRepository.findAnswerContext(70L))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, 90L)));
+        when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
+        // Doctor is assigned to the record (other session) but not to this exact session+record.
+        lenient().when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, doctorId)).thenReturn(true);
+        when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(90L, 80L, doctorId))
+                .thenReturn(false);
+
+        ApiException exception = assertThrows(ApiException.class, () -> service.getAnswerImages(70L, doctor));
+
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+        verify(answerImageRepository, never()).findByMaCauTraLoiOrderByCreatedAtAsc(70L);
+    }
+
+    @Test
+    void doctorAssignedToExactSessionAndRecordCanReadAnswerImagesButCannotManageAttachments() {
         long doctorId = 300L;
         Authentication doctor = new UsernamePasswordAuthenticationToken(
                 String.valueOf(doctorId), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
@@ -499,7 +696,7 @@ class ImageAttachmentServiceTests {
 
         assertEquals(1, images.size());
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.upload(null, null, null, null, null, null, doctor));
+                () -> service.upload(null, null, null, null, null, null, null, doctor));
         assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
     }
 
@@ -525,7 +722,7 @@ class ImageAttachmentServiceTests {
     }
 
     @Test
-    void doctorWithOnlyRecordAssignmentCannotReadWhenAnswerHasNoSession() {
+    void doctorWithRecordAssignmentCanReadWhenAnswerHasNoSession() {
         long doctorId = 300L;
         Authentication doctor = new UsernamePasswordAuthenticationToken(
                 String.valueOf(doctorId), "ignored", List.of(new SimpleGrantedAuthority("ROLE_doctor")));
@@ -537,12 +734,11 @@ class ImageAttachmentServiceTests {
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, null)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
         when(phienKhamRepository.existsByMaHoSoAndMaBacSi(80L, doctorId)).thenReturn(true);
+        AnswerImage mapping = new AnswerImage();
+        mapping.setId(91L); mapping.setMaCauTraLoi(70L); mapping.setTepDinhKem(attachment(null, 17L));
+        when(answerImageRepository.findByMaCauTraLoiOrderByCreatedAtAsc(70L)).thenReturn(List.of(mapping));
 
-        ApiException exception = assertThrows(ApiException.class, () -> service.getAnswerImages(70L, doctor));
-
-        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
-        verify(phienKhamRepository, never()).existsByMaHoSoAndMaBacSi(80L, doctorId);
-        verify(answerImageRepository, never()).findByMaCauTraLoiOrderByCreatedAtAsc(70L);
+        assertEquals(1, service.getAnswerImages(70L, doctor).size());
     }
 
     @Test
@@ -560,8 +756,7 @@ class ImageAttachmentServiceTests {
         when(answerContextRepository.findAnswerContext(70L))
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L, 90L)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
-        when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(90L, 80L, doctorId))
-                .thenReturn(true);
+        when(phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(90L, 80L, doctorId)).thenReturn(true);
         AnswerImage mapping = new AnswerImage();
         mapping.setId(91L);
         mapping.setMaCauTraLoi(70L);
@@ -596,14 +791,15 @@ class ImageAttachmentServiceTests {
 
         assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
         verify(tepDinhKemRepository, never())
-                .findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID);
+                .findById(ATTACHMENT_ID);
     }
 
     @Test
     void attachmentOwnedByAnotherAccountReturnsAuthorizationCode() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
-                .thenReturn(Optional.empty());
-        when(tepDinhKemRepository.existsById(ATTACHMENT_ID)).thenReturn(true);
+        TepDinhKem foreign = attachment(null, null);
+        TaiKhoan other = new TaiKhoan(); other.setMaTaiKhoan(201L); other.setMaNguoi(101L);
+        foreign.setTaiKhoan(other);
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID)).thenReturn(Optional.of(foreign));
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> service.deleteAttachment(ATTACHMENT_ID, authentication));
@@ -618,7 +814,7 @@ class ImageAttachmentServiceTests {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(81L, 17L)));
 
         ApiException exception = assertThrows(ApiException.class,
@@ -633,21 +829,40 @@ class ImageAttachmentServiceTests {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
                 .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
         when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "completed")));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
-                .thenReturn(Optional.of(attachment(80L, 17L)));
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> service.linkAnswerImage(new LinkAnswerImageRequest(70L, ATTACHMENT_ID, null), authentication));
 
-        assertEquals(ApiResponseEnum.INVALID_PARAMETER_VALUE, exception.getApiResponse());
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
         verify(answerImageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void inProgressMedicalRecordCannotReceiveAnswerImageLink() {
+        when(answerContextRepository.findAnswerContextForUpdate(70L))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
+        when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "in_progress")));
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.linkAnswerImage(new LinkAnswerImageRequest(70L, ATTACHMENT_ID, null), authentication));
+        assertEquals(ApiResponseEnum.UNAUTHORIZED, exception.getApiResponse());
+        verify(answerImageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void completedMedicalRecordRejectsPatientUpload() {
+        when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "completed")));
+        ApiException exception = assertThrows(ApiException.class, () -> service.upload(
+                new MockMultipartFile("file", "patient.png", "image/png", new byte[]{1}), 80L, null, null, null, null, PERSON_ID, authentication));
+        assertEquals(ApiResponseEnum.INVALID_PARAMETER_VALUE, exception.getApiResponse());
+        verifyNoInteractions(gcsStorageService);
     }
 
     @Test
     void answerImageLinkRejectsDifferentQuestionOrRecordContext() {
         when(answerContextRepository.findAnswerContextForUpdate(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 18L)));
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 18L)));
+        when(hoSoBenhAnRepository.findById(80L)).thenReturn(Optional.of(medicalRecord(80L, "pending")));
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, 17L)));
 
         ApiException exception = assertThrows(ApiException.class,
@@ -659,7 +874,7 @@ class ImageAttachmentServiceTests {
 
     @Test
     void attachmentDeleteRespectsLesionPhotoReferenceBeforeGcsRemoval() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, null)));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), eq(ATTACHMENT_ID))).thenReturn(1L);
 
@@ -673,7 +888,7 @@ class ImageAttachmentServiceTests {
 
     @Test
     void racedLesionPhotoForeignKeyFailureReturnsConflictAndKeepsObject() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, null)));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), eq(ATTACHMENT_ID))).thenReturn(0L);
         ConstraintViolationException foreignKeyFailure = new ConstraintViolationException(
@@ -692,7 +907,7 @@ class ImageAttachmentServiceTests {
 
     @Test
     void deletingMissingAttachmentUsesMergedNotFoundCode() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.empty());
 
         ApiException exception = assertThrows(ApiException.class,
@@ -705,7 +920,7 @@ class ImageAttachmentServiceTests {
 
     @Test
     void attachmentDeleteRemovesDatabaseRowAndStoredObject() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, null)));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), eq(ATTACHMENT_ID))).thenReturn(0L);
 
@@ -718,7 +933,7 @@ class ImageAttachmentServiceTests {
 
     @Test
     void attachmentDeleteRemovesGcsObjectOnlyAfterDatabaseCommit() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, null)));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), eq(ATTACHMENT_ID))).thenReturn(0L);
         TransactionSynchronizationManager.initSynchronization();
@@ -739,7 +954,7 @@ class ImageAttachmentServiceTests {
 
     @Test
     void gcsDeleteFailureAfterCommitIsSurfacedForReconciliation() {
-        when(tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(ATTACHMENT_ID, ACCOUNT_ID))
+        when(tepDinhKemRepository.findById(ATTACHMENT_ID))
                 .thenReturn(Optional.of(attachment(null, null)));
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), eq(ATTACHMENT_ID))).thenReturn(0L);
         doThrow(new IllegalStateException("GCS unavailable"))
@@ -765,7 +980,7 @@ class ImageAttachmentServiceTests {
         mapping.setTepDinhKem(attachment(null, null));
         when(answerImageRepository.findById(91L)).thenReturn(Optional.of(mapping));
         when(answerContextRepository.findAnswerContext(70L))
-                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, null, 17L)));
+                .thenReturn(Optional.of(new AnswerImageContext(PERSON_ID, 80L, 17L)));
 
         service.unlinkAnswerImage(91L, authentication);
 

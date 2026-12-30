@@ -22,6 +22,7 @@ export function RxLabRecordPicker({
   onExpired,
   allowManualLookup = true,
   onlyAssignedInProgress = false,
+  doctorScope = 'assigned',
 }) {
   const [records, setRecords] = useState([])
   const [loadingList, setLoadingList] = useState(true)
@@ -46,7 +47,8 @@ export function RxLabRecordPicker({
       try {
         let items = []
         if (isClinician(session)) {
-          const doctorFilter = isDoctor(session) && session?.userId
+          const restrictToAssigned = isDoctor(session) && session?.userId && doctorScope !== 'participated'
+          const doctorFilter = restrictToAssigned
             ? {
               assignedDoctorId: session.userId,
               ...(onlyAssignedInProgress ? { status: 'in_progress' } : {}),
@@ -63,12 +65,12 @@ export function RxLabRecordPicker({
             items = items.filter((item) => {
               const inProgress = String(item?.status ?? '').toLowerCase() === 'in_progress'
               if (!inProgress) return false
-              if (isDoctor(session) && session?.userId) {
+              if (restrictToAssigned) {
                 return String(item?.assigned_doctor_id ?? '') === String(session.userId)
               }
               return true
             })
-          } else if (isDoctor(session) && session?.userId) {
+          } else if (restrictToAssigned) {
             items = items.filter((item) => String(item?.assigned_doctor_id ?? '') === String(session.userId))
           }
         } else if (isPatientOnly(session) && session?.userId) {

@@ -53,7 +53,7 @@ test('daily validation preserves zero and rejects invalid dates, scores and reco
 test('patient can create scores, doctor/admin only view; unknown roles are denied', () => {
   for (const role of ['patient', 'doctor', 'admin', 'unknown']) {
     assert.equal(canAccess({ roles: [role] }, 'uas7:create'), role === 'patient')
-    assert.equal(canAccess({ roles: [role] }, 'uas7:view'), role !== 'unknown')
+    assert.equal(canAccess({ roles: [role] }, 'uas7:view'), ['patient','doctor'].includes(role))
   }
 })
 test('dashboard uses patient pagination total and isolates partial errors without invented counts', async () => {
