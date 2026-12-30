@@ -23,7 +23,7 @@ export function LucianUpload({ busy, error, onSelect }) {
       <svg className="u032-dash" aria-hidden="true"><rect width="100%" height="100%" rx="25" /></svg>
       <span className="u032-orb" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M8.5 20.5H7a5 5 0 0 1-.6-10 7 7 0 0 1 13.4-1.6A5.5 5.5 0 0 1 21 20.5h-1.5M14 13v10M10.5 16.5L14 13l3.5 3.5" /></svg></span>
       <b>Kéo ảnh vào đây hoặc <em>chọn ảnh</em></b>
-      <small>Tệp ảnh · tối đa 5 MB</small>
+      <small>Tệp ảnh · tối đa 10 MB</small>
     </button>
     <input ref={input} className="u032-file" name="file" type="file" accept="image/*"
       aria-label="Tệp ảnh" tabIndex={-1} onChange={(event) => { setFile(event.target.files[0] ?? null); onSelect?.() }} />
