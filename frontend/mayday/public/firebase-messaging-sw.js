@@ -1,30 +1,35 @@
+/* global importScripts, firebase, clients */
 self.addEventListener('notificationclick', (event) => {
     event.notification.close()
     event.waitUntil(clients.openWindow('/notifications'))
 })
-/* global importScripts, firebase, clients */
+
 importScripts('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js')
 importScripts('https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js')
 
-firebase.initializeApp({
-    apiKey: 'AIzaSyCuin2lNraaHj0Tgt2JoNSQMm8f6MjEQ3Q',
-    authDomain: 'mayday-notifications.firebaseapp.com',
-    projectId: 'mayday-notifications',
-    storageBucket: 'mayday-notifications.firebasestorage.app',
-    messagingSenderId: '463994153943',
-    appId: '1:463994153943:web:67fdb5606c3e1827557992',
-})
+const firebaseConfig = {
+    apiKey: '__VITE_FIREBASE_API_KEY__',
+    authDomain: '__VITE_FIREBASE_AUTH_DOMAIN__',
+    projectId: '__VITE_FIREBASE_PROJECT_ID__',
+    storageBucket: '__VITE_FIREBASE_STORAGE_BUCKET__',
+    messagingSenderId: '__VITE_FIREBASE_MESSAGING_SENDER_ID__',
+    appId: '__VITE_FIREBASE_APP_ID__',
+}
 
-const messaging = firebase.messaging()
+if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('__VITE_')) {
+    firebase.initializeApp(firebaseConfig)
 
-messaging.onBackgroundMessage((payload) => {
-    const title = payload?.notification?.title || payload?.data?.title || 'DrMayDay'
-    const options = {
-        body: payload?.notification?.body || payload?.data?.body || '',
-        icon: '/favicon.ico',
-        data: payload?.data || {},
-    }
-    self.registration.showNotification(title, options)
-})
+    const messaging = firebase.messaging()
+
+    messaging.onBackgroundMessage((payload) => {
+        const title = payload?.notification?.title || payload?.data?.title || 'DrMayDay'
+        const options = {
+            body: payload?.notification?.body || payload?.data?.body || '',
+            icon: '/favicon.ico',
+            data: payload?.data || {},
+        }
+        self.registration.showNotification(title, options)
+    })
+}
 
 

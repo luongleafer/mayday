@@ -117,6 +117,7 @@ export function AppShell({ sections, activeSectionId, session, onSearch, onSignO
         .catch(() => {
           // Thất bại -> giữ nguyên trạng thái cũ
         })
+    }
   }
   return (
     <div className="app-shell resource-shell">

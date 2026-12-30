@@ -17,7 +17,6 @@ import {
 } from './model/notifications.js'
 import './notifications.css'
 import { requestRealFcmToken } from '../../shared/firebase/messaging.js'
-import './notifications.css'
 
 const PAGE_LIMIT = 10
 
@@ -85,18 +84,21 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       setLoading(true)
       setError('')
       try {
-        const envelope = await notificationsApi.list(
+        const {
+          items: list,
+          totalRecords: total,
+          unreadCount: serverUnread,
+        } = await notificationsApi.list(
           { page, limit: pageSize },
-          { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
+          { accessToken: session.accessToken, signal: controller.signal },
         )
         if (!active) return
 
         setItems(list)
         setTotalRecords(
-          Number.isFinite(total) && total > 0
-            ? total
-            : (page - 1) * pageSize + list.length + (list.length === pageSize ? 1 : 0),
+          Number.isFinite(total) && total >= 0 ? total : (page - 1) * pageSize + list.length,
         )
+        setUnreadCount(Number.isFinite(serverUnread) && serverUnread >= 0 ? serverUnread : 0)
       } catch (err) {
         if (!active || err?.name === 'AbortError') return
         if (String(err?.code ?? '') === '9998' || err?.status === 401) {
@@ -114,7 +116,7 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       active = false
       controller.abort()
     }
-  }, [allowed, page, pageSize, session.accessToken, onExpired])
+  }, [allowed, page, pageSize, reloadTick, session.accessToken, onExpired])
 
   useEffect(() => {
     function onNotificationsUpdated(event) {
@@ -123,6 +125,9 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         setItems((prev) =>
           prev.map((it) => (String(it.ma_thong_bao) === String(updatedItem.ma_thong_bao) ? updatedItem : it)),
         )
+      }
+      if (typeof event?.detail?.unreadCount === 'number') {
+        setUnreadCount(event.detail.unreadCount)
       }
     }
     window.addEventListener('mayday:notifications-updated', onNotificationsUpdated)
@@ -143,8 +148,11 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
       const updated = await notificationsApi.markAsRead(current.ma_thong_bao, {
         accessToken: session.accessToken,
       })
-      const nextItem = updated?.ma_thong_bao ? updated : { ...current, thoi_diem_doc: new Date().toISOString() }
+      const nextItem = updated?.ma_thong_bao
+        ? updated
+        : { ...current, thoi_diem_doc: new Date().toISOString(), read_at: new Date().toISOString(), is_read: true }
       setItems((prev) => prev.map((it) => (String(it.ma_thong_bao) === String(current.ma_thong_bao) ? nextItem : it)))
+      setUnreadCount((c) => Math.max(0, c - 1))
       window.dispatchEvent(new CustomEvent('mayday:notifications-updated', { detail: { item: nextItem } }))
     } catch (err) {
       if (String(err?.code ?? '') === '9998' || err?.status === 401) {
@@ -206,27 +214,21 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
         setPushConfirm(null)
         return
       }
-      let existing = ''
-      try {
-        existing = localStorage.getItem(fcmStorageKey) || ''
-      } catch {
-        existing = ''
-      }
       // 1. Lấy FCM token thật từ Firebase
-      const fcmToken = buildDeviceFcmToken(existing)
+      const fcmToken = await requestRealFcmToken()
       // 2. Đăng ký token với backend Spring Boot
       await notificationsApi.registerDeviceToken(
-          { fcmToken, deviceType: detectBrowserDeviceType() },
-          { accessToken: session.accessToken }
+        { fcmToken, deviceType: detectBrowserDeviceType() },
+        { accessToken: session.accessToken },
       )
 
       // 3. Chỉ lưu và chuyển trạng thái "Đã bật" khi cả 2 bước trên thành công
       try {
-        localStorage.setItem(FCM_STORAGE_KEY, fcmToken)
+        localStorage.setItem(fcmStorageKey, fcmToken)
       } catch {
         // ignore storage restrictions
       }
-      setPushOverride({ key: FCM_STORAGE_KEY, registered: true })
+      setPushOverride({ key: fcmStorageKey, registered: true })
       setPushConfirm(null)
       setBanner({ tone: 'success', text: 'Đã bật thông báo đẩy của tài khoản này.' })
     } catch (err) {
@@ -241,9 +243,8 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     }
   }
 
-  async function handleDisablePush() {
+  function handleDisablePush() {
     if (pushBusy) return
-    setPushBusy(true)
     setPushError('')
     setBanner(null)
     try {
@@ -254,19 +255,8 @@ export function NotificationsPage({ session, sections, onSignOut, onExpired }) {
     setPushOverride({ key: fcmStorageKey, registered: false })
     setPushConfirm(null)
     setBanner({ tone: 'success', text: 'Đã tắt thông báo đẩy của tài khoản này.' })
-  } catch (err) {
-      if (String(err?.code ?? '') === '9998' || err?.status === 401) {
-        onExpired?.()
-        return
-      }
-      setPushConfirm(null)
-      setPushError(notificationErrorMessage(err, 'Không tắt được thông báo đẩy.'))
-    } finally {
-      setPushBusy(false)
-    }
   }
 
-  const unreadCount = items.filter((item) => !isNotificationRead(item)).length
   const bounds = paginationBounds(page, pageSize, totalRecords, items.length)
 
   return (
