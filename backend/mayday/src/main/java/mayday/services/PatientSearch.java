@@ -16,7 +16,11 @@ final class PatientSearch {
         Comparator<Hit> order = keyword == null
                 ? Comparator.comparing(hit -> hit.patient.getUserId())
                 : Comparator.comparing(Hit::match, FuzzySearch.BEST_FIRST);
-        if (sortBy != null) {
+        if ("user_id".equals(sortBy)) {
+            Comparator<Long> ids = Comparator.naturalOrder();
+            if (desc) ids = ids.reversed();
+            order = Comparator.comparing(hit -> hit.patient.getUserId(), Comparator.nullsLast(ids));
+        } else if (sortBy != null) {
             var collator = Collator.getInstance(Locale.forLanguageTag("vi"));
             Comparator<String> values = collator::compare;
             if (desc) values = values.reversed();

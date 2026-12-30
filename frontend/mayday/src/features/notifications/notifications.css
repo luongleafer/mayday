@@ -122,8 +122,14 @@
 .notif-row-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 160px;
+  flex-wrap: nowrap;
+}
+
+.notif-row-actions > .actions-menu-trigger {
+  flex: 0 0 36px;
 }
 
 .notif-pill {

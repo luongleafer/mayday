@@ -6,6 +6,7 @@ import { getRouteState, navigate } from '../../app/navigation.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { DeleteRecordModal } from './components/DeleteRecordModal.jsx'
 import { RecordHeaderCard } from './components/RecordHeaderCard.jsx'
+import { CreateVisitModal } from './components/CreateVisitModal.jsx'
 import {
   canAcceptRecord,
   canCompleteRecord,
@@ -34,6 +35,7 @@ export function MedicalRecordDetailView({
   const initialFlash = getRouteState()?.flash || null
 
   const [tab, setTab] = useState('overview')
+  const [createVisitOpen, setCreateVisitOpen] = useState(false)
   const [version, setVersion] = useState(0)
   const [banner, setBanner] = useState(initialFlash)
   const [staleAccept, setStaleAccept] = useState(false)
@@ -55,7 +57,7 @@ export function MedicalRecordDetailView({
     Promise.all([
       api.detail(recordId, { accessToken: session.accessToken, signal: controller.signal }),
       api.summary(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
-      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(() => null),
+      api.getAnswers(recordId, { accessToken: session.accessToken, signal: controller.signal }).catch(error => ({ loadError: error })),
     ])
       .then(([record, summary, rawAnswers]) => {
         if (!active) return
@@ -64,6 +66,7 @@ export function MedicalRecordDetailView({
           record,
           summary,
           answers: normalizeAnswersResponse(rawAnswers, questionDescriptions),
+          answersError: rawAnswers?.loadError || null,
           error: null,
         })
       })
@@ -241,7 +244,7 @@ export function MedicalRecordDetailView({
   const hasPrefixedGroups = answerGroups.some((group) => group.prefix !== '')
   const isCompleted = status === 'completed'
   const showAccept = canAcceptRecord(session, status)
-  const showEditAnswers = canEditAnswers(session, status)
+  const showEditAnswers = !state.answersError && answers?.editable === true && canEditAnswers(session, status)
   const showComplete = canCompleteRecord(session, status)
   const showDelete = !patientSelf && canDeleteRecord(session)
 
@@ -297,6 +300,10 @@ export function MedicalRecordDetailView({
       )}
 
       <RecordHeaderCard record={record} summary={summary} />
+      {state.answersError && <InlineNotice title="Chưa tải được phiếu trả lời" tone="warning">
+        {state.answersError.status === 404 ? 'Hồ sơ chưa có phiên khám hoặc phiếu trả lời khả dụng. Câu trả lời phân loại vẫn được lưu riêng trong hệ thống.' : 'Không tải được phiếu trả lời. Bạn có thể tải lại; đây chưa phải xác nhận rằng phiếu trống.'}
+        <button className="button button-secondary" type="button" onClick={reloadRecord}>Tải lại</button>
+      </InlineNotice>}
       <InlineNotice title={staleAccept ? 'Trạng thái hồ sơ đã thay đổi' : 'Trạng thái khám'}
         tone={staleAccept ? 'warning' : isCompleted ? 'success' : 'info'}
         details={staleAccept ? 'Tải lại hồ sơ trước khi tiếp tục thao tác để nhận thông tin mới nhất từ hệ thống.' : undefined}>
@@ -304,6 +311,7 @@ export function MedicalRecordDetailView({
       </InlineNotice>
 
       <div className="mr-action-bar">
+        {session.roles.includes('doctor') && status === 'in_progress' && <button className="button button-primary" type="button" onClick={() => setCreateVisitOpen(true)}>Tạo phiên khám</button>}
         <RouteLink className="button button-secondary" to={listPath}>
           Về danh sách
         </RouteLink>
@@ -312,7 +320,7 @@ export function MedicalRecordDetailView({
         </RouteLink>
 
         {canAccess(session, 'uas7:view') && record?.patient_id && (
-          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}`}>
+          <RouteLink className="button button-secondary" to={`/uas7/patient/${record.patient_id}/record/${recordId}`}>
             Theo dõi UAS7
           </RouteLink>
         )}
@@ -397,7 +405,7 @@ export function MedicalRecordDetailView({
           <section className="mr-card">
             <h3>Thông tin khám</h3>
             <p className="mr-info-strong">
-              Mẫu phiếu: {getTemplateDisplayName(record?.template_id)}
+              Mẫu phiếu: {getTemplateDisplayName(record?.template_id ?? answers?.templateId)}
             </p>
           </section>
 
@@ -408,7 +416,7 @@ export function MedicalRecordDetailView({
                 ? isCompleted
                   ? `${answerItems.length} câu trả lời đã lưu • Chỉ đọc`
                   : `Đã có ${answerItems.length} câu trả lời${answers?.latestUpdatedAt ? ` • Cập nhật lần cuối ${formatDateTime(answers.latestUpdatedAt)}` : ''}`
-                : 'Chưa có câu trả lời nào được lưu cho bệnh án này.'}
+                : state.answersError ? 'Chưa xác nhận được dữ liệu phiếu trả lời.' : 'Chưa có câu trả lời nào được lưu cho bệnh án này.'}
             </p>
             <div className="mr-card-action">
               <RouteLink className="button button-secondary" to={answersPath}>
@@ -452,7 +460,7 @@ export function MedicalRecordDetailView({
 
           {answerItems.length === 0 ? (
             <div className="mr-inline-empty">
-              <p>Chưa có câu trả lời cho bệnh án {recordCode}.</p>
+              <p>{state.answersError ? 'Chưa tải được phiếu trả lời của bệnh án này.' : `Chưa có câu trả lời cho bệnh án ${recordCode}.`}</p>
               {showEditAnswers && (
                 <RouteLink className="button button-primary" to={answersPath}>
                   Điền phiếu
@@ -520,6 +528,11 @@ export function MedicalRecordDetailView({
         </section>
       )}
 
+      {createVisitOpen && <CreateVisitModal recordId={recordId} session={session} api={api} onExpired={onExpired} onDismiss={() => setCreateVisitOpen(false)} onCreated={created => {
+        setCreateVisitOpen(false)
+        setBanner({ tone: 'success', text: `Đã tạo phiên khám #${created.session_id}.` })
+        setVersion(v => v + 1)
+      }} />}
       {deleteOpen && (
         <DeleteRecordModal
           recordId={recordId}

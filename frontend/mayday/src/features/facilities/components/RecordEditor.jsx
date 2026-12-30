@@ -1,3 +1,4 @@
+import { RequiredMark } from '../../../shared/ui/RequiredMark.jsx'
 import { useId, useRef, useState } from 'react'
 import { RouteLink } from '../../../app/RouteLink.jsx'
 import { Icon } from '../../../shared/ui/Icon.jsx'
@@ -21,7 +22,7 @@ function Field({ id, label, required, optional, helper, error, children }) {
   return (
     <div className="field">
       <label htmlFor={id}>
-        {label}{required && <span className="required" aria-hidden="true"> *</span>}
+        {label}{required && <RequiredMark />}
         {optional && <small className="label-optional">({optional})</small>}
       </label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': helper || error ? messageId : undefined })}

@@ -55,13 +55,8 @@ export function validateCreatePatient(values) {
   return errors
 }
 
-export function buildCreatePatientPayload(values) {
-  const payload = {
-    full_name: String(values.fullName ?? '').trim(),
-    phone: normalizePhone(values.phone),
-    password: String(values.password ?? '').trim(),
-  }
-
+function buildPatientOptionalPayload(values) {
+  const payload = {}
   const optionalMap = [
     ['gender', values.gender],
     ['date_of_birth', values.dateOfBirth],
@@ -83,6 +78,15 @@ export function buildCreatePatientPayload(values) {
   }
 
   return payload
+}
+
+export function buildCreatePatientPayload(values) {
+  return {
+    full_name: String(values.fullName ?? '').trim(),
+    phone: normalizePhone(values.phone),
+    password: String(values.password ?? '').trim(),
+    ...buildPatientOptionalPayload(values),
+  }
 }
 
 export function paginationBounds(page, limit, totalRecords, currentCount) {

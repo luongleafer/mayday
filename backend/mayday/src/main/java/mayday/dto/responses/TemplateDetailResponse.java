@@ -2,6 +2,7 @@ package mayday.dto.responses;
 
 import mayday.entities.bieumaukham.MauBieu;
 import mayday.entities.bieumaukham.NguoiTraLoiType;
+import mayday.entities.bieumaukham.TrangThaiMauType;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
@@ -16,6 +17,7 @@ public record TemplateDetailResponse(
         String description,
         String version,
         String isActive,
+        String status,
         String createdAt,
         String updatedAt,
         List<SectionDetailDTO> sections
@@ -31,15 +33,16 @@ public record TemplateDetailResponse(
                 template.getTenMau(),
                 Optional.ofNullable(template.getMoTa()).orElse(""),
                 template.getPhienBan().toString(),
+                template.getTrangThai() == TrangThaiMauType.NGUNG_DUNG ? "0" : "1",
                 template.getTrangThai().toString(),
                 template.getThoiDiemTao() != null ? template.getThoiDiemTao().toString() : null,
                 template.getThoiDiemCapNhat() != null ? template.getThoiDiemCapNhat().toString() : null,
                 template.getSections() != null
                         ? template.getSections().stream()
-                                .filter(section -> !patientOnly
-                                        || section.getNguoiTraLoi() == NguoiTraLoiType.BENH_NHAN
-                                        || section.getNguoiTraLoi() == NguoiTraLoiType.BAC_SI_HOAC_BENH_NHAN)
-                                .map(SectionDetailDTO::new).toList()
+                        .filter(section -> !patientOnly
+                                || section.getNguoiTraLoi() == NguoiTraLoiType.BENH_NHAN
+                                || section.getNguoiTraLoi() == NguoiTraLoiType.BAC_SI_HOAC_BENH_NHAN)
+                        .map(SectionDetailDTO::new).toList()
                         : List.of()
         );
     }

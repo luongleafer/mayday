@@ -1,3 +1,5 @@
+import { ClassificationQuestion } from './components/ClassificationQuestion.jsx'
+import { missingRequiredQuestions, visibleQuestions, classificationPayload } from './model/classification.js'
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
 import { getRouteState, navigate } from '../../app/navigation.js'
@@ -7,7 +9,6 @@ import { formatPatientCode, formatPhoneDisplay } from '../patients/model/patient
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import {
   extractTemplatePreviewItems,
-  extractUnansweredQuestionIds,
   formatRecordCode,
   getTemplateDisplayName,
   isPatientOnly,
@@ -41,6 +42,7 @@ export function CreateMedicalRecordView({
   const [patientSearchStatus, setPatientSearchStatus] = useState('idle')
   const [patientSearchError, setPatientSearchError] = useState('')
 
+  const [reload, setReload] = useState(0)
   const [step, setStep] = useState(1)
   const [questionsState, setQuestionsState] = useState({ status: 'loading', items: [], error: null })
   const [selectedAnswers, setSelectedAnswers] = useState({})
@@ -71,7 +73,8 @@ export function CreateMedicalRecordView({
     api.getClassifyQuestions({ accessToken: session.accessToken, signal: controller.signal })
       .then((data) => {
         if (!active) return
-        setQuestionsState({ status: 'success', items: Array.isArray(data) ? data : [], error: null })
+        if (!data.classification_template_id) throw new Error('Backend chưa cung cấp mã mẫu phân loại. Cần chạy phiên bản API theo MEDREC_FE_HANDOFF.')
+        setQuestionsState({ status: 'success', items: Array.isArray(data.data) ? data.data : [], templateId: data.classification_template_id, error: null })
       })
       .catch((error) => {
         if (!active || error.name === 'AbortError') return
@@ -85,7 +88,7 @@ export function CreateMedicalRecordView({
       active = false
       controller.abort()
     }
-  }, [session.accessToken, onExpired, api])
+  }, [session.accessToken, onExpired, api, reload])
 
   const [resultQuery, setResultQuery] = useState('')
 
@@ -120,8 +123,8 @@ export function CreateMedicalRecordView({
   async function handleClassifySubmit(event) {
     event.preventDefault()
     if (classifying) return
-    const questions = questionsState.items
-    const missing = extractUnansweredQuestionIds(questions, selectedAnswers)
+    const questions = visibleQuestions(questionsState.items, selectedAnswers)
+    const missing = missingRequiredQuestions(questions, selectedAnswers)
     if (missing.length > 0) {
       setMissingIds(missing)
       setStepError('Vui lòng trả lời đầy đủ các câu hỏi.')
@@ -133,11 +136,9 @@ export function CreateMedicalRecordView({
     setTemplateUnavailable(false)
 
     try {
-      const answersPayload = questions.map((q) => ({
-        question_id: q.question_id,
-        option_value: String(selectedAnswers[q.question_id]),
-      }))
-      const data = await api.classify(answersPayload, { accessToken: session.accessToken })
+      const payload = classificationPayload(questionsState.items, selectedAnswers, questionsState.templateId, patientSelf ? null : Number(selectedPatient?.user_id))
+      const data = await api.classify(payload, { accessToken: session.accessToken })
+      if (!data?.classification_form_id) throw new Error('Phản hồi thiếu mã phiếu phân loại. Vui lòng thử lại.')
       setClassifyResult(data)
       setStep(2)
     } catch (error) {
@@ -145,9 +146,10 @@ export function CreateMedicalRecordView({
         onExpired?.(session.accessToken)
         return
       }
-      setStepError(medicalRecordErrorMessage(error))
+      setStepError(error.message || medicalRecordErrorMessage(error))
+      if (error.status === 409) setTemplateUnavailable(true)
       if (String(error.code) === '4006') {
-        setMissingIds(extractUnansweredQuestionIds(questions, selectedAnswers))
+        setMissingIds(missingRequiredQuestions(questions, selectedAnswers))
       }
     } finally {
       setClassifying(false)
@@ -155,35 +157,20 @@ export function CreateMedicalRecordView({
   }
 
   async function handleCreateRecord() {
-    if (creating || !classifyResult?.template_id) return
+    if (creating || !classifyResult?.classification_form_id) return
     setCreating(true)
     setStepError('')
     setTemplateUnavailable(false)
 
     try {
-      const questions = questionsState.items
-      const initialAnswers = questions.map((q) => {
-        const chosenValue = String(selectedAnswers[q.question_id] ?? '')
-        const chosenOption = (q.options ?? []).find((opt) => String(opt.option_value) === chosenValue)
-        return {
-          question_id: q.question_id,
-          question_option_id: chosenOption?.id ?? null,
-          answer_text: chosenValue,
-          answer_value: chosenValue,
-        }
-      })
-
-      const numericPatientId = Number(selectedPatient?.user_id)
       const payload = {
-        template_id: classifyResult.template_id,
-        answers: initialAnswers,
-        ...(Number.isInteger(numericPatientId) && numericPatientId > 0
-          ? { patient_id: numericPatientId }
-          : {}),
+        classification_form_id: classifyResult.classification_form_id,
+        ...(!patientSelf ? { patient_id: Number(selectedPatient.user_id) } : {}),
       }
 
       const created = await api.create(payload, { accessToken: session.accessToken })
       const newId = created?.medical_record_id
+      if (!newId) throw new Error('Phản hồi thiếu mã bệnh án. Vui lòng thử tạo lại bằng cùng phiếu.')
       const code = formatRecordCode(newId)
       const flashText = patientSelf
         ? `Đã tạo bệnh án ${code}. Hồ sơ đang chờ tiếp nhận.`
@@ -341,8 +328,9 @@ export function CreateMedicalRecordView({
 
           {questionsState.status === 'error' && (
             <section className="mr-card mr-state-card" role="alert">
-              <h2>Không thể tải câu hỏi phân loại</h2>
-              <p>{medicalRecordErrorMessage(questionsState.error)}</p>
+              <h2>{questionsState.error?.status === 404 ? 'Chưa có mẫu phân loại được phát hành' : 'Không thể tải câu hỏi phân loại'}</h2>
+              <p>{questionsState.error?.message || medicalRecordErrorMessage(questionsState.error)}</p>
+              <button className="button button-secondary" onClick={() => setReload(v => v + 1)}>Tải lại câu hỏi</button>
               <RouteLink className="button button-secondary" to={backPath}>{backLabel}</RouteLink>
             </section>
           )}
@@ -352,45 +340,11 @@ export function CreateMedicalRecordView({
               <section className="mr-card mr-classify-card">
                 <h2>Thông tin phân loại</h2>
                 <div className="mr-question-list">
-                  {questionsState.items.map((question, index) => {
-                    const isMissing = missingIds.includes(question.question_id)
-                    const currentValue = selectedAnswers[question.question_id] ?? ''
-                    return (
-                      <fieldset key={question.question_id} className="mr-question-block">
-                        <legend>
-                          {index + 1}. {question.question_text}
-                        </legend>
-                        <div className="mr-option-grid">
-                          {(question.options ?? []).map((option) => {
-                            const checked = String(currentValue) === String(option.option_value)
-                            return (
-                              <label
-                                key={option.id ?? option.option_value}
-                                className={
-                                  'mr-option-pill'
-                                  + (checked ? ' is-selected' : '')
-                                  + (isMissing ? ' is-invalid' : '')
-                                }
-                              >
-                                <input
-                                  type="radio"
-                                  name={`classify-${question.question_id}`}
-                                  value={option.option_value}
-                                  checked={checked}
-                                  disabled={classifying}
-                                  onChange={() => handleSelectOption(question.question_id, option.option_value)}
-                                />
-                                <span>{option.option_text}</span>
-                              </label>
-                            )
-                          })}
-                        </div>
-                        {isMissing && (
-                          <p className="field-error">Vui lòng trả lời câu hỏi số {index + 1}.</p>
-                        )}
-                      </fieldset>
-                    )
-                  })}
+                  {visibleQuestions(questionsState.items, selectedAnswers).map(question => <ClassificationQuestion
+                    key={question.question_id} question={question} value={selectedAnswers[question.question_id]}
+                    onChange={value => handleSelectOption(question.question_id, value)} disabled={classifying}
+                    invalid={missingIds.includes(question.question_id)} />)}
+
                 </div>
               </section>
 
@@ -398,7 +352,7 @@ export function CreateMedicalRecordView({
                 <RouteLink className="button button-secondary" to={backPath}>
                   {backLabel}
                 </RouteLink>
-                <button className="button button-primary" type="submit" disabled={classifying}>
+                <button className="button button-primary" type="submit" disabled={classifying || templateUnavailable}>
                   {classifying ? 'Đang phân loại…' : 'Tiếp tục'}
                 </button>
               </div>
@@ -411,16 +365,17 @@ export function CreateMedicalRecordView({
         <>
           <section className="mr-card mr-template-preview">
             <h2>{getTemplateDisplayName(classifyResult.template_id, classifyResult.template_name)}</h2>
+            <p>Phân loại: {classifyResult.suggested_type === 'CAP' ? 'Cấp tính' : classifyResult.suggested_type === 'MAN' ? 'Mạn tính' : classifyResult.suggested_type}</p>
             <p className="mr-muted">Mẫu phiếu được đề xuất dựa trên câu trả lời phân loại.</p>
 
             <div className="mr-answer-recap">
-              {questionsState.items.map((q) => {
+              {visibleQuestions(questionsState.items, selectedAnswers).map((q) => {
                 const chosenValue = String(selectedAnswers[q.question_id] ?? '')
                 const chosenOption = (q.options ?? []).find((opt) => String(opt.option_value) === chosenValue)
                 return (
                   <p key={q.question_id}>
                     <span>{q.question_text}:</span>{' '}
-                    <strong>{chosenOption?.option_text || chosenValue}</strong>
+                    <strong>{chosenOption?.option_text || (q.type_question === 'yesno' ? selectedAnswers[q.question_id] ? 'Có' : 'Không' : chosenValue)}</strong>
                   </p>
                 )
               })}
@@ -440,11 +395,11 @@ export function CreateMedicalRecordView({
             )}
           </section>
 
-          <div className="mr-banner mr-banner-warning">
-            {patientSelf
-              ? 'Bệnh án mới sẽ ở trạng thái Chờ tiếp nhận và chưa có bác sĩ phụ trách.'
-              : `Người tạo hồ sơ: ${session.user?.full_name || 'Bác sĩ'}.`}
-          </div>
+          {patientSelf && (
+            <div className="mr-banner mr-banner-warning">
+              Bệnh án mới sẽ ở trạng thái Chờ tiếp nhận và chưa có bác sĩ phụ trách.
+            </div>
+          )}
 
           <div className="mr-form-actions">
             <button

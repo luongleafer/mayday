@@ -226,13 +226,17 @@
 
 .mr-table-actions-col {
   width: 100px;
+  text-align: right;
 }
 
 .mr-row-icons {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  width: 100px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mr-row-icons > .actions-menu-trigger {
+  margin-left: auto;
 }
 
 .mr-icon-action {
@@ -254,6 +258,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 16px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.mr-pagination-summary {
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -708,3 +719,12 @@
   background: #f4f7fb;
   font-size: 13.5px;
 }
+.mr-record-search-form { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; }
+.mr-record-search-form label { display: grid; gap: 8px; font-size: 13px; }
+.mr-record-search-query { flex: 1 1 260px; min-width: 0; }
+.mr-search-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.visit-summary { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.mr-answer-box { white-space: pre-wrap; overflow-wrap: anywhere; }
+.create-visit-fields { border: 0; padding: 0; display: grid; gap: 18px; margin: 20px 0; }
+.create-visit-fields label { display: grid; gap: 8px; }
+.mr-page .breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

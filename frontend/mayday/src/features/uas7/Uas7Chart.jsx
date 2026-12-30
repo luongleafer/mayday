@@ -1,17 +1,10 @@
 // Lucian UX/UI Prompt #157 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#157
 import { useState } from 'react'
+import { demoRecords } from './demoRecords.js'
 import './uas7-chart.css'
 
 const DAY = 86400000
-export const demoRecords = [
-  { score_date: '2026-03-25', iss7: 3, hss7: 2, daily_score: 5 },
-  { score_date: '2026-03-26', iss7: 2, hss7: 2, daily_score: 4 },
-  { score_date: '2026-03-27', iss7: 2, hss7: 1, daily_score: 3 },
-  { score_date: '2026-03-28', iss7: 1, hss7: 2, daily_score: 3 },
-  { score_date: '2026-03-29', iss7: 1, hss7: 1, daily_score: 2 },
-  { score_date: '2026-03-30', iss7: 1, hss7: 0, daily_score: 1 },
-  { score_date: '2026-03-31', iss7: 0, hss7: 1, daily_score: 1 },
-]
+
 
 function chartDays(records, endDate) {
   const valid = records.filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.score_date ?? '') && [r.iss7, r.hss7].every(v => v !== null && v !== '' && /^[0-3]$/.test(String(v))))
@@ -26,7 +19,7 @@ function chartDays(records, endDate) {
   })
 }
 
-export function Uas7Chart({ records, preview = false }) {
+export function Uas7Chart({ records = [], preview = false, showDataTable = true }) {
   const [selected, setSelected] = useState(null)
   const [hovered, setHovered] = useState(null)
   const [offset, setOffset] = useState(0)
@@ -45,7 +38,7 @@ export function Uas7Chart({ records, preview = false }) {
   const totalHss = known.reduce((sum, d) => sum + d.hss, 0)
   const total = totalIss + totalHss
   return <section className="u157-uas7" aria-label="Biểu đồ điểm triệu chứng hằng ngày">
-    <div className="head"><h3>Diễn biến điểm triệu chứng hằng ngày</h3><small>ISS7 + HSS7 · Tổng ngày từ 0 đến 6</small></div>
+    <div className="head">{preview && <span className="chart-demo-label">Dữ liệu minh họa</span>}<h3>Diễn biến điểm triệu chứng hằng ngày</h3><small>ISS7 + HSS7 · Tổng ngày từ 0 đến 6</small></div>
     {!days.length ? <p className="status">Chưa có điểm để hiển thị biểu đồ.</p> : <>
       <div className="inline"><button type="button" aria-label="Xem 7 ngày trước" disabled={days[0].date <= dates[0]} onClick={() => setOffset(v => v + 1)}>←</button><small>{days[0].date.split('-').reverse().join('/')} – {days[6].date.split('-').reverse().join('/')}</small><button type="button" aria-label="Xem 7 ngày sau" disabled={!offset} onClick={() => setOffset(v => Math.max(0, v - 1))}>→</button></div>
       <div className="chart-wrap">
@@ -65,7 +58,7 @@ export function Uas7Chart({ records, preview = false }) {
       <div className="controls" role="group" aria-label="Chỉ số trên biểu đồ">{[['iss', 'ISS7 · Ngứa'], ['hss', 'HSS7 · Sẩn phù']].map(([key, label]) => <button key={key} type="button" aria-pressed={selected === key} onClick={() => setSelected(v => v === key ? null : key)}><i style={{ background: `var(--series-${key})` }} />{label}</button>)}</div>
       <div className="status" aria-live="polite">{selected ? `${selected.toUpperCase()}7 · ${selected === 'iss' ? totalIss : totalHss} điểm cộng dồn · ${total ? Math.round((selected === 'iss' ? totalIss : totalHss) / total * 100) : 0}% tổng điểm đã ghi` : `${known.length}/7 ngày có nhật ký · Bấm chú giải để xem riêng từng chỉ số.`}</div>
       <p className="status">Ngày chưa ghi nhận để trống. Điểm cộng dồn không phải kết luận UAS7 tuần.</p>
-      <details><summary>Dữ liệu biểu đồ</summary><table><thead><tr><th>Ngày</th><th>ISS7</th><th>HSS7</th><th>Tổng</th></tr></thead><tbody>{days.map(d => <tr key={d.date}><td>{d.date.split('-').reverse().join('/')}</td><td>{d.iss ?? '—'}</td><td>{d.hss ?? '—'}</td><td>{d.iss === null ? 'Chưa ghi' : d.iss + d.hss}</td></tr>)}</tbody></table></details>
+      {showDataTable && <details><summary>Xem dữ liệu biểu đồ</summary><table><thead><tr><th>Ngày</th><th>ISS7</th><th>HSS7</th><th>Tổng</th></tr></thead><tbody>{days.map(d => <tr key={d.date}><td>{d.date.split('-').reverse().join('/')}</td><td>{d.iss ?? '—'}</td><td>{d.hss ?? '—'}</td><td>{d.iss === null ? 'Chưa ghi' : d.iss + d.hss}</td></tr>)}</tbody></table></details>}
     </>}
   </section>
 }
