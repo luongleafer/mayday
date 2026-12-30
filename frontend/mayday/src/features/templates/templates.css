@@ -125,7 +125,18 @@
 }
 
 .tmpl-table-actions-col {
-  width: 116px;
+  width: 100px;
+  text-align: right;
+}
+
+.tmpl-table td:last-child {
+  width: 100px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tmpl-table td:last-child > .actions-menu-trigger {
+  margin-left: auto;
 }
 
 .tmpl-code-link {
@@ -496,10 +507,26 @@
 }
 
 .tmpl-modal-actions {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 4px;
+}
+
+.tmpl-modal-actions > .button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 9px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.tmpl-form-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .tmpl-preview-section {

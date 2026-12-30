@@ -8,6 +8,7 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.NguoiRepository;
 import mayday.repositories.TaiKhoanRepository;
 import mayday.utils.TextUtils;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -29,14 +30,11 @@ public class UserService {
         this.accountService = accountService;
     }
 
-    public List<UserDetailResponse> getListUsers(int page, int limit, Long roleId) {
+    public Page<UserDetailResponse> getListUsers(int page, int limit, Long roleId) {
         var results = roleId == null ?
                 accountsRepository.loadAllAccounts(PageRequest.of(page - 1, limit)) :
                 accountsRepository.loadAllAccountsByRoleId(roleId, PageRequest.of(page - 1, limit));
-        return results.stream().map(UserDetailResponse::new).toList();
-//        return accountsRepository.findAll().stream().map(
-//                UserDetailResponse::new
-//        ).toList();
+        return results.map(UserDetailResponse::new);
     }
 
     @Transactional

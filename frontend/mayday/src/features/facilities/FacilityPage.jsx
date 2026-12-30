@@ -31,7 +31,7 @@ export function FacilityPage({ section, recordId, catalog, catalogRequest, roomD
         <FacilityDetail section={section} request={detailView} catalog={catalog} catalogReady={roomDataReady}
           onRetry={onRetry} onEdit={edit} onRemove={remove} />
       ) : (
-        <FacilityList section={section} catalog={catalog} request={catalogRequest} onRetry={onRetry}
+        <FacilityList key={section.id} section={section} catalog={catalog} request={catalogRequest} onRetry={onRetry}
           onAdd={() => setAction({ mode: 'create' })} onEdit={edit} onRemove={remove} />
       )}
       {action?.mode === 'delete' ? (

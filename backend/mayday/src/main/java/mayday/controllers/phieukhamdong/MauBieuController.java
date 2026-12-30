@@ -1,5 +1,6 @@
 package mayday.controllers.phieukhamdong;
 
+import com.google.protobuf.Api;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import mayday.dto.requests.CreateTemplateRequest;
@@ -69,6 +70,12 @@ public class MauBieuController {
     public ApiResponse<Void> deleteTemplate(@PathVariable @Positive Long id, Authentication authentication) {
         Long doctorId = Long.parseLong(authentication.getName());
         mauBieuService.deleteTemplate(id, doctorId);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/{id}/publish")
+    public ApiResponse<Void> publishTemplate(@PathVariable @Positive Long id, Authentication authentication) {
+        mauBieuService.publishTemplate(id, Long.parseLong(authentication.getName()));
         return ApiResponse.ok(null);
     }
 

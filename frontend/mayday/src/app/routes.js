@@ -11,6 +11,8 @@ import { uas7Route } from '../features/uas7/model.js'
 // Resolve URLs independently of rendering, using each feature's existing parser.
 export function getAppRoute(pathname) {
   try {
+    if (pathname === '/account/profile') return { page: 'account', permissions: ['account-profile:view'] }
+    if (pathname === '/account/password') return { page: 'account', permissions: ['account-password:view'], props: { password: true } }
     if (pathname === '/' || pathname === dashboardLink.path) return { page: 'dashboard', permissions: ['dashboard:view'] }
     const facility = getFacilityRoute(pathname)
     if (facility) return { page: 'facilities', permissions: [facility.section.id + ':view'], props: { route: facility, pathname } }
@@ -21,6 +23,12 @@ export function getAppRoute(pathname) {
     if (/^\/patients\/?$/.test(pathname)) return { page: 'patients', permissions: ['patients:view'] }
     const medical = parseMedicalRecordRoute(pathname)
     if (medical) {
+      if (medical.view === 'visit-detail') {
+        return {
+          page: 'medical-records',
+          permissions: [medical.scope === 'patient' ? 'patient-visits:view' : 'staff-visits:view'],
+        }
+      }
       const permissions = medical.scope === 'patient'
         ? medical.view === 'my-history' ? ['my-history:view', 'my-medical-record:view'] : ['my-medical-record:view']
         : ['history', 'history-lookup'].includes(medical.view) ? ['medical-history:view'] : ['medical-records:view']

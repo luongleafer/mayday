@@ -21,6 +21,8 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     List<HoSoBenhAn> findByBenhNhan_MaBenhNhan(Long maBenhNhan);
 
+    boolean existsByMaHoSoAndMaBenhNhan(Long maHoSo, Long maBenhNhan);
+
     @Query("""
             select new mayday.dto.MedicalRecord(h.maHoSo, h.maBenhNhan, h.trangThai, visit.danDo)
             from HoSoBenhAn h
@@ -34,23 +36,35 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     @Query("""
             select h.maHoSo as medicalRecordId, h.maBenhNhan as patientId, h.trangThai as status,
-                   visit.maBacSi as assignedDoctorId, h.loaiBenhAn as recordType,
-                   h.maMauBanDau as initialTemplateId, h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt
+                   visit.maBacSi as assignedDoctorId, doctor.hoTen as assignedDoctorName,
+                   h.loaiBenhAn as recordType, h.maMauBanDau as initialTemplateId,
+                   h.genericRecordInformation.thoiDiemKhamLanDau as firstVisitAt
             from HoSoBenhAn h
             left join PhienKham visit on visit.maHoSo = h.maHoSo and visit.lanKhamThu = (
                 select max(p.lanKhamThu) from PhienKham p where p.maHoSo = h.maHoSo
             )
+            left join visit.bacSi staff
+            left join staff.nguoi doctor
             where (:trangThai is null or h.trangThai = :trangThai)
               and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)
             order by h.maHoSo desc limit :limit offset :offset
             """)
     List<RecordListRow> findRecordList(String trangThai, Long maBenhNhan, Integer limit, Long offset);
 
+    @Query("""
+            select count(h)
+            from HoSoBenhAn h
+            where (:trangThai is null or h.trangThai = :trangThai)
+              and (:maBenhNhan is null or h.maBenhNhan = :maBenhNhan)
+            """)
+    long countRecordList(String trangThai, Long maBenhNhan);
+
     interface RecordListRow {
         Long getMedicalRecordId();
         Long getPatientId();
         String getStatus();
         Long getAssignedDoctorId();
+        String getAssignedDoctorName();
         String getRecordType();
         Long getInitialTemplateId();
         OffsetDateTime getFirstVisitAt();
@@ -79,13 +93,21 @@ public interface HoSoBenhAnRepository extends JpaRepository<HoSoBenhAn, Long> {
 
     interface RecordDetailRow extends RecordListRow {
         String getPatientName();
-        String getAssignedDoctorName();
         Long getCreatedBy();
         String getInstructions();
     }
 
-    @Query("SELECT h FROM HoSoBenhAn h WHERE h.maBenhNhan = :maBenhNhan AND h.trangThai NOT IN ('completed', 'cancelled')")
-    Optional<HoSoBenhAn> findActiveByMaBenhNhan(@Param("maBenhNhan") Long maBenhNhan);
+    String ELIGIBLE_UAS7_RECORDS = """
+            select h.ma_ho_so from public.hosobenhan h
+            join public.benhanmaydayman m on m.ma_ho_so = h.ma_ho_so
+            where h.ma_benh_nhan = :patientId and h.loai_benh_an = 'MAN' and h.trang_thai = 'in_progress'
+            """;
+
+    @Query(value = ELIGIBLE_UAS7_RECORDS + "order by h.ma_ho_so desc limit 1", nativeQuery = true)
+    Optional<Long> findLatestEligibleUas7Record(@Param("patientId") Long patientId);
+
+    @Query(value = ELIGIBLE_UAS7_RECORDS + "and h.ma_ho_so = :recordId for update of h", nativeQuery = true)
+    Optional<Long> lockEligibleUas7Record(@Param("patientId") Long patientId, @Param("recordId") Long recordId);
 
     @Query(
             "select h.genericRecordInformation.thoiDiemKhamLanDau from HoSoBenhAn h where h.maBenhNhan = :id order by h.genericRecordInformation.thoiDiemKhamLanDau asc limit 1"

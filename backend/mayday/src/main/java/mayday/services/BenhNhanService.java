@@ -57,7 +57,7 @@ public class BenhNhanService {
         String searchKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
         int pageIndex = Math.max(0, page - 1);
         int pageSize = limit > 0 ? limit : 20;
-        if (sortBy != null && !List.of("full_name", "phone").contains(sortBy)
+        if (sortBy != null && !List.of("full_name", "phone", "user_id").contains(sortBy)
                 || !List.of("asc", "desc").contains(sortDir)) {
             throw new InvalidRequestException("Invalid patient sort");
         }
@@ -98,6 +98,16 @@ public class BenhNhanService {
             dto.setPhone(ng.getSoDienThoai());
             dto.setGender(ng.getGioiTinh());
             dto.setYearOfBirth(namSinh);
+            dto.setProvince(ng.getDiaChiTinhTp());
+            dto.setWard(ng.getDiaChiXaPhuong());
+            dto.setAddressDetail(ng.getDiaChiSoNhaThonPho());
+            dto.setHisCode(bn.getMaHis());
+            dto.setOccupation(bn.getNgheNghiep());
+            dto.setEthnic(bn.getDanToc());
+            dto.setInsuranceCardNumber(bn.getBhytSoThe());
+            dto.setInsuranceExpireDate(bn.getBhytGiaTriDen());
+            dto.setGuardianInfo(bn.getNguoiNhaHoTenDiaChi());
+            dto.setGuardianPhone(bn.getNguoiNhaSoDienThoai());
 
             danhSachDto.add(dto);
         }

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { RouteLink } from '../../app/RouteLink.jsx'
-import { getRouteState } from '../../app/navigation.js'
-import { Icon } from '../../shared/ui/Icon.jsx'
+import { getRouteState, navigate } from '../../app/navigation.js'
+import { ActionsMenu } from '../../shared/ui/ActionsMenu.jsx'
+import { PageSizeSelect, PaginationNumbers } from '../../shared/ui/PaginationNumbers.jsx'
+import { paginationBounds } from '../patients/model/patients.js'
 import { medicalRecordErrorMessage, medicalRecordsApi } from './api/medicalRecords.js'
 import { StatusBadge } from './components/StatusBadge.jsx'
+import { MedicalRecordSearch } from './components/MedicalRecordSearch.jsx'
 import {
   STATUS_FILTERS,
   formatDateOnly,
@@ -11,15 +14,17 @@ import {
   getStatusMeta,
 } from './model/medicalRecords.js'
 
-const PAGE_LIMIT = 20
+const PAGE_LIMIT = 10
 
 export function MedicalRecordListView({ session, onExpired, api = medicalRecordsApi }) {
   const initialFlash = getRouteState()?.flash || null
   const [flash, setFlash] = useState(initialFlash)
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_LIMIT)
+  const [patientFilter, setPatientFilter] = useState(null)
   const [version, setVersion] = useState(0)
-  const [state, setState] = useState({ status: 'loading', items: [], error: null })
+  const [state, setState] = useState({ status: 'loading', items: [], totalRecords: 0, error: null })
   const [summaries, setSummaries] = useState({})
 
   useEffect(() => {
@@ -27,17 +32,22 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
     let active = true
 
     api.listAll(
-      { status: statusFilter || undefined, page, limit: PAGE_LIMIT },
-      { accessToken: session.accessToken, signal: controller.signal },
+      { status: statusFilter || undefined, patientId: patientFilter?.user_id, page, limit: pageSize },
+      { accessToken: session.accessToken, signal: controller.signal, returnEnvelope: true },
     )
-      .then((data) => {
+      .then((envelope) => {
         if (!active) return
-        const items = Array.isArray(data) ? data : []
-        setState({ status: 'success', items, error: null })
+        const raw = envelope?.data ?? envelope
+        const items = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : []
+        const parsedTotal = Number(envelope?.total_records ?? envelope?.total ?? raw?.total_records ?? raw?.total ?? 0)
+        const totalRecords = Number.isFinite(parsedTotal) && parsedTotal > 0
+          ? parsedTotal
+          : (page - 1) * pageSize + items.length
+        setState({ status: 'success', items, totalRecords, error: null })
 
-        // Enrich patient_name and created_at via medrec06 when missing from list items
+        // Enrich patient_name, assigned_doctor_name, and created_at via medrec06 when missing from list items
         const missingNameIds = items
-          .filter((item) => !item.patient_name && item.medical_record_id)
+          .filter((item) => (!item.patient_name || (!item.assigned_doctor_name && item.assigned_doctor_id)) && item.medical_record_id)
           .map((item) => item.medical_record_id)
 
         if (missingNameIds.length > 0) {
@@ -66,17 +76,17 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
           onExpired?.(session.accessToken)
           return
         }
-        setState({ status: 'error', items: [], error })
+        setState({ status: 'error', items: [], totalRecords: 0, error })
       })
 
     return () => {
       active = false
       controller.abort()
     }
-  }, [statusFilter, page, version, session.accessToken, onExpired, api])
+  }, [statusFilter, patientFilter, page, pageSize, version, session.accessToken, onExpired, api])
 
   const activeFilterMeta = statusFilter ? getStatusMeta(statusFilter) : null
-  const canNextPage = state.items.length >= PAGE_LIMIT
+  const bounds = paginationBounds(page, pageSize, state.totalRecords, state.items.length)
 
   return (
     <div className="mr-page page-motion">
@@ -110,6 +120,11 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
         </div>
       )}
 
+      <MedicalRecordSearch session={session} api={api} onExpired={onExpired} patient={patientFilter} onSelect={patient => {
+        setState(current => ({ ...current, status: 'loading', error: null }))
+        setPage(1)
+        setPatientFilter(patient)
+      }} />
       <div className="mr-filter-pills" role="group" aria-label="Lọc theo trạng thái">
         {STATUS_FILTERS.map((filter) => (
           <button
@@ -152,7 +167,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
 
       {state.status === 'success' && state.items.length === 0 && (
         <section className="mr-card mr-state-card">
-          <h2>{statusFilter ? 'Không có bệnh án theo bộ lọc' : 'Chưa có bệnh án nào'}</h2>
+          <h2>{patientFilter ? 'Không có bệnh án phù hợp cho bệnh nhân đã chọn' : statusFilter ? 'Không có bệnh án theo bộ lọc' : 'Chưa có bệnh án nào'}</h2>
           <p>
             {statusFilter
               ? `Chưa có bệnh án ${activeFilterMeta?.label} trong danh sách hiện tại.`
@@ -189,8 +204,8 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                     <th>BỆNH NHÂN</th>
                     <th>TRẠNG THÁI</th>
                     <th>BÁC SĨ PHỤ TRÁCH</th>
-                    <th>NGÀY TẠO</th>
-                    <th className="mr-table-actions-col"><span className="sr-only">Thao tác</span></th>
+                    <th>NGÀY TIẾP NHẬN</th>
+                    <th className="mr-table-actions-col">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -201,6 +216,7 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                       || summary?.patient_name
                       || (record.patient_id ? `Bệnh nhân #${record.patient_id}` : '—')
                     const doctorText = record.assigned_doctor_name
+                      || summary?.assigned_doctor_name
                       || (record.assigned_doctor_id ? `Bác sĩ #${record.assigned_doctor_id}` : 'Chưa có bác sĩ phụ trách')
                     const createdDate = formatDateOnly(record.created_at || summary?.created_at)
                     const isCompleted = String(record.status).toLowerCase() === 'completed'
@@ -215,27 +231,12 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                         <td>{patientName}</td>
                         <td><StatusBadge status={record.status} /></td>
                         <td className={record.assigned_doctor_id ? '' : 'mr-muted'}>{doctorText}</td>
-                        <td>{createdDate}</td>
+                        <td className={createdDate === '—' ? 'mr-muted' : ''}>{createdDate === '—' ? 'Chưa ghi nhận' : createdDate}</td>
                         <td className="mr-row-icons">
-                          <RouteLink
-                            className={'icon-button mr-icon-action' + (isCompleted ? ' is-muted' : '')}
-                            to={`/medical-records/${record.medical_record_id}/answers`}
-                            title={isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời'}
-                            aria-label={`Phiếu trả lời ${code}`}
-                          >
-                            <Icon name="edit" />
-                          </RouteLink>
-                          <RouteLink
-                            className="icon-button mr-icon-action"
-                            to={`/medical-records/${record.medical_record_id}`}
-                            title="Xem chi tiết bệnh án"
-                            aria-label={`Xem chi tiết ${code}`}
-                          >
-                            <svg className="mr-eye-svg" viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" strokeWidth="2" />
-                              <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
-                            </svg>
-                          </RouteLink>
+                          <ActionsMenu label={code} actions={[
+                            { label: isCompleted ? 'Xem phiếu trả lời (chỉ đọc)' : 'Phiếu trả lời', onSelect: () => { navigate(`/medical-records/${record.medical_record_id}/answers`) } },
+                            { label: 'Xem chi tiết bệnh án', onSelect: () => { navigate(`/medical-records/${record.medical_record_id}`) } },
+                          ]} />
                         </td>
                       </tr>
                     )
@@ -243,43 +244,56 @@ export function MedicalRecordListView({ session, onExpired, api = medicalRecords
                 </tbody>
               </table>
             </div>
-          </section>
-
           <footer className="mr-list-footer">
-            <span className="mr-muted">
-              {state.items.length} bệnh án •{' '}
-              {statusFilter
-                ? `Trạng thái: ${activeFilterMeta?.listLabel}`
-                : 'Chọn mã bệnh án để xem chi tiết'}
+            <PageSizeSelect
+              label="Số bệnh án mỗi trang"
+              value={pageSize}
+              onChange={(nextSize) => {
+                setState((current) => ({ ...current, status: 'loading', error: null }))
+                setPage(1)
+                setPageSize(nextSize)
+              }}
+            />
+            <span className="mr-pagination-summary">
+              Hiển thị {bounds.start}–{bounds.end} trong {bounds.total} bệnh án
             </span>
-            {(page > 1 || canNextPage) && (
-              <div className="patients-pagination-controls">
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => {
+            <div className="patients-pagination-controls">
+              <button
+                className="button button-secondary patients-page-btn"
+                type="button"
+                disabled={page <= 1}
+                onClick={() => {
+                  setState((current) => ({ ...current, status: 'loading', error: null }))
+                  setPage((p) => Math.max(1, p - 1))
+                }}
+              >
+                Trang trước
+              </button>
+              <div className="patients-page-numbers">
+                <PaginationNumbers
+                  currentPage={page}
+                  totalPages={bounds.totalPages}
+                  buttonClass="patients-page-num"
+                  onPageChange={(nextPage) => {
                     setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((p) => Math.max(1, p - 1))
+                    setPage(nextPage)
                   }}
-                >
-                  Trang trước
-                </button>
-                <span className="patients-page-indicator">Trang {page}</span>
-                <button
-                  className="button button-secondary patients-page-btn"
-                  type="button"
-                  disabled={!canNextPage}
-                  onClick={() => {
-                    setState((current) => ({ ...current, status: 'loading', error: null }))
-                    setPage((p) => p + 1)
-                  }}
-                >
-                  Trang sau
-                </button>
+                />
               </div>
-            )}
+              <button
+                className="button button-secondary patients-page-btn"
+                type="button"
+                disabled={page >= bounds.totalPages}
+                onClick={() => {
+                  setState((current) => ({ ...current, status: 'loading', error: null }))
+                  setPage((p) => Math.min(bounds.totalPages, p + 1))
+                }}
+              >
+                Trang sau
+              </button>
+            </div>
           </footer>
+          </section>
         </>
       )}
     </div>

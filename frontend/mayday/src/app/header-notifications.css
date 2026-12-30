@@ -28,9 +28,10 @@
 }
 .header-notif-link:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 .header-notif-badge {
-  position:absolute; top:-4px; right:-4px; display:grid; place-items:center;
-  min-width:19px; height:19px; padding:0 4px; border:2px solid white;
-  border-radius:12px; background:#c33748; color:white; font-size:10px; font-weight:600;
+  position:absolute; top:-5px; right:-5px; display:inline-flex; align-items:center; justify-content:center;
+  min-width:20px; height:20px; padding:0 5px; border:2px solid white;
+  border-radius:999px; background:#c33748; color:white; font-size:11px; font-weight:700;
+  line-height:1; font-variant-numeric:tabular-nums;
 }
 .header-notif-popover {
   position:absolute; top:calc(100% + 10px); right:12px; z-index:40;

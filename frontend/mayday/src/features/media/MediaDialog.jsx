@@ -32,7 +32,7 @@ export function MediaDialog({ action, session, answerId, onExpired, onDismiss, o
       if (mode === 'upload') {
         const file = data.get('file')
         if (!file?.name || !file.type.startsWith('image/')) throw new Error('Vui lòng chọn một tệp ảnh.')
-        if (file.size > 10 * 1024 * 1024) throw new Error('Vui lòng chọn ảnh có dung lượng tối đa 10 MB.')
+        if (file.size > 5 * 1024 * 1024) throw new Error('Vui lòng chọn ảnh có dung lượng tối đa 5 MB.')
         for (const key of ['medical_record_id', 'question_id', 'category', 'description']) {
           if (text(key)) data.set(key, text(key))
           else data.delete(key)
@@ -45,8 +45,9 @@ export function MediaDialog({ action, session, answerId, onExpired, onDismiss, o
         const target = text('answer_id')
         const attachment = text('attachment_id')
         if (!target || !attachment) throw new Error('Vui lòng nhập mã câu trả lời và mã ảnh.')
+        if (![target, attachment].every(value => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)))) throw new Error('Mã câu trả lời và mã ảnh phải là số nguyên dương hợp lệ.')
         const option = text('option_value')
-        await mediaApi.link({ answer_id: target, attachment_id: attachment, ...(option && { option_value: option }) }, options)
+        await mediaApi.link({ answer_id: Number(target), attachment_id: Number(attachment), ...(option && { option_value: option }) }, options)
       } else {
         await mediaApi[mode](item.id, options)
       }
