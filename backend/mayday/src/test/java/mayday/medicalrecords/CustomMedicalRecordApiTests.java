@@ -17,10 +17,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -124,32 +123,63 @@ public class CustomMedicalRecordApiTests {
                 .andExpect(jsonPath("$.data.classification_form_id").isEmpty())
                 .andExpect(jsonPath("$.data.patient_id").value(1))
                 .andExpect(jsonPath("$.data.record_type").value("TUY_CHINH"))
-                .andExpect(jsonPath("$.data.assigned_doctor_id").isEmpty())
+                .andExpect(jsonPath("$.data.assigned_doctor_id").value(7))
                 .andExpect(jsonPath("$.data.created_by").value(7))
                 .andExpect(jsonPath("$.data.template_id").value("10"))
                 .andExpect(jsonPath("$.data.status").value("pending"))
                 .andExpect(jsonPath("$.data.created_at").isEmpty())
                 .andReturn().getResponse().getContentAsString();
 
-        Number recordId = JsonPath.read(response, "$.data.medical_record_id");
-        Map<String, Object> row = db.queryForMap("""
-                                                         select ma_benh_nhan, loai_benh_an, trang_thai, ma_mau_ban_dau, ma_nguoi_tao
-                                                         from hosobenhan where ma_ho_so = ?
-                                                         """, recordId.longValue());
-        assertEquals(1L, ((Number) row.get("MA_BENH_NHAN")).longValue());
-        assertEquals("TUY_CHINH", row.get("LOAI_BENH_AN"));
-        assertEquals("pending", row.get("TRANG_THAI"));
-        assertEquals(10L, ((Number) row.get("MA_MAU_BAN_DAU")).longValue());
-        assertEquals(7L, ((Number) row.get("MA_NGUOI_TAO")).longValue());
+        long recordId = ((Number) JsonPath.read(response, "$.data.medical_record_id")).longValue();
+        db.queryForObject("""
+                select ma_benh_nhan, loai_benh_an, trang_thai, ma_mau_ban_dau, ma_nguoi_tao
+                from hosobenhan where ma_ho_so = ?
+                """, (row, index) -> {
+            assertEquals(1L, row.getLong("ma_benh_nhan"));
+            assertEquals("TUY_CHINH", row.getString("loai_benh_an"));
+            assertEquals("pending", row.getString("trang_thai"));
+            assertEquals(10L, row.getLong("ma_mau_ban_dau"));
+            assertEquals(7L, row.getLong("ma_nguoi_tao"));
+            return null;
+        }, recordId);
 
-        assertEquals(0, db.queryForObject("select count(*) from benhanmaydaycap", Integer.class));
-        assertEquals(0, db.queryForObject("select count(*) from benhanmaydayman", Integer.class));
-        assertEquals(0, db.queryForObject("select count(*) from phieutraloi", Integer.class));
+        Long sessionId = db.queryForObject("""
+                select ma_phien_kham, ma_bac_si, loai_benh_an, ma_mau, lan_kham_thu
+                from phienkham where ma_ho_so = ?
+                """, (row, index) -> {
+            assertEquals(7L, row.getLong("ma_bac_si"));
+            assertEquals("TUY_CHINH", row.getString("loai_benh_an"));
+            assertEquals(10L, row.getLong("ma_mau"));
+            assertEquals(1, row.getInt("lan_kham_thu"));
+            return row.getLong("ma_phien_kham");
+        }, recordId);
+        assertNotNull(sessionId);
 
-        mvc.perform(get("/api/medical_records/{id}", recordId.longValue())
+        db.queryForObject("""
+                select ma_mau, loai_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi, ma_phien_kham, trang_thai
+                from phieutraloi where ma_phien_kham = ?
+                """, (row, index) -> {
+            assertEquals(10L, row.getLong("ma_mau"));
+            assertEquals("BENH_AN", row.getString("loai_mau"));
+            assertEquals(1L, row.getLong("ma_benh_nhan"));
+            assertEquals(recordId, row.getLong("ma_ho_so"));
+            assertEquals(7L, row.getLong("ma_nguoi_tra_loi"));
+            assertEquals(sessionId.longValue(), row.getLong("ma_phien_kham"));
+            assertEquals("DANG_TRA_LOI", row.getString("trang_thai"));
+            return null;
+        }, sessionId);
+
+        assertEquals(0, db.queryForObject("select count(*) from benhanmaydaycap where ma_ho_so = ?", Integer.class, recordId));
+        assertEquals(0, db.queryForObject("select count(*) from benhanmaydayman where ma_ho_so = ?", Integer.class, recordId));
+        assertEquals(0, db.queryForObject(
+                "select count(*) from phieutraloi where ma_ho_so = ? and loai_mau = 'PHAN_LOAI'",
+                Integer.class, recordId));
+
+        mvc.perform(get("/api/medical_records/{id}", recordId)
                             .with(user("7").roles("doctor")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.medical_record_id").value(recordId.longValue()))
+                .andExpect(jsonPath("$.data.medical_record_id").value(recordId))
+                .andExpect(jsonPath("$.data.assigned_doctor_id").value(7))
                 .andExpect(jsonPath("$.data.created_by").value(7))
                 .andExpect(jsonPath("$.data.template_id").value("10"))
                 .andExpect(jsonPath("$.data.status").value("pending"));
@@ -247,6 +277,7 @@ public class CustomMedicalRecordApiTests {
 
     @Test
     void validatesRequiredAndPositiveParameters() throws Exception {
+        Integer beforeCount = db.queryForObject("select count(*) from hosobenhan", Integer.class);
         mvc.perform(post(ENDPOINT)
                             .with(user("7").roles("doctor"))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -265,6 +296,6 @@ public class CustomMedicalRecordApiTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("1004"));
 
-        assertNull(db.queryForObject("select max(ma_ho_so) from hosobenhan", Long.class));
+        assertEquals(beforeCount, db.queryForObject("select count(*) from hosobenhan", Integer.class));
     }
 }

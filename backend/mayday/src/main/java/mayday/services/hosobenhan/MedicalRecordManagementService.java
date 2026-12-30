@@ -34,7 +34,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.Date;
 import java.sql.PreparedStatement;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 import java.util.List;
@@ -124,12 +126,18 @@ public class MedicalRecordManagementService {
         }, keyHolder);
         long recordId = Objects.requireNonNull(keyHolder.getKey(), "Failed to create custom medical record").longValue();
 
+        CreatedSession session = findLatestSession(recordId)
+                .orElseGet(() -> insertInitialCustomSession(recordId, doctorId, templateId));
+        long sessionTemplateId = session.templateId() != null ? session.templateId() : templateId;
+        long sessionDoctorId = session.doctorId() != null ? session.doctorId() : doctorId;
+        ensureClinicalAnswerForm(session.id(), sessionTemplateId, patientId, recordId, sessionDoctorId);
+
         return CreateMedicalRecordResponseDto.MedicalRecordData.builder()
                 .medicalRecordId(recordId)
                 .classificationFormId(null)
                 .patientId(patientId)
                 .recordType(BenhAnType.TUY_CHINH.name())
-                .assignedDoctorId(null)
+                .assignedDoctorId(sessionDoctorId)
                 .createdBy(doctorId)
                 .templateId(Long.toString(templateId))
                 .status("pending")
@@ -159,8 +167,13 @@ public class MedicalRecordManagementService {
                     new CreateSessionRequest(null, null, null, null, null), doctorId).sessionId();
         } else {
             PhienKham session = existingSession.get();
-            if ("TUY_CHINH".equals(record.getLoaiBenhAn()) && !doctorId.equals(session.getMaBacSi())) {
-                throw MedicalRecordException.forbidden();
+            if ("TUY_CHINH".equals(record.getLoaiBenhAn())) {
+                if (!doctorId.equals(session.getMaBacSi())) {
+                    throw MedicalRecordException.forbidden();
+                }
+                nhanVienRepository.setSessionDoctor(doctorId);
+                Long sessionTemplateId = session.getMaMau() != null ? session.getMaMau() : record.getMaMauBanDau();
+                ensureClinicalAnswerForm(session.getMaPhienKham(), sessionTemplateId, record.getMaBenhNhan(), recordId, doctorId);
             }
             session.setBacSi(doctor);
             sessionId = session.getMaPhienKham();
@@ -367,6 +380,63 @@ public class MedicalRecordManagementService {
         return jdbcTemplate.query(lock ? query + " for update" : query,
                 (row, index) -> new RecordState(row.getLong(1), row.getString(2)), recordId)
                 .stream().findFirst().orElseThrow(MedicalRecordException::notFound);
+    }
+
+    private Optional<CreatedSession> findLatestSession(long recordId) {
+        return jdbcTemplate.query("""
+                select ma_phien_kham, ma_mau, ma_bac_si
+                from public.phienkham
+                where ma_ho_so = ?
+                order by lan_kham_thu desc, ma_phien_kham desc
+                limit 1
+                """, (row, index) -> new CreatedSession(
+                row.getLong("ma_phien_kham"),
+                row.getObject("ma_mau", Long.class),
+                row.getObject("ma_bac_si", Long.class)
+        ), recordId).stream().findFirst();
+    }
+
+    private CreatedSession insertInitialCustomSession(long recordId, long doctorId, long templateId) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement("""
+                    insert into public.phienkham
+                        (ma_ho_so, ma_bac_si, loai_benh_an, ngay_kham, lan_kham_thu, loai_phien_kham, ma_mau)
+                    values (?, ?, 'TUY_CHINH', ?, 1, 'TUY_CHINH', ?)
+                    """, new String[]{"ma_phien_kham"});
+            statement.setLong(1, recordId);
+            statement.setLong(2, doctorId);
+            statement.setDate(3, Date.valueOf(LocalDate.now()));
+            statement.setLong(4, templateId);
+            return statement;
+        }, keyHolder);
+        long sessionId = Objects.requireNonNull(keyHolder.getKey(), "Failed to create clinical session").longValue();
+        return new CreatedSession(sessionId, templateId, doctorId);
+    }
+
+    private void ensureClinicalAnswerForm(
+            long sessionId,
+            long templateId,
+            long patientId,
+            long recordId,
+            long doctorId
+    ) {
+        boolean exists = Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (
+                    select 1 from public.phieutraloi
+                    where ma_phien_kham = ? and ma_mau = ? and loai_mau = 'BENH_AN'
+                )
+                """, Boolean.class, sessionId, templateId));
+        if (!exists) {
+            jdbcTemplate.update("""
+                    insert into public.phieutraloi
+                        (ma_mau, loai_mau, ma_benh_nhan, ma_ho_so, ma_nguoi_tra_loi, ma_phien_kham, trang_thai, thoi_diem_tao)
+                    values (?, 'BENH_AN', ?, ?, ?, ?, 'DANG_TRA_LOI', CURRENT_TIMESTAMP)
+                    """, templateId, patientId, recordId, doctorId, sessionId);
+        }
+    }
+
+    private record CreatedSession(long id, Long templateId, Long doctorId) {
     }
 
     private CustomTemplate lockCustomTemplate(long templateId) {
