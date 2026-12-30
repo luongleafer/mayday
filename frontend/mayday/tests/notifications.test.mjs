@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { canAccess } from '../src/app/permissions.js'
 import { notificationErrorMessage, notificationsApi } from '../src/features/notifications/api/notifications.js'
 import {
-  buildDeviceFcmToken,
   getFcmStorageKey,
   getNotificationReferenceLabel,
   getNotificationTypeMeta,
@@ -48,12 +47,14 @@ test('token01, notif01, notif02, and notif04 hit exact endpoints and handle 1000
   }
   try {
     const token = await notificationsApi.registerDeviceToken({ fcmToken: 'fcm-web-1', deviceType: 'web' }, { accessToken: 'tok-1' })
-    const list = await notificationsApi.list({ page: 1, limit: 20 }, { accessToken: 'tok-1' })
+    const { items: list, totalRecords, unreadCount } = await notificationsApi.list({ page: 1, limit: 20 }, { accessToken: 'tok-1' })
     const read = await notificationsApi.markAsRead(9, { accessToken: 'tok-1' })
     await notificationsApi.remove(9, { accessToken: 'tok-1' })
 
     assert.equal(token.token, 'fcm-web-1')
     assert.equal(list.length, 1)
+    assert.equal(totalRecords, 1)
+    assert.equal(unreadCount, 1)
     assert.equal(list[0].ma_thong_bao, 9)
     assert.equal(isNotificationRead(list[0]), false)
     assert.equal(isNotificationRead(read), true)
@@ -94,13 +95,11 @@ test('notifications error mapping, read-state helpers, route matching, and permi
   assert.equal(getNotificationTypeMeta('HE_THONG').icon, 'bell')
   assert.equal(getNotificationReferenceLabel({ du_lieu: { ma_ho_so: 12 } }), 'Mã hồ sơ liên quan: #12')
   assert.equal(getFcmStorageKey({ user: { ma_tai_khoan: 42 } }), 'mayday_web_fcm_token:42')
-  assert.ok(buildDeviceFcmToken('').startsWith('web-fcm-'))
-  assert.equal(buildDeviceFcmToken('saved-tok'), 'saved-tok')
 
   for (const [code, expected] of [
     ['9101', 'Thiếu mã thiết bị (FCM token) để đăng ký thông báo đẩy.'],
-    ['9102', 'Không tìm thấy thông báo này hoặc bạn không có quyền thao tác.'],
-    ['3106', 'Bạn không có quyền truy cập thông báo này.'],
+    ['9102', 'Thông báo không tồn tại hoặc đã bị xóa.'],
+    ['3106', 'Bạn không có quyền thao tác trên thông báo này.'],
   ]) {
     assert.equal(notificationErrorMessage({ code }), expected)
   }

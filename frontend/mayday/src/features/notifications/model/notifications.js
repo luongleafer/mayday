@@ -25,23 +25,40 @@ export function normalizeNotificationItem(raw) {
     }
   }
 
+  const title = raw.tieu_de ?? raw.title ?? ''
+  const body = raw.noi_dung ?? raw.body ?? ''
+  const type = raw.ma_loai_thong_bao ?? raw.type ?? 'HE_THONG'
+  const createdAt = raw.thoi_diem_tao ?? raw.created_at ?? null
+  const isRead =
+    readAt !== null && readAt !== undefined && String(readAt).trim() !== ''
+      ? true
+      : Boolean(raw.is_read === true || raw.is_read === 1 || raw.is_read === '1')
+
   return {
+    ...raw,
+    ma_thong_bao: id,
+    tieu_de: title,
+    noi_dung: body,
+    ma_loai_thong_bao: type,
+    thoi_diem_tao: createdAt,
+    thoi_diem_doc: readAt,
+    du_lieu: dataObj,
     id,
-    title: raw.tieu_de ?? raw.title ?? '',
-    body: raw.noi_dung ?? raw.body ?? '',
-    type: raw.ma_loai_thong_bao ?? raw.type ?? 'HE_THONG',
-    created_at: raw.thoi_diem_tao ?? raw.created_at ?? null,
+    title,
+    body,
+    type,
+    created_at: createdAt,
     read_at: readAt,
-    is_read: readAt !== null && readAt !== undefined && String(readAt).trim() !== ''
-        ? true
-        : Boolean(raw.is_read === true || raw.is_read === 1 || raw.is_read === '1'),
+    is_read: isRead,
     data: dataObj,
     reference_id: raw.reference_id ?? dataObj.reference_id ?? dataObj.ma_ho_so ?? dataObj.ma_phien_kham ?? null,
   }
 }
 
 export function isNotificationRead(item) {
-  return Boolean(item?.thoi_diem_doc)
+  if (item?.thoi_diem_doc || item?.read_at) return true
+  const raw = item?.is_read
+  return raw === '1' || raw === 1 || raw === true || raw === 'true'
 }
 
 export function getNotificationTypeMeta(type) {
@@ -62,7 +79,7 @@ export function getNotificationTypeMeta(type) {
 }
 
 export function getNotificationReferenceLabel(item) {
-  const data = item?.du_lieu
+  const data = item?.du_lieu ?? item?.data
   if (!data || typeof data !== 'object') return ''
   if (data.ma_ho_so != null) return `Mã hồ sơ liên quan: #${data.ma_ho_so}`
   if (data.ma_phien_kham != null) return `Mã phiên khám liên quan: #${data.ma_phien_kham}`
