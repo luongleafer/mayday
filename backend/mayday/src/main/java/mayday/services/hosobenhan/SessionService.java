@@ -2,20 +2,28 @@ package mayday.services.hosobenhan;
 
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateSessionRequest;
+import mayday.dto.requests.FinishSessionRequest;
 import mayday.dto.responses.CreateSessionResponse;
+import mayday.dto.responses.FinishSessionResponse;
+import mayday.entities.bieumaukham.PhieuTraLoi;
+import mayday.entities.bieumaukham.TrangThaiPhieuType;
 import mayday.entities.hosobenhan.HoSoBenhAn;
+import mayday.entities.phienkham.PhienKham;
 import mayday.exceptions.MedicalRecordException;
 import mayday.exceptions.api.InvalidParameterValueException;
 import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.HoSoBenhAnRepository;
 import mayday.repositories.NhanVienRepository;
 import mayday.repositories.PhienKhamRepository;
+import mayday.repositories.PhieuTraLoiRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +31,7 @@ public class SessionService {
     private final HoSoBenhAnRepository medicalRecordRepository;
     private final NhanVienRepository staffRepository;
     private final PhienKhamRepository sessionRepository;
+    private final PhieuTraLoiRepository answerFormRepository;
     private final JdbcTemplate jdbcTemplate;
 
     @PreAuthorize("hasRole('doctor')")
@@ -94,5 +103,72 @@ public class SessionService {
             default -> throw new InvalidParameterValueException("Unsupported medical record type");
         }
         return new CreateSessionResponse(recordId, sessionId, request.roomId(), date, templateId, sessionType);
+    }
+
+    @PreAuthorize("hasRole('doctor')")
+    @Transactional
+    public FinishSessionResponse finishSession(Long sessionId, FinishSessionRequest request, Long doctorId) {
+        if (sessionId == null || sessionId <= 0) {
+            throw new InvalidParameterValueException("Invalid session id");
+        }
+        Long recordId = jdbcTemplate.query(
+                "select ma_ho_so from public.phienkham where ma_phien_kham = ?",
+                (row, index) -> row.getLong(1),
+                sessionId
+        ).stream().findFirst().orElseThrow(() -> new NotFoundException("medical session", sessionId));
+
+        jdbcTemplate.query(
+                "select ma_ho_so from public.hosobenhan where ma_ho_so = ? for update",
+                (row, index) -> row.getLong(1),
+                recordId
+        );
+
+        PhienKham session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("medical session", sessionId));
+        if (doctorId == null || !doctorId.equals(session.getMaBacSi())) {
+            throw MedicalRecordException.forbidden();
+        }
+        HoSoBenhAn record = session.getHoSoBenhAn();
+        if (record == null || !"in_progress".equals(record.getTrangThai())) {
+            throw new InvalidParameterValueException("Medical record must be in progress to finish a session");
+        }
+
+        FinishSessionRequest payload = request == null
+                ? new FinishSessionRequest(null, null, null, null)
+                : request;
+        session.setNgayHenTaiKham(payload.nextDate());
+        session.setTomTatBuoiKham(payload.summary());
+        session.setHuongXuTriLanSau(payload.planned());
+        session.setDanDo(payload.instruction());
+        sessionRepository.save(session);
+
+        OffsetDateTime finishedAt = OffsetDateTime.now();
+        List<PhieuTraLoi> answerForms = answerFormRepository.findByMaPhienKham(sessionId);
+        int submittedCount = 0;
+        for (PhieuTraLoi form : answerForms) {
+            if (form.getTrangThai() != TrangThaiPhieuType.DA_NOP || form.getThoiDiemNop() == null) {
+                form.setTrangThai(TrangThaiPhieuType.DA_NOP);
+                OffsetDateTime submittedAt = form.getThoiDiemTao() != null && finishedAt.isBefore(form.getThoiDiemTao())
+                        ? form.getThoiDiemTao()
+                        : finishedAt;
+                form.setThoiDiemNop(submittedAt);
+                submittedCount++;
+            }
+        }
+        if (!answerForms.isEmpty()) {
+            answerFormRepository.saveAll(answerForms);
+        }
+        answerFormRepository.flush();
+
+        return new FinishSessionResponse(
+                session.getMaPhienKham(),
+                session.getMaHoSo(),
+                session.getNgayHenTaiKham(),
+                session.getTomTatBuoiKham(),
+                session.getHuongXuTriLanSau(),
+                session.getDanDo(),
+                submittedCount,
+                finishedAt
+        );
     }
 }
