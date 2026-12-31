@@ -108,3 +108,11 @@ gcloud auth application-default login `
    gcloud auth application-default print-access-token
    ```
    Nếu terminal in ra một chuỗi token bắt đầu bằng `ya29....` thì cấu hình đã thành công. Bạn có thể khởi động Spring Boot (`./gradlew bootRun` hoặc `.\gradlew.bat bootRun` trên Windows) và sử dụng các API upload/xem ảnh bình thường.
+
+## Ghi công
+
+Cấu trúc cơ sở dữ liệu của dự án được triển khai dựa trên schema gốc có thể được tìm thấy tại [đây](https://github.com/ngminhan/mayday-database).
+
+## Mức sử dụng AI
+
+Một phần nhỏ mã nguồn và tài liệu được tạo bởi các công cụ LLM. Đội ngũ con người vẫn chịu trách nhiệm phần lớn trong việc phát triển, kiểm thử và vận hành sản phẩm.
