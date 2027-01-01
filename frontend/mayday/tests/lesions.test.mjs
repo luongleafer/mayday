@@ -33,18 +33,20 @@ test('lesion adapter uses all 13 feature/lesion endpoints with authenticated req
     await lesionsApi.createPhoto(body, options)
     await lesionsApi.updatePhoto('9', body, options)
     await lesionsApi.deletePhoto('9', options)
+    await lesionsApi.voidPhoto('9', 'wrong image', options)
     assert.deepEqual(calls.map(({ url, request }) => [request.method, url]), [
       ['GET', '/api/v1/lesion-episodes/my?medical_record_id=12'], ['GET', '/api/v1/lesion-episodes/7'],
       ['POST', '/api/v1/lesion-episodes'], ['PATCH', '/api/v1/lesion-episodes/7'], ['DELETE', '/api/v1/lesion-episodes/7'],
       ['GET', '/api/v1/lesion-locations/episode/7'], ['POST', '/api/v1/lesion-locations'],
       ['PATCH', '/api/v1/lesion-locations/8'], ['DELETE', '/api/v1/lesion-locations/8'],
       ['GET', '/api/v1/lesion-photos/location/8'], ['POST', '/api/v1/lesion-photos'],
-      ['PATCH', '/api/v1/lesion-photos/9/milestone'], ['DELETE', '/api/v1/lesion-photos/9'],
+      ['PATCH', '/api/v1/lesion-photos/9/milestone'], ['DELETE', '/api/v1/lesion-photos/9'], ['POST', '/api/v1/lesion-photos/9/void'],
     ])
-    for (const { request } of calls) {
+    for (const { url, request } of calls) {
       assert.equal(request.headers.Authorization, 'Bearer patient-token')
       assert.equal(request.signal, controller.signal)
-      if (['PATCH', 'POST'].includes(request.method)) assert.deepEqual(JSON.parse(request.body), body)
+      if (['PATCH', 'POST'].includes(request.method) && !url.endsWith('/void')) assert.deepEqual(JSON.parse(request.body), body)
+      if (url.endsWith('/void')) assert.deepEqual(JSON.parse(request.body), { reason: 'wrong image' })
     }
   } finally { globalThis.fetch = original }
 })
@@ -64,9 +66,9 @@ test('9994 is an empty patient list; write errors in 2xx responses remain errors
   } finally { globalThis.fetch = original }
 })
 
-test('patient-only backend permissions are reflected in menu and direct URLs', () => {
+test('patient-and-doctor backend permissions are reflected in menu and direct URLs', () => {
   for (const role of ['admin', 'doctor', 'receptionist', 'patient', 'unknown']) {
-    const session = { roles: [role] }, allowed = role === 'patient'
+    const session = { roles: [role] }, allowed = ['doctor', 'patient'].includes(role)
     assert.equal(canAccess(session, 'lesions:view'), allowed)
     assert.equal(getVisibleResourceGroups(session).some(group => group.items.some(item => item.id === 'lesions')), allowed)
     for (const path of ['/lesions', '/lesions/7', '/lesions/7/8']) assert.equal(canAccessRoute(session, getAppRoute(path)), allowed)

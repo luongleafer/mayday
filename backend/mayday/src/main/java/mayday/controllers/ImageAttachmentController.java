@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.LinkAnswerImagesBatchRequest;
 import mayday.dto.requests.LinkAnswerImageRequest;
+import mayday.dto.requests.VoidAttachmentRequest;
 import mayday.dto.responses.AnswerImagesBatchResponse;
 import mayday.dto.responses.AnswerImageResponse;
 import mayday.dto.responses.ApiResponse;
@@ -40,10 +41,11 @@ public class ImageAttachmentController {
             @RequestParam(value = "media_type", required = false) String mediaType,
             @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "description", required = false) String description,
+            @RequestParam(value = "patient_id", required = false) Long patientId,
             Authentication authentication
     ) {
         ImageAttachmentResponse response = imageAttachmentService.upload(
-                file, medicalRecordId, questionId, mediaType, category, description, authentication);
+                file, medicalRecordId, questionId, mediaType, category, description, patientId, authentication);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseEnum.OK.withData(response));
     }
@@ -54,6 +56,17 @@ public class ImageAttachmentController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(ApiResponse.ok(imageAttachmentService.getUserAttachments(userId, authentication)));
+    }
+
+    @PostMapping("/image-attachments/{id}/void")
+    public ResponseEntity<ApiResponse<ImageAttachmentResponse>> voidAttachment(
+            @PathVariable("id") Long attachmentId,
+            @RequestBody(required = false) VoidAttachmentRequest request,
+            Authentication authentication
+    ) {
+        ImageAttachmentResponse response = imageAttachmentService.voidAttachment(
+                attachmentId, request == null ? null : request.reason(), authentication);
+        return ResponseEntity.ok(ApiResponseEnum.OK.withData(response));
     }
 
     @DeleteMapping("/image-attachments/{id}")

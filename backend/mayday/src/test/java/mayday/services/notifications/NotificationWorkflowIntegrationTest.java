@@ -232,7 +232,7 @@ class NotificationWorkflowIntegrationTest {
         assertTrue(labResponse.contains(String.valueOf(labRequestId)));
 
         mockMvc.perform(put("/api/v1/lab-requests/{id}/status", labRequestId)
-                        .with(user(String.valueOf(receptionistId)).roles("receptionist"))
+                        .with(user(String.valueOf(doctorId)).roles("doctor"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"in_progress\"}"))
                 .andExpect(status().isOk());

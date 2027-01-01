@@ -46,8 +46,8 @@ class ImageAttachmentControllerTests {
         ImageAttachmentResponse response = new ImageAttachmentResponse(
                 "55", "100", null, null, "photo.png", "image/png", "https://storage.example/signed", "image",
                 null, null, "1", "2026-12-28T01:00:00Z",
-                OffsetDateTime.parse("2026-12-28T01:15:00Z"));
-        when(imageAttachmentService.upload(file, null, null, null, null, null, authentication))
+                OffsetDateTime.parse("2026-12-28T01:15:00Z"), false, null);
+        when(imageAttachmentService.upload(file, null, null, null, null, null, null, authentication))
                 .thenReturn(response);
 
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
@@ -61,7 +61,7 @@ class ImageAttachmentControllerTests {
                 .andExpect(jsonPath("$.data.attachment_id").value("55"))
                 .andExpect(jsonPath("$.data.file_url").value("https://storage.example/signed"))
                 .andExpect(jsonPath("$.data.file_url_expires_at").value("2026-12-28T01:15:00Z"));
-        verify(imageAttachmentService).upload(file, null, null, null, null, null, authentication);
+        verify(imageAttachmentService).upload(file, null, null, null, null, null, null, authentication);
     }
 
     @Test
@@ -70,7 +70,7 @@ class ImageAttachmentControllerTests {
         ImageAttachmentResponse attachment = new ImageAttachmentResponse(
                 "55", "100", null, null, "photo.png", "image/png", "https://storage.example/signed", "image",
                 null, null, "1", "2026-12-28T01:00:00Z",
-                OffsetDateTime.parse("2026-12-28T01:15:00Z"));
+                OffsetDateTime.parse("2026-12-28T01:15:00Z"), false, null);
         AnswerImageResponse response = new AnswerImageResponse(
                 "91", "70", "55", "front_view", attachment, "2026-12-28T01:00:00Z");
         LinkAnswerImageRequest request = new LinkAnswerImageRequest(70L, 55L, "front_view");

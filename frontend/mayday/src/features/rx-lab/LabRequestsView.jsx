@@ -4,16 +4,12 @@ import { navigate } from '../../app/navigation.js'
 import { formatDateTime, formatRecordCode } from '../medical-records/model/medicalRecords.js'
 import { rxLabApi, rxLabErrorMessage } from './api/rxLab.js'
 import { createEmptyLabTestRow, validateLabRequestForm } from './model/rxLab.js'
-import { eligibleSessions, evaluateRecordWriteEligibility, resolveSessionId } from './model/rxLab.js'
-import { MedicalSessionPicker } from './MedicalSessionPicker.jsx'
+import { evaluateRecordWriteEligibility } from './model/rxLab.js'
 import { RxLabRecordPicker } from './RxLabRecordPicker.jsx'
 
 export function LabRequestsView({ session, routeRecordId, onExpired }) {
   const [selectedRecordId, setSelectedRecordId] = useState(routeRecordId || '')
   const [recordDetail, setRecordDetail] = useState(null)
-  const [sessionChoice, setSessionChoice] = useState('')
-  const sessions = eligibleSessions(recordDetail, selectedRecordId)
-  const medicalSessionId = resolveSessionId(sessions, sessionChoice)
   const eligibility = evaluateRecordWriteEligibility(recordDetail, session)
   const canSubmitForRecord = eligibility.eligible
   const [catalogVersion, setCatalogVersion] = useState(0)
@@ -52,11 +48,13 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
     setSubmitError(null)
   }
 
-  function handleItemChange(index, field, value) {
+  function handleItemChange(index, field, value, testName) {
     setItems((prev) =>
-      prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row)),
+      prev.map((row, idx) => (idx === index
+        ? (field === 'testCode' ? { ...row, testCode: value, testName: testName ?? '' } : { ...row, [field]: value })
+        : row)),
     )
-    if (field === 'testCode' && value.trim()) {
+    if ((field === 'testCode' && value.trim()) || (field === 'testCode' && testName?.trim())) {
       setValidationErrors((prev) => {
         if (!prev.rowErrors?.[index]) return prev
         const nextRows = { ...prev.rowErrors }
@@ -72,7 +70,7 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
     setSubmitError(null)
 
     const check = validateLabRequestForm({ recordId: selectedRecordId, items })
-    if (!canSubmitForRecord || !medicalSessionId || !labs.length || !check.valid) {
+    if (!canSubmitForRecord || !check.valid) {
       setValidationErrors(check.errors)
       return
     }
@@ -82,7 +80,6 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
     try {
       const created = await rxLabApi.createLabRequest(session.accessToken, {
         medicalRecordId: check.parsedRecordId,
-        medicalSessionId,
         note,
         items,
       })
@@ -137,7 +134,6 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
         onSelectRecordId={(id) => {
           if (id !== selectedRecordId) {
             setRecordDetail(null)
-            setSessionChoice('')
           }
           setSelectedRecordId(id)
           setCreatedLabRequest(null)
@@ -201,7 +197,7 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
                 </div>
                 {createdLabRequest.items.map((item, idx) => (
                   <div key={item.id || idx} className="rxlab-result-row rxlab-col-grid-lab-view">
-                    <strong>{item.test_name || labs.find(lab => lab.test_code === item.test_code)?.test_name || item.test_code}</strong>
+                    <strong>{item.test_name || item.testName || item.test_code}</strong>
                     <span>{item.description || '—'}</span>
                   </div>
                 ))}
@@ -244,10 +240,6 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
               <h2 className="rxlab-card-title">Yêu cầu xét nghiệm</h2>
               <p className="rxlab-card-sub">Chọn các xét nghiệm cần thực hiện cho bệnh án.</p>
             </div>
-
-            <MedicalSessionPicker sessions={sessions} value={medicalSessionId}
-              onChange={setSessionChoice} recordDetail={recordDetail}
-              hasSessionList={Array.isArray(recordDetail?.sessions)} />
 
             {recordDetail && !canSubmitForRecord && (
               <div className="rxlab-banner rxlab-banner-error" role="alert">
@@ -337,7 +329,10 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
                               className={`rxlab-cell-input ${rowErr ? 'rxlab-input-error' : ''}`}
                               aria-label={`Xét nghiệm dòng ${index + 1}`}
                               value={item.testCode} disabled={!labs.length}
-                              onChange={e => handleItemChange(index, 'testCode', e.target.value)}
+                              onChange={e => {
+                                const lab = labs.find((entry) => entry.test_code === e.target.value)
+                                handleItemChange(index, 'testCode', e.target.value, lab?.test_name ?? '')
+                              }}
                             >
                               <option value="">Chọn xét nghiệm</option>
                               {labs.map(lab => <option key={lab.test_code} value={lab.test_code}
@@ -386,7 +381,7 @@ export function LabRequestsView({ session, routeRecordId, onExpired }) {
               Thông tin yêu cầu và từng xét nghiệm sẽ được lưu riêng trong hồ sơ.
             </p>
             <div className="rxlab-actions-row">
-              <button type="submit" className="rxlab-btn-primary" disabled={submitting || !medicalSessionId || !labs.length || !canSubmitForRecord}>
+              <button type="submit" className="rxlab-btn-primary" disabled={submitting}>
                 {submitting ? 'Đang tạo yêu cầu...' : 'Tạo yêu cầu xét nghiệm'}
               </button>
               {targetRecordId && (

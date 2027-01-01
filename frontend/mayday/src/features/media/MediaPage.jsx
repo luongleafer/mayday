@@ -23,7 +23,7 @@ function picture(item) {
   }
 }
 
-function ImageCard({ row, answers, canDelete, onAction }) {
+function ImageCard({ row, answers, canWrite, onAction }) {
   const item = answers ? row.attachment ?? {} : row
   const url = picture(item)
   const name = item.file_name || 'Ảnh ' + (item.attachment_id ?? item.id ?? row.id)
@@ -39,19 +39,21 @@ function ImageCard({ row, answers, canDelete, onAction }) {
         <EntityStatus tone="info">{answers ? 'Đã gắn vào câu trả lời' : 'Có liên kết bệnh án'}</EntityStatus>
       </div>}
       {item.description && <p>{item.description}</p>}
-      <div className="media-actions">
+      {canWrite && <div className="media-actions">
         {!answers && <button className="row-action" onClick={() => onAction({ mode: 'link', item })}>Gắn vào câu trả lời</button>}
-        {(answers || canDelete) && <button className="row-action row-delete" onClick={() => onAction({ mode: answers ? 'unlink' : 'remove', item: row })}>
-          {answers ? 'Gỡ liên kết' : 'Xóa ảnh'}
-        </button>}
-      </div>
+        {answers && <button className="row-action" onClick={() => onAction({ mode: 'unlink', item: row })}>Gỡ liên kết</button>}
+        {!answers && <button className="row-action row-delete" onClick={() => onAction({ mode: 'remove', item })}>Xóa ảnh</button>}
+        <button className="row-action row-delete" onClick={() => onAction({ mode: 'void', item })}>Void ảnh</button>
+      </div>}
     </div>
   </article>
 }
 
 export function MediaPage({ session, sections, onSignOut, onExpired, answers }) {
   const ownId = String(session.userId ?? session.user?.id ?? session.user?.user_id ?? '')
-  const [target, setTarget] = useState(answers ? '' : ownId)
+  const isDoctor = (session.roles ?? []).includes('doctor')
+  const canWrite = (session.roles ?? []).includes('patient')
+  const [target, setTarget] = useState(answers ? '' : (isDoctor ? '' : ownId))
   const [version, setVersion] = useState(0)
   const [action, setAction] = useState(null)
   const [notice, setNotice] = useState('')
@@ -85,8 +87,8 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
           <h1>{answers ? 'Ảnh theo câu trả lời' : 'Kho ảnh'}</h1>
           <p>{answers ? 'Tra cứu và quản lý ảnh đính kèm trên phiếu khám.' : 'Quản lý ảnh đã tải lên và đính kèm ảnh vào phiếu khám.'}</p>
         </div>
-        {(!answers || target && request.status === 'success') && !(request.status === 'success' && Array.isArray(rows) && !rows.length) && <button className="button button-primary"
-          onClick={() => setAction({ mode: answers ? 'link' : 'upload' })}><Icon name="add" />{answers ? 'Gắn ảnh' : 'Tải ảnh lên'}</button>}
+        {canWrite && (!answers ? target : (target && request.status === 'success')) && !(request.status === 'success' && Array.isArray(rows) && !rows.length) && <button className="button button-primary"
+          onClick={() => setAction(answers ? { mode: 'link' } : { mode: 'upload' })}><Icon name="add" />{answers ? 'Gắn ảnh' : 'Tải ảnh lên'}</button>}
       </header>
       <nav className="media-nav" aria-label="Quản lý ảnh">
         <RouteLink to="/media" aria-current={!answers ? 'page' : undefined}><Icon name="card-photo" />Kho ảnh người dùng</RouteLink>
@@ -107,9 +109,9 @@ export function MediaPage({ session, sections, onSignOut, onExpired, answers }) 
         {request.status === 'error' && <div role="alert"><p>{mediaError(request.error)}</p><button className="button button-secondary" onClick={refresh}>Thử lại</button></div>}
         {request.status === 'success' && (Array.isArray(rows) ? rows.length
           ? <div className="media-grid">{rows.map((row) => <ImageCard key={row.id} row={row} answers={answers}
-            canDelete={target === ownId || !ownId} onAction={setAction} />)}</div>
+            canDelete={target === ownId || !ownId} canWrite={canWrite} onAction={setAction} />)}</div>
           : <div className="media-empty"><span className="media-empty-icon"><Icon name="card-photo" /></span><h2>{answers ? 'Câu trả lời chưa có ảnh đính kèm.' : 'Kho ảnh đang trống.'}</h2><p>{answers ? 'Gắn ảnh từ kho để bổ sung thông tin cho phiếu khám.' : 'Tải ảnh đầu tiên để lưu trữ và sử dụng trong phiếu khám.'}</p>
-            <button className="button button-primary" onClick={() => setAction({ mode: answers ? 'link' : 'upload' })}>{answers ? 'Gắn ảnh' : 'Tải ảnh lên'}</button></div>
+            {canWrite && <button className="button button-primary" onClick={() => setAction(answers ? { mode: 'link' } : { mode: 'upload' })}>{answers ? 'Gắn ảnh' : 'Tải ảnh lên'}</button>}</div>
           : <p role="alert">Danh sách ảnh trả về không hợp lệ.</p>)}
       </div>
     </section>

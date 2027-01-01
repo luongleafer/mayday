@@ -195,3 +195,14 @@ Chạy trên schema hiện tại của `origin/main`, sau khi đã có
 * Không đổi FK `anhchuptonthuong.ma_tep_dinh_kem` hiện có
   (`ON DELETE RESTRICT`). API phải từ chối xóa tệp đang được ảnh tổn thương
   sử dụng; xóa một dòng `answer_images` chỉ gỡ liên kết và không xóa tệp GCS.
+
+
+---
+
+## PHẦN 4: VOID ẢNH LÂM SÀNG (`tepdinhkem`)
+
+Migration thủ công mới: `database/migration_2026_12_30_23_30_00_void_clinical_images.sql` (idempotent, chạy tay trên PostgreSQL đã deploy; backend tiếp tục `ddl-auto=validate`; test dùng schema Hibernate/H2 tạo từ entity). Cùng các cột/ràng buộc đã được thêm vào `database/base_migration.sql` cho cài mới.
+
+* `trang_thai_anh VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'`, CHECK IN (`ACTIVE`, `VOIDED`).
+* `ly_do_huy_anh TEXT`, `ma_nguoi_huy_anh BIGINT` (person ID `ma_nguoi` của bệnh nhân chủ ảnh hủy), `thoi_diem_huy_anh TIMESTAMPTZ`. Bệnh nhân chủ ảnh tự hủy ảnh của mình với lý do bắt buộc; bác sĩ chỉ đọc, không hủy.
+* CHECK `ck_tep_huy_anh`: `VOIDED` bắt buộc lý do không rỗng + người hủy + thời điểm hủy; `ACTIVE` bắt buộc cả ba NULL. Void giữ nguyên dòng `tepdinhkem` và object GCS; ảnh voided bị ẩn khỏi thư viện/ảnh câu trả lời/ảnh tổn thương và không gắn được vào câu trả lời hay ảnh tổn thương mới.

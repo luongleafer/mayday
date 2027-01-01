@@ -13,6 +13,7 @@ export const mediaApi = {
   link: (body, options) => apiRequest(answers, { ...options, method: 'POST', body, successCodes: created }),
   linkBatch: (body, options) => apiRequest(answers + '/batch', { ...options, method: 'POST', body, successCodes: created }),
   unlink: (id, options) => apiRequest(answers + '/' + encodeURIComponent(id), { ...options, method: 'DELETE' }),
+  void: (id, reason, options) => apiRequest(images + '/' + encodeURIComponent(id) + '/void', { ...options, method: 'POST', body: { reason }, successCodes: created }),
 }
 
 export function mediaError(error) {

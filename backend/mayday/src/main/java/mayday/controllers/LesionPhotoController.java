@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import mayday.dto.requests.CreateLesionPhotoRequestDto;
 import mayday.dto.requests.EditLesionPhotoMilestoneRequestDto;
+import mayday.dto.requests.VoidLesionPhotoRequestDto;
 import mayday.dto.responses.ApiResponse;
 import mayday.dto.responses.CreateLesionPhotoResponseDto;
 import mayday.dto.responses.LesionPhotoItemDto;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 import java.util.Map;
@@ -60,8 +62,18 @@ public class LesionPhotoController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Map<String, Object>>> deleteLesionPhoto(
             @PathVariable("id") String photoId,
+            @RequestParam(value = "reason", required = false) String reason,
             Authentication authentication
     ) {
-        return ResponseEntity.ok(lesionPhotoService.deleteLesionPhoto(photoId, authentication));
+        return ResponseEntity.ok(lesionPhotoService.deleteLesionPhoto(photoId, reason, authentication));
+    }
+
+    @PostMapping("/{id}/void")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> voidLesionPhoto(
+            @PathVariable("id") String photoId,
+            @RequestBody(required = false) VoidLesionPhotoRequestDto request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(lesionPhotoService.voidLesionPhoto(photoId, request, authentication));
     }
 }

@@ -4,7 +4,7 @@
 
 ## Hợp đồng API
 
-Base `/api/v1`. Toàn bộ 13 thao tác dưới đây yêu cầu vai trò `patient` và kiểm tra quyền sở hữu tại backend:
+Base `/api/v1`. Các thao tác đọc yêu cầu vai trò `patient` hoặc `doctor`; ghi (tạo/sửa/xóa đợt/vị trí, tạo ảnh, sửa mốc, void ảnh) chỉ dành cho `patient` chủ dữ liệu (`@PreAuthorize hasRole('patient')` + kiểm tra quyền sở hữu). Bác sĩ được phân công (`existsByMaHoSoAndMaBacSi`) chỉ đọc ở mọi trạng thái; bệnh nhân đọc dữ liệu của mình ở mọi trạng thái. Bệnh án `completed`/`cancelled` không nhận cập nhật mới. Admin/receptionist không có quyền truy cập ảnh lâm sàng. Thêm `POST /lesion-photos/:id/void` với `{reason}` bắt buộc: void đánh dấu tệp đính kèm `VOIDED` (giữ dòng + object GCS), ảnh voided bị ẩn; không sửa file ảnh hiện có — tải ảnh mới rồi void ảnh cũ:
 
 | Nhóm | API |
 | --- | --- |
@@ -16,7 +16,7 @@ Ghi thành công trả HTTP 200/201 với `code=1000`. Mã `1001` là lỗi data
 
 ## Ràng buộc giao diện
 
-- Ẩn menu/chặn URL tổn thương với vai trò không có `patient`, đúng `@PreAuthorize` của backend. Backend vẫn quyết định quyền sở hữu dữ liệu.
+- Ẩn menu/chặn URL tổn thương với vai trò không có `patient`/`doctor`, đúng `@PreAuthorize` của backend. Backend vẫn quyết định phân công/phân quyền. Bệnh nhân ghi dữ liệu của mình; bác sĩ được phân công chỉ đọc.
 - Đợt mới thuộc bệnh án mề đay mạn tính của chính bệnh nhân; bệnh án đã hoàn thành/hủy không nhận cập nhật tương ứng.
 - `context_tags` là chuỗi JSON tối đa 255 ký tự. Chọn “Khác” gửi `["Khac"]` và bắt buộc mô tả `context_other`; đổi về bối cảnh thường gửi chuỗi rỗng để xóa mô tả cũ khi sửa. Dữ liệu bối cảnh dạng text cũ vẫn hiển thị/điền vào form.
 - DTO điểm là chuỗi số nguyên 0–10. Không tự biến giá trị chưa ghi nhận thành 0; bệnh nhân chọn “Ghi nhận điểm” trước khi nhập. Giá trị 0 được giữ. API PATCH hiện không cho chuỗi rỗng với các số đã ghi, nên frontend báo lỗi khi xóa trắng chúng.

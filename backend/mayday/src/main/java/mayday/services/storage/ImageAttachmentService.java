@@ -46,6 +46,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.time.OffsetDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -79,9 +80,18 @@ public class ImageAttachmentService {
             String mediaType,
             String category,
             String description,
+            Long patientId,
             Authentication authentication
     ) {
         TaiKhoan owner = requirePatient(authentication);
+        if (patientId != null && patientId <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "patient_id must be a positive number");
+        }
+        if (patientId != null && !patientId.equals(owner.getMaNguoi())) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Cannot upload an attachment for another user");
+        }
         if (file == null || file.isEmpty()) {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
                     "A non-empty image file is required");
@@ -109,9 +119,21 @@ public class ImageAttachmentService {
                         "question_id does not identify an existing question");
             }
         }
-
-        HoSoBenhAn medicalRecord = medicalRecordId == null
-                ? null : requireOwnedOpenMedicalRecord(medicalRecordId, owner.getMaNguoi());
+        HoSoBenhAn medicalRecord = null;
+        if (medicalRecordId != null) {
+            medicalRecord = hoSoBenhAnRepository.findById(medicalRecordId)
+                    .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND,
+                            "Medical record not found"));
+            if (medicalRecord.getMaBenhNhan() == null || !owner.getMaNguoi().equals(medicalRecord.getMaBenhNhan())) {
+                throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                        "Cannot link an attachment to another user's medical record");
+            }
+            if ("completed".equalsIgnoreCase(medicalRecord.getTrangThai())
+                    || "cancelled".equalsIgnoreCase(medicalRecord.getTrangThai())) {
+                throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                        "Medical record is closed");
+            }
+        }
 
         String originalFileName = normalizeFileName(file.getOriginalFilename());
         String normalizedMediaType = normalizeText(mediaType);
@@ -169,6 +191,7 @@ public class ImageAttachmentService {
             attachment.setPhanLoaiMucDich(normalizeText(category));
             attachment.setMoTaTep(normalizeText(description));
             attachment.setMaCauHoi(questionId);
+            attachment.setTrangThaiAnh("ACTIVE");
             TepDinhKem saved = tepDinhKemRepository.saveAndFlush(attachment);
             return toAttachmentResponse(saved);
         } catch (RuntimeException exception) {
@@ -181,26 +204,72 @@ public class ImageAttachmentService {
 
     @Transactional(readOnly = true)
     public List<ImageAttachmentResponse> getUserAttachments(Long userId, Authentication authentication) {
-        TaiKhoan owner = requirePatient(authentication);
+        boolean isPatient = hasRole(authentication, "patient");
+        boolean isDoctor = hasRole(authentication, "doctor");
+        if (!isPatient && !isDoctor) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Only patients or doctors may read image attachments");
+        }
+        TaiKhoan caller = resolveOwner(authentication);
         if (userId == null || userId <= 0) {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "user_id must be a positive number");
         }
+        if (isPatient) {
+            requireSameOwner(userId, caller.getMaNguoi());
+            TaiKhoan target = taiKhoanRepository.findByNguoi_MaNguoi(userId)
+                    .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "User not found"));
+            return tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(target.getMaTaiKhoan())
+                    .stream()
+                    .filter(attachment -> !isVoided(attachment))
+                    .map(this::toAttachmentResponse)
+                    .toList();
+        }
         if (!taiKhoanRepository.existsByMaNguoi(userId)) {
             throw apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "User not found");
         }
-        requireSameOwner(userId, owner.getMaNguoi());
-        return tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(owner.getMaTaiKhoan())
+        if (!phienKhamRepository.existsByHoSoBenhAn_MaBenhNhanAndMaBacSi(userId, caller.getMaNguoi())) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Doctor is not assigned to this patient");
+        }
+        TaiKhoan target = taiKhoanRepository.findByNguoi_MaNguoi(userId)
+                .orElseThrow(() -> apiError(HttpStatus.NOT_FOUND, ApiResponseEnum.NOT_FOUND, "User not found"));
+        Long doctorId = caller.getMaNguoi();
+        return tepDinhKemRepository.findByTaiKhoan_MaTaiKhoanOrderByThoiDiemTaoDesc(target.getMaTaiKhoan())
                 .stream()
+                .filter(attachment -> !isVoided(attachment))
+                .filter(attachment -> {
+                    Long attachmentRecordId = attachment.getMaHoSo();
+                    if (attachmentRecordId == null && attachment.getHoSoBenhAn() != null) {
+                        attachmentRecordId = attachment.getHoSoBenhAn().getMaHoSo();
+                    }
+                    return attachmentRecordId != null
+                            && phienKhamRepository.existsByMaHoSoAndMaBacSi(attachmentRecordId, doctorId);
+                })
                 .map(this::toAttachmentResponse)
                 .toList();
     }
 
     @Transactional
     public void deleteAttachment(Long attachmentId, Authentication authentication) {
-        TaiKhoan owner = requirePatient(authentication);
+        TaiKhoan caller = requirePatient(authentication);
         requirePositiveId(attachmentId, "attachment_id");
-        TepDinhKem attachment = findOwnedAttachment(attachmentId, owner);
+        TepDinhKem attachment = findAttachmentById(attachmentId);
+        requireAttachmentOwner(attachment, caller);
+        if (isVoided(attachment)) {
+            throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE, "Attachment has been voided");
+        }
+        Long deleteRecordId = attachment.getMaHoSo();
+        if (deleteRecordId == null && attachment.getHoSoBenhAn() != null) deleteRecordId = attachment.getHoSoBenhAn().getMaHoSo();
+        if (deleteRecordId != null) {
+            HoSoBenhAn rec = hoSoBenhAnRepository.findById(deleteRecordId).orElse(null);
+            if (rec != null && ("completed".equalsIgnoreCase(rec.getTrangThai()) || "cancelled".equalsIgnoreCase(rec.getTrangThai()))) {
+                throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, "Medical record is closed");
+            }
+            if (attachment.getHoSoBenhAn() != null && ("completed".equalsIgnoreCase(attachment.getHoSoBenhAn().getTrangThai()) || "cancelled".equalsIgnoreCase(attachment.getHoSoBenhAn().getTrangThai()))) {
+                throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE, "Medical record is closed");
+            }
+        }
         Long lesionPhotoCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM public.anhchuptonthuong WHERE ma_tep_dinh_kem = ?",
                 Long.class,
@@ -227,6 +296,35 @@ public class ImageAttachmentService {
     }
 
     @Transactional
+    public ImageAttachmentResponse voidAttachment(Long attachmentId, String reason, Authentication authentication) {
+        TaiKhoan caller = requirePatient(authentication);
+        requirePositiveId(attachmentId, "attachment_id");
+        String validatedReason = validateVoidReason(reason);
+        TepDinhKem attachment = findAttachmentById(attachmentId);
+        requireAttachmentOwner(attachment, caller);
+        if (isVoided(attachment)) {
+            throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE, "Attachment has been voided");
+        }
+        Long voidRecordId = attachment.getMaHoSo();
+        if (voidRecordId == null && attachment.getHoSoBenhAn() != null) voidRecordId = attachment.getHoSoBenhAn().getMaHoSo();
+        if (voidRecordId != null) {
+            String st = null;
+            HoSoBenhAn rec = hoSoBenhAnRepository.findById(voidRecordId).orElse(null);
+            if (rec != null) st = rec.getTrangThai();
+            else if (attachment.getHoSoBenhAn() != null) st = attachment.getHoSoBenhAn().getTrangThai();
+            if (st != null && ("completed".equalsIgnoreCase(st) || "cancelled".equalsIgnoreCase(st))) {
+                throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED, "Medical record is closed");
+            }
+        }
+        attachment.setTrangThaiAnh("VOIDED");
+        attachment.setLyDoHuyAnh(validatedReason);
+        attachment.setMaNguoiHuyAnh(caller.getMaNguoi());
+        attachment.setThoiDiemHuyAnh(OffsetDateTime.now());
+        TepDinhKem saved = tepDinhKemRepository.saveAndFlush(attachment);
+        return toAttachmentResponse(saved);
+    }
+
+    @Transactional
     public AnswerImageResponse linkAnswerImage(
             LinkAnswerImageRequest request,
             Authentication authentication
@@ -243,10 +341,18 @@ public class ImageAttachmentService {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "option_value must not exceed 100 characters");
         }
-        TaiKhoan owner = requirePatient(authentication);
-        AnswerImageContext answer = requireOwnedAnswer(request.answerId(), owner.getMaNguoi(), true);
-        TepDinhKem attachment = findOwnedAttachment(request.attachmentId(), owner);
-        ensureAnswerImageContextMatches(answer, attachment, owner.getMaNguoi());
+        TaiKhoan caller = requirePatient(authentication);
+        AnswerImageContext answer = requireAnswerForUpdate(request.answerId());
+        requireOwnedAnswer(answer, caller.getMaNguoi());
+        requirePreVisitEditableAnswer(answer);
+        TaiKhoan answerOwner = caller;
+        TepDinhKem attachment = findAttachmentById(request.attachmentId());
+        requireAttachmentOwner(attachment, answerOwner);
+        if (isVoided(attachment)) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Attachment has been voided");
+        }
+        ensureAnswerImageContextMatches(answer, attachment, answer.ownerId());
 
         if (answerImageRepository.existsByMaCauTraLoiAndTepDinhKem_MaTepDinhKem(
                 request.answerId(), request.attachmentId())) {
@@ -297,8 +403,11 @@ public class ImageAttachmentService {
             throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.IMAGES_NUMBER_EXCEEDED,
                     "Answer image limit exceeded");
         }
-        TaiKhoan owner = requirePatient(authentication);
-        AnswerImageContext answer = requireOwnedAnswer(request.answerId(), owner.getMaNguoi(), true);
+        TaiKhoan caller = requirePatient(authentication);
+        AnswerImageContext answer = requireAnswerForUpdate(request.answerId());
+        requireOwnedAnswer(answer, caller.getMaNguoi());
+        requirePreVisitEditableAnswer(answer);
+        TaiKhoan answerOwner = caller;
 
         List<Long> attachmentIds = new ArrayList<>(request.attachments().size());
         Set<Long> uniqueAttachmentIds = new HashSet<>();
@@ -321,8 +430,13 @@ public class ImageAttachmentService {
 
         List<TepDinhKem> attachments = new ArrayList<>(attachmentIds.size());
         for (Long attachmentId : attachmentIds) {
-            TepDinhKem attachment = findOwnedAttachment(attachmentId, owner);
-            ensureAnswerImageContextMatches(answer, attachment, owner.getMaNguoi());
+            TepDinhKem attachment = findAttachmentById(attachmentId);
+            requireAttachmentOwner(attachment, answerOwner);
+            if (isVoided(attachment)) {
+                throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                        "Attachment has been voided");
+            }
+            ensureAnswerImageContextMatches(answer, attachment, answer.ownerId());
             if (answerImageRepository.existsByMaCauTraLoiAndTepDinhKem_MaTepDinhKem(
                     request.answerId(), attachmentId)) {
                 throw apiError(HttpStatus.CONFLICT, ApiResponseEnum.ACTION_DONE,
@@ -367,20 +481,24 @@ public class ImageAttachmentService {
 
     @Transactional(readOnly = true)
     public List<AnswerImageResponse> getAnswerImages(Long answerId, Authentication authentication) {
-        TaiKhoan caller = resolveOwner(authentication);
-        AnswerImageContext answer = requireAnswer(answerId);
-        if (hasRole(authentication, "patient")) {
-            requireOwnedAnswer(answer, caller.getMaNguoi());
-        } else if (hasRole(authentication, "doctor")) {
-            requireDoctorAssignedToAnswer(answer, caller.getMaNguoi());
-        } else {
+        boolean isPatient = hasRole(authentication, "patient");
+        boolean isDoctor = hasRole(authentication, "doctor");
+        if (!isPatient && !isDoctor) {
             throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
                     "Only the patient or assigned doctor may read answer images");
         }
+        TaiKhoan caller = resolveOwner(authentication);
+        AnswerImageContext answer = requireAnswer(answerId);
+        if (isPatient) {
+            requireOwnedAnswer(answer, caller.getMaNguoi());
+        } else {
+            requireDoctorAssignedToAnswer(answer, caller.getMaNguoi());
+        }
         return answerImageRepository.findByMaCauTraLoiOrderByCreatedAtAsc(answerId)
                 .stream()
+                .filter(mapping -> !isVoided(mapping.getTepDinhKem()))
                 .map(mapping -> {
-                    if (hasRole(authentication, "patient")) {
+                    if (isPatient) {
                         requireAttachmentOwner(mapping.getTepDinhKem(), caller);
                     } else {
                         requireAttachmentPersonOwner(mapping.getTepDinhKem(), answer.ownerId());
@@ -392,12 +510,14 @@ public class ImageAttachmentService {
 
     @Transactional
     public void unlinkAnswerImage(Long answerImageId, Authentication authentication) {
-        TaiKhoan owner = requirePatient(authentication);
+        TaiKhoan caller = requirePatient(authentication);
         requirePositiveId(answerImageId, "id");
         AnswerImage mapping = answerImageRepository.findById(answerImageId)
                 .orElseThrow(this::attachmentNotFound);
-        AnswerImageContext answer = requireOwnedAnswer(mapping.getMaCauTraLoi(), owner.getMaNguoi(), false);
-        requireAttachmentOwner(mapping.getTepDinhKem(), owner);
+        AnswerImageContext answer = requireAnswer(mapping.getMaCauTraLoi());
+        requireOwnedAnswer(answer, caller.getMaNguoi());
+        requirePreVisitEditableAnswer(answer);
+        requireAttachmentOwner(mapping.getTepDinhKem(), caller);
         answerImageRepository.delete(mapping);
         if (businessNotificationService != null) {
             businessNotificationService.onAnswerImageChanged(
@@ -453,15 +573,11 @@ public class ImageAttachmentService {
             throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
                     "Completed medical records cannot be linked");
         }
+        if ("cancelled".equalsIgnoreCase(record.getTrangThai())) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Cancelled medical records cannot be linked");
+        }
         return record;
-    }
-
-    private AnswerImageContext requireOwnedAnswer(Long answerId, Long ownerId, boolean lockAnswer) {
-        AnswerImageContext answer = lockAnswer
-                ? answerContextRepository.findAnswerContextForUpdate(answerId).orElseThrow(this::answerNotFound)
-                : requireAnswer(answerId);
-        requireOwnedAnswer(answer, ownerId);
-        return answer;
     }
 
     private AnswerImageContext requireAnswer(Long answerId) {
@@ -480,19 +596,75 @@ public class ImageAttachmentService {
         validateAnswerMedicalRecord(answer);
     }
 
+    private void requirePreVisitEditableAnswer(AnswerImageContext answer) {
+        Long recordId = answer.medicalRecordId();
+        if (recordId == null && answer.sessionId() != null) {
+            recordId = phienKhamRepository.findById(answer.sessionId())
+                    .map(session -> session.getMaHoSo() != null ? session.getMaHoSo()
+                            : (session.getHoSoBenhAn() == null ? null : session.getHoSoBenhAn().getMaHoSo()))
+                    .orElse(null);
+        }
+        if (recordId == null) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Form images can only be changed before the visit");
+        }
+        HoSoBenhAn record = hoSoBenhAnRepository.findById(recordId).orElse(null);
+        if (record == null) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Form images can only be changed before the visit");
+        }
+        String status = record.getTrangThai();
+        if (!("pending".equalsIgnoreCase(status) || "draft".equalsIgnoreCase(status))) {
+            throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Form images can only be changed before the visit");
+        }
+    }
+
     private void requireDoctorAssignedToAnswer(AnswerImageContext answer, Long doctorId) {
         validateAnswerMedicalRecord(answer);
         boolean assigned = false;
         if (answer.sessionId() != null && answer.medicalRecordId() != null) {
             assigned = phienKhamRepository.existsByMaPhienKhamAndMaHoSoAndMaBacSi(
                     answer.sessionId(), answer.medicalRecordId(), doctorId);
+        } else if (answer.medicalRecordId() != null) {
+            assigned = phienKhamRepository.existsByMaHoSoAndMaBacSi(answer.medicalRecordId(), doctorId);
         } else if (answer.sessionId() != null) {
             assigned = phienKhamRepository.existsByMaPhienKhamAndMaBacSi(answer.sessionId(), doctorId);
         }
         if (!assigned) {
             throw apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
-                    "Doctor is not assigned to this answer's patient session");
+                    "Doctor is not assigned to this answer's medical record or session");
         }
+    }
+
+    private AnswerImageContext requireAnswerForUpdate(Long answerId) {
+        if (answerId == null || answerId <= 0) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "answer_id must be a positive number");
+        }
+        return answerContextRepository.findAnswerContextForUpdate(answerId).orElseThrow(this::answerNotFound);
+    }
+
+    private TepDinhKem findAttachmentById(Long attachmentId) {
+        requirePositiveId(attachmentId, "attachment_id");
+        return tepDinhKemRepository.findById(attachmentId).orElseThrow(this::attachmentNotFound);
+    }
+
+    private boolean isVoided(TepDinhKem attachment) {
+        return attachment != null && "VOIDED".equalsIgnoreCase(attachment.getTrangThaiAnh());
+    }
+
+    private String validateVoidReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.NOT_ENOUGH_PARAMETER,
+                    "Void reason is required");
+        }
+        String trimmed = reason.strip();
+        if (trimmed.length() > 500) {
+            throw apiError(HttpStatus.BAD_REQUEST, ApiResponseEnum.INVALID_PARAMETER_VALUE,
+                    "Void reason must not exceed 500 characters");
+        }
+        return trimmed;
     }
 
     private void validateAnswerMedicalRecord(AnswerImageContext answer) {
@@ -509,19 +681,6 @@ public class ImageAttachmentService {
                         "Answer is linked to an inconsistent medical record");
             }
         }
-    }
-
-    private TepDinhKem findOwnedAttachment(Long attachmentId, TaiKhoan owner) {
-        requirePositiveId(attachmentId, "attachment_id");
-        return tepDinhKemRepository.findByMaTepDinhKemAndTaiKhoan_MaTaiKhoan(
-                        attachmentId, owner.getMaTaiKhoan())
-                .orElseThrow(() -> {
-                    if (tepDinhKemRepository.existsById(attachmentId)) {
-                        return apiError(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
-                                "Cannot access another user's attachment");
-                    }
-                    return attachmentNotFound();
-                });
     }
 
     private void requireAttachmentOwner(TepDinhKem attachment, TaiKhoan owner) {
@@ -572,7 +731,8 @@ public class ImageAttachmentService {
     }
 
     private ImageAttachmentResponse toAttachmentResponse(TepDinhKem attachment) {
-        SignedReadUrl signedUrl = gcsStorageService.createSignedReadUrl(attachment.getDuongDanLuuTru());
+        SignedReadUrl signedUrl = isVoided(attachment)
+                ? null : gcsStorageService.createSignedReadUrl(attachment.getDuongDanLuuTru());
         Long medicalRecordId = attachment.getMaHoSo();
         if (medicalRecordId == null && attachment.getHoSoBenhAn() != null) {
             medicalRecordId = attachment.getHoSoBenhAn().getMaHoSo();
@@ -585,13 +745,15 @@ public class ImageAttachmentService {
                 stringValue(attachment.getMaCauHoi()),
                 attachment.getTenTepGoc(),
                 attachment.getDinhDangTep(),
-                signedUrl.url().toString(),
+                signedUrl == null ? null : signedUrl.url().toString(),
                 attachment.getLoaiPhuongTien(),
                 attachment.getPhanLoaiMucDich(),
                 attachment.getMoTaTep(),
                 stringValue(attachment.getDungLuongByte()),
                 format(attachment.getThoiDiemTao()),
-                signedUrl.expiresAt()
+                signedUrl == null ? null : signedUrl.expiresAt(),
+                isVoided(attachment),
+                attachment.getLyDoHuyAnh()
         );
     }
 

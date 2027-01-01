@@ -12,4 +12,6 @@ public interface AnswerImageRepository extends JpaRepository<AnswerImage, Long> 
     long countByMaCauTraLoi(Long maCauTraLoi);
 
     List<AnswerImage> findByMaCauTraLoiOrderByCreatedAtAsc(Long maCauTraLoi);
+
+    List<AnswerImage> findByTepDinhKem_MaTepDinhKem(Long maTepDinhKem);
 }

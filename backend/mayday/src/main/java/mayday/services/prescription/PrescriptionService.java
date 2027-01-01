@@ -49,6 +49,7 @@ public class PrescriptionService {
     @Autowired(required = false)
     private BusinessNotificationService businessNotificationService;
 
+    @PreAuthorize("hasRole('doctor')")
     public List<Map<String, String>> getMedicineCatalog() {
         return thuocRepository.findAllByOrderByTenThuocAsc().stream()
                 .map(thuoc -> {

@@ -69,6 +69,18 @@ public class TepDinhKem {
     @Column(name = "ma_cau_hoi")
     private Long maCauHoi;
 
+    @Column(name = "trang_thai_anh", nullable = false, length = 20)
+    private String trangThaiAnh = "ACTIVE";
+
+    @Column(name = "ly_do_huy_anh", columnDefinition = "text")
+    private String lyDoHuyAnh;
+
+    @Column(name = "ma_nguoi_huy_anh")
+    private Long maNguoiHuyAnh;
+
+    @Column(name = "thoi_diem_huy_anh")
+    private OffsetDateTime thoiDiemHuyAnh;
+
     @CurrentTimestamp(source = SourceType.DB)
     @Column(name = "thoi_diem_tao", nullable = false, updatable = false)
     private OffsetDateTime thoiDiemTao;

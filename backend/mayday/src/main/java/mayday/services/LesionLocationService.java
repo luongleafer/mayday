@@ -16,6 +16,7 @@ import mayday.exceptions.api.NotFoundException;
 import mayday.repositories.BenhNhanRepository;
 import mayday.repositories.DotTonThuongDaRepository;
 import mayday.repositories.HoSoBenhAnRepository;
+import mayday.repositories.PhienKhamRepository;
 import mayday.repositories.ViTriTonThuongRepository;
 import mayday.services.notifications.BusinessNotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,7 @@ public class LesionLocationService {
     private final DotTonThuongDaRepository dotTonThuongDaRepository;
     private final HoSoBenhAnRepository hoSoBenhAnRepository;
     private final BenhNhanRepository benhNhanRepository;
+    private final PhienKhamRepository phienKhamRepository;
     private final EntityManager entityManager;
 
     @Autowired(required = false)
@@ -128,21 +130,19 @@ public class LesionLocationService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('patient')")
+    @PreAuthorize("hasAnyRole('patient','doctor')")
     public ApiResponse<List<LesionLocationItemDto>> getLesionLocationsByEpisode(
             String episodeIdValue,
             Authentication authentication
     ) {
         Long patientId = resolveAuthenticatedPatientId(authentication);
-        if (!benhNhanRepository.existsById(patientId)) {
-            throw new NotFoundException("patient", patientId);
-        }
-
         Long episodeId = parsePositiveId(episodeIdValue, "episode_id");
         DotTonThuongDa episode = dotTonThuongDaRepository.findById(episodeId)
                 .orElseThrow(() -> new NotFoundException("lesion episode", episodeId));
 
-        if (episode.getBenhNhan() == null
+        if (hasRole(authentication, "doctor")) {
+            requireDoctorAssignedForEpisode(episode, patientId);
+        } else if (episode.getBenhNhan() == null
                 || !patientId.equals(episode.getBenhNhan().getMaBenhNhan())) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     ApiResponseEnum.UNAUTHORIZED, "Cannot access another patient's lesion episode");
@@ -298,6 +298,23 @@ public class LesionLocationService {
             );
         }
         return ApiResponseEnum.OK.withData(Map.of());
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
+    }
+    private void requireDoctorAssigned(Long recordId, Long doctorId) {
+        if (recordId == null || !phienKhamRepository.existsByMaHoSoAndMaBacSi(recordId, doctorId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiResponseEnum.UNAUTHORIZED,
+                    "Doctor is not assigned to this medical record");
+        }
+    }
+    private Long chronicRecordId(DotTonThuongDa episode) {
+        return episode == null || episode.getBenhAnMayDayMan() == null ? null : episode.getBenhAnMayDayMan().getMaHoSo();
+    }
+    private void requireDoctorAssignedForEpisode(DotTonThuongDa episode, Long doctorId) {
+        requireDoctorAssigned(chronicRecordId(episode), doctorId);
     }
 
     private Long resolveAuthenticatedPatientId(Authentication authentication) {

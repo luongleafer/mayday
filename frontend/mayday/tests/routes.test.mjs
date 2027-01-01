@@ -55,6 +55,21 @@ test('direct URLs preserve role restrictions including nested pages', () => {
   for (const path of ['/my-medical-record/7/answers', '/my-history', '/lab-results/7']) {
     assert.equal(canAccessRoute(patient, getAppRoute(path)), true, path)
   }
+  assert.equal(canAccessRoute(admin, getAppRoute('/prescriptions')), false)
+  assert.equal(canAccessRoute(admin, getAppRoute('/lab-requests')), false)
+  assert.equal(canAccessRoute(admin, getAppRoute('/lab-results')), false)
+  assert.equal(canAccessRoute(staff, getAppRoute('/prescriptions')), true)
+  // doctor /media+/lesions allowed, admin denied
+  for (const path of ['/media', '/media/answer-images', '/lesions', '/lesions/7', '/lesions/7/8']) {
+    assert.equal(canAccessRoute(staff, getAppRoute(path)), true, path)
+    assert.equal(canAccessRoute(admin, getAppRoute(path)), false, path)
+    assert.equal(canAccessRoute(patient, getAppRoute(path)), true, path)
+  }
+  const receptionist = { roles: ['receptionist'] }
+  assert.equal(canAccessRoute(receptionist, getAppRoute('/dashboard')), true)
+  assert.equal(canAccessRoute(receptionist, getAppRoute('/notifications')), true)
+  for (const path of ['/patients', '/medical-records', '/medical-history']) assert.equal(canAccessRoute(receptionist, getAppRoute(path)), false, path)
+  for (const path of ['/patients', '/medical-records', '/medical-history', '/uas7', '/templates']) assert.equal(canAccessRoute(admin, getAppRoute(path)), false, path)
   assert.equal(canAccessRoute({ roles: [] }, getAppRoute('/dashboard')), false)
 })
 

@@ -17,6 +17,8 @@ public record ImageAttachmentResponse(
         @JsonProperty("description") String description,
         @JsonProperty("file_size") String fileSize,
         @JsonProperty("created_at") String createdAt,
-        @JsonProperty("file_url_expires_at") OffsetDateTime fileUrlExpiresAt
+        @JsonProperty("file_url_expires_at") OffsetDateTime fileUrlExpiresAt,
+        @JsonProperty("is_voided") boolean isVoided,
+        @JsonProperty("void_reason") String voidReason
 ) {
 }
